@@ -12,9 +12,17 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-27 15:24 +07 (Asia/Ho_Chi_Minh)
-- Master public: WS998 (sua 3 loi test public ws732/ws734, bo qua co ly do phan rieng tu)
-- WS998/998b: test:mvp kho rieng tu Node18 1698 muc/1579 dat/0 loi/119 bo qua, Node26 PASS; ban public 1697/1560 dat/0 loi/137 bo qua co ly do phan rieng tu, bo muc test ws971 khoi test:mvp public, neo kiem ke 1065.
+- Ảnh chụp lúc: 2026-12-28 02:08 +07 (Asia/Ho_Chi_Minh)
+- Master: `618369e6` (Merge pull request #8 from vmbads-ai/cai/ws1016-ma-sat)
+- Nhánh `cai/*` trên origin (12 nhánh mới nhất):
+  - `cai/ws1016-ma-sat 2c40ed33`
+  - `cai/ws1015b-nghe-tiep-gon cd7e3bf0`
+  - `cai/ws1015-tu-cuon-truyen 796c5de3`
+  - `cai/ws1014-don-tong-quan ac09df34`
+  - `cai/ws1013-ma-sat 891eaa34`
+  - `cai/ws1012-ma-sat adf35e97`
+  - `cai/ws1011-ma-sat 28374a06`
+  - `cai/ws1010-design-system db6add72`
 <!-- CAI-HANDOFF-DYNAMIC:END -->
 
 ## 1. CAI là gì, phạm vi bản hiện tại

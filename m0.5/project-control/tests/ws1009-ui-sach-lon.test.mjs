@@ -30,7 +30,7 @@ test('WS1009 composer ranh tay + mic + Gui tron trong o nhap', () => {
 });
 
 test('WS1009 thu vien bo nut Mo doc, dau ba cham goc the', () => {
-  assert.match(monitor, /row\.append\(lab,more\)/);
+  assert.match(monitor, /row\.append\(lab,prog,more\)/); // WS1017: WS1015 them dong tien do vao the sach
   assert.match(monitor, /#storyLibrary \.storyMore\{position:absolute/);
 });
 

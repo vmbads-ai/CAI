@@ -24,7 +24,7 @@ test('WS1007 trang chinh: bo hop San sang, hint 1 dong, dinh kem bieu tuong, Thu
 test('WS1007 nghe truyen: mot tieu de thu vien, ba vung sau mo khi chon sach', () => {
   assert.match(monitor, /Thư viện truyện.*el\.remove\(\)/s);
   assert.match(monitor, /story-zone-chapters.*story-zone-reading.*story-zone-cast/);
-  assert.match(monitor, /resumeAddBtn/);
+  assert.match(monitor, /resumeAddDup/); // WS1017: WS1016 bo nut Them thua o Nghe tiep khi da co sach
   assert.match(monitor, /libIconBtn/);
 });
 

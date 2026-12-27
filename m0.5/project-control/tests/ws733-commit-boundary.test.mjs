@@ -126,7 +126,7 @@ test('WS733 unknown/other classification: 601 files partitioned with pinned subc
   for (const p of unknown) assert.ok(fs.existsSync(path.join(ROOT, p)), `classified file missing: ${p}`);
 });
 
-test('WS733 unused-module audit: all 57 evaluated with multi-source evidence; none proven dead', () => {
+test('WS733 unused-module audit: all 58 evaluated with multi-source evidence; none proven dead', () => {
   const names = fs.readdirSync(PC).filter((f) => f.endsWith('.mjs'));
   const nameSet = new Set(names);
   const impRe = /(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g;
@@ -179,7 +179,8 @@ test('WS733 unused-module audit: all 57 evaluated with multi-source evidence; no
   // WS968: +1 product-rsi-learning.mjs (monitor lazy-load + ws968 test outside PC-root scan); unused 54->55.
   // WS988: +1 product-bug-report.mjs (monitor lazy-load + ws988 test outside PC-root scan); unused 55->56.
   // WS1002: +1 product-ip-locale.mjs (monitor lazy-load + ws1002 test outside PC-root scan); unused 56->57.
-  assert.equal(unused.length, 57, `unused set drifted: ${unused.length}`);
+  // WS1017: +1 product-time-stretch.mjs (WS1009 WSOLA, monitor import tinh de nhung vao trang, ngoai PC-root scan); unused 57->58.
+  assert.equal(unused.length, 58, `unused set drifted: ${unused.length}`);
   // Gather evidence over the whole project-control tree (names only in text search).
   const corpus = [];
   const walk = (dir) => {

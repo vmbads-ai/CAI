@@ -95,7 +95,7 @@ test('WS994 gioi han 20 luot/phut: vuot thi fallback, khong goi Jina nua', async
 test('WS994 giao dien co o tich Jina va thong bao gui link', () => {
   const mon = fs.readFileSync(path.join(process.cwd(), 'tools/cai-monitor/cai-monitor.mjs'), 'utf8');
   assert.match(mon, /id=storyJina checked/);
-  assert.match(mon, /gửi link đó tới Jina Reader \(r\.jina\.ai\)/);
+  assert.match(mon, /CAI gửi liên kết tới Jina Reader/); // WS1017 chu binh dan hien tai
   assert.match(mon, /useJina: input\.useJina !== false/);
 });
 
