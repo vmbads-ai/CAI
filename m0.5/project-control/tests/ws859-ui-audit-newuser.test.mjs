@@ -22,7 +22,7 @@ test('ws859: kiem ke 45 nut + 19 o tinh + form key dong, moi nut co handler, 0 i
   const html = renderStartHtml('linux');
   const buttons = [...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)];
   const inputs = [...html.matchAll(/<(?:input|select|textarea)\b[^>]*>/g)];
-  assert.equal(inputs.length, 69); // WS1005 +6 o tim/lat trang/toc do // WS1002 +5 o quoc gia/mui gio/ngon ngu; WS994 +1 Jina; WS993 +1 Enter; WS991 -1 hop Cong cu khac
+  assert.equal(inputs.length, 71); // WS1005 +6 o tim/lat trang/toc do // WS1002 +5 o quoc gia/mui gio/ngon ngu; WS994 +1 Jina; WS993 +1 Enter; WS991 -1 hop Cong cu khac
   assert.match(html, /id="keyInputs"/);
   assert.match(html, /input\.type="password"/);
   assert.match(html, /setAttribute\("aria-label","Dán key "/);

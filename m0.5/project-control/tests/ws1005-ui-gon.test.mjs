@@ -112,7 +112,7 @@ test('WS1005 micro + ranh tay bieu tuong trong o nhap, tab Nhiem vu', () => {
   assert.match(html, /Nhiệm vụ của tôi/);
   assert.doesNotMatch(html, /Yêu cầu của tôi/);
   assert.match(monitor, /insertBefore\(hb,mic\)/);
-  assert.match(monitor, /aria-label="Bật rảnh tay">🎧</);
+  assert.match(monitor, /aria-label=\"Bật rảnh tay\"><svg/);
   assert.doesNotMatch(monitor, /Rảnh tay: Tắt|Rảnh tay: Đang bật/);
 });
 
@@ -120,7 +120,7 @@ test('WS1005 truyen dai vuot tran cu van them va mo chuong dau', () => {
   assert.match(monitor, /story-cast'\)\) \? 12 \* 1024 \* 1024/);
   assert.match(monitor, /slice\(0, 4000000\)/);
   assert.match(monitor, /dài hơn giới hạn 12 MB cho một lần dán/);
-  assert.match(monitor, /Thêm sách ở mục Thêm truyện, bấm Thêm vào thư viện, rồi đọc tiếp tại đây/);
+  assert.match(monitor, /Thêm sách ở dưới để bắt đầu/);
   assert.doesNotMatch(monitor, /rồi bấm Đọc phân vai/);
 });
 

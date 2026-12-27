@@ -16,7 +16,7 @@ test("WS986/WS990 tab Doc truyen day du tinh nang, luon hien khong addon", () =>
   assert.match(monitor, /\["storyTtsEngine","ttsEngine"\]/);
   assert.match(monitor, /Đổi giọng ngay tại đây, không cần vào Nâng cao/);
   assert.doesNotMatch(monitor, /addonStory|storyAddonOn|cai-addon-doc-truyen/);
-  assert.match(monitor, /Thư viện, mục lục chương, phân vai, giọng đọc và điều khiển đọc/);
+  assert.match(monitor, /Thêm sách, bấm vào truyện là đọc tiếp ngay/);
   for (const id of ["story-zone-resume","story-zone-library","story-zone-add","story-zone-chapters","story-zone-reading","story-zone-cast"])
     assert.match(monitor, new RegExp(id), id);
   assert.match(monitor, /#storyLibrary\{display:grid/);

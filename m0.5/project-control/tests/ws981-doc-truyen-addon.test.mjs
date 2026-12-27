@@ -8,6 +8,6 @@ test("WS981/WS990 Doc truyen la tinh nang luon, tab rieng luon hien, khong bat/t
   assert.doesNotMatch(monitor, /cai-addon-doc-truyen/);
   assert.doesNotMatch(monitor, /storyAddonOn/);
   assert.doesNotMatch(monitor, /Tiện ích mở rộng \(addon\)/);
-  assert.match(monitor, /\["doc-truyen","Đọc truyện","📖"/);
+  assert.match(monitor, /\["doc-truyen","Nghe truyện","📖"/);
   assert.match(monitor, /screens\["doc-truyen"\]\.appendChild\(storyBox\)/);
 });

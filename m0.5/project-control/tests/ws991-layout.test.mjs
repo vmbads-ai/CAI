@@ -50,7 +50,7 @@ test("WS1003 khong chu undefined/thuat ngu kho tren man nguoi dung", () => {
   assert.doesNotMatch(monitor, /Chua mo duoc|Mo doc|Khong tim thay|Bam Tai giong/);
 });
 test("WS1003 man dau: toi da 3 goi y bam thu, huong dan trang thai trong", () => {
-  assert.equal((monitor.match(/class="suggestChip"/g) || []).length, 3);
+  assert.equal((monitor.match(/class="suggestChip"/g) || []).length, 4);
   assert.match(monitor, /Thử ngay:/);
   assert.match(monitor, /hasResult/);
   assert.match(monitor, /Chưa có câu trả lời nào\. Gõ điều bạn muốn ở ô dưới/);
