@@ -33,8 +33,8 @@ test("WS988 luu tren may quyen 600, thu muc 700", () => {
   assert.match(read(saved.file, "utf8"), /cai-bug-report\/1/);
 });
 
-test("WS988 nut noi moi trang, xem truoc + dong y, luu/gui/xuat, khong tu gui ngoai", () => {
-  assert.match(monitor, /bugFab/); assert.match(monitor, /🐞 Báo lỗi/);
+test("WS988 bao loi trong Tro giup (WS1009 bo nut noi), xem truoc + dong y, luu/gui/xuat, khong tu gui ngoai", () => {
+  assert.doesNotMatch(monitor, /fab\.id="bugFab"/); assert.match(monitor, /bugOpenHelp/); assert.match(monitor, /caiOpenBugReport/);
   assert.match(monitor, /bugPanel/); assert.match(monitor, /bugPreview/);
   assert.match(monitor, /bugAgree/); assert.match(monitor, /Tôi đã xem trước và đồng ý/);
   assert.match(monitor, /Lưu trên máy/); assert.match(monitor, /Gửi báo lỗi/); assert.match(monitor, /Xuất file/);

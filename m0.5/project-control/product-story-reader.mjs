@@ -596,6 +596,11 @@ export function addToLibrary(dir, { title, format, text, sourceUrl = null, compo
 export function openFromLibrary(dir, id) {
   const item = loadLibrary(dir).find((x) => x.id === id);
   if (!item) return null;
+  const partFiles = libraryPartFiles(dir, id);
+  if (partFiles.length) {
+    try { return { ...item, text: partFiles.map((f) => fs.readFileSync(f, 'utf8')).join('\n\n') }; }
+    catch { return null; }
+  }
   try { return { ...item, text: fs.readFileSync(textFile(dir, id), 'utf8') }; } catch { return null; }
 }
 export function removeFromLibrary(dir, id) {
@@ -603,6 +608,7 @@ export function removeFromLibrary(dir, id) {
   const items = loadLibrary(dir).filter((x) => x.id !== id);
   saveLibrary(dir, items);
   try { fs.unlinkSync(textFile(dir, id)); } catch { /* da xoa */ }
+  try { fs.rmSync(path.join(dir, 'story-texts', path.basename(String(id))), { recursive: true, force: true }); } catch { /* da xoa */ }
   if (old?.coverFile) {
     try { fs.unlinkSync(path.join(dir, 'story-covers', path.basename(old.coverFile))); } catch { /* da xoa */ }
   }
@@ -657,4 +663,352 @@ export function coverDataUri(dir, item) {
     const mime = item.coverFile.endsWith('.png') ? 'image/png' : 'image/jpeg';
     return `data:${mime};base64,${buf.toString('base64')}`;
   } catch { return null; }
+}
+
+// --- WS1009: nhap sach lon theo phan cau truc, khong bao loi chi vi
+// kich thuoc. Chia theo chuong/entry/trang/doan, khong cat byte tuy
+// tien. Xu ly tuan tu tung phan (tran RAM tung phan), mot phan loi thi
+// ghi lai va tiep phan sau, huy duoc giua chung, van mot cuon thu vien.
+export const PART_MAX_CHARS = 500_000;
+export const MAX_IMPORT_BYTES = 512 * 1024 * 1024;
+const cleanPart = (t) => String(t ?? '')
+  .replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+// Chia van ban tai ranh gioi chuong/doan; doan don le qua dai thi chia
+// tai cau. Khong bao gio cat giua tu neu con ranh gioi nao dung duoc.
+export function splitTextParts(text, maxChars = PART_MAX_CHARS) {
+  const src = cleanPart(text);
+  if (!src) return [];
+  if (src.length <= maxChars) return [src];
+  const paras = src.split(/\n{2,}|\n(?=(?:Chuong|Chương|Chapter|Hồi|Quyển|Phần)\s+\d)/i);
+  const parts = [];
+  let cur = '';
+  const push = () => { if (cur.trim()) parts.push(cur.trim()); cur = ''; };
+  for (const para of paras) {
+    let p = para;
+    while (p.length > maxChars) {
+      const room = maxChars - cur.length - 2;
+      if (room < 1000) { push(); continue; }
+      let cut = p.lastIndexOf('. ', room);
+      if (cut < room * 0.5) cut = p.lastIndexOf(' ', room);
+      if (cut < 100) cut = room;
+      cur = cur ? cur + '\n\n' + p.slice(0, cut + 1) : p.slice(0, cut + 1);
+      p = p.slice(cut + 1).trim();
+      push();
+    }
+    if (cur && cur.length + p.length + 2 > maxChars) push();
+    cur = cur ? cur + '\n\n' + p : p;
+  }
+  push();
+  return parts;
+}
+// Muc luc zip tu buffer: chi doc bang trung tam, giai nen tung entry
+// khi can (khong nap toan bo sach vao RAM cung luc).
+export function zipIndex(buf) {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('ZIP_KHONG_HOP_LE');
+  const count = buf.readUInt16LE(eocd + 10);
+  let off = buf.readUInt32LE(eocd + 16);
+  const entries = [];
+  let totalOut = 0;
+  for (let n = 0; n < count && off + 46 <= buf.length; n++) {
+    if (buf.readUInt32LE(off) !== 0x02014b50) break;
+    const nameLen = buf.readUInt16LE(off + 28);
+    const extraLen = buf.readUInt16LE(off + 30);
+    const commentLen = buf.readUInt16LE(off + 32);
+    const entry = {
+      name: buf.toString('utf8', off + 46, off + 46 + nameLen),
+      method: buf.readUInt16LE(off + 10),
+      compSize: buf.readUInt32LE(off + 20),
+      outSize: buf.readUInt32LE(off + 24),
+      localOff: buf.readUInt32LE(off + 42),
+    };
+    totalOut += entry.outSize;
+    entries.push(entry);
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return { entries, totalOut };
+}
+function inflateEntry(buf, entry, maxOut = 64 * 1024 * 1024) {
+  const { localOff } = entry;
+  if (localOff + 30 > buf.length || buf.readUInt32LE(localOff) !== 0x04034b50) {
+    throw new Error('ENTRY_HONG');
+  }
+  const start = localOff + 30 + buf.readUInt16LE(localOff + 26) + buf.readUInt16LE(localOff + 28);
+  const comp = buf.subarray(start, start + entry.compSize);
+  if (entry.method === 0) return Buffer.from(comp);
+  if (entry.method === 8) return zlib.inflateRawSync(comp, { maxOutputLength: maxOut });
+  throw new Error('ENTRY_NEN_LA');
+}
+const zipBombCheck = (idx, bufLen) => idx.entries.length > 5000
+  || idx.totalOut > MAX_IMPORT_BYTES
+  || (idx.totalOut > 64 * 1024 * 1024 && idx.totalOut > Math.max(bufLen, 1) * 200);
+
+// Trich sach thanh tung phan tuan tu. onPart(text, {index,total,label})
+// duoc goi va cho xong moi sang phan ke (RAM chi giu mot phan).
+// signal.aborted -> dung sach, tra cancelled. Phan loi -> failedParts,
+// van tiep cac phan con lai.
+export async function extractStoryFileParts(name, buf, {
+  onPart = null, onTotal = null, signal = null, maxPartChars = PART_MAX_CHARS, tmpDir = null, onlyParts = null,
+} = {}) {
+  if (!Buffer.isBuffer(buf) || !buf.length) {
+    return { ok: false, reason: 'FILE_RONG', notice: 'File rỗng, chưa đọc được.' };
+  }
+  if (buf.length > MAX_IMPORT_BYTES) {
+    return { ok: false, reason: 'FILE_QUA_LON_AN_TOAN',
+      notice: 'File lớn hơn mức an toàn 512 MB nên CAI chưa nhập được. Bạn kiểm tra lại file, có thể file bị hỏng hoặc chứa dữ liệu thừa.' };
+  }
+  const format = detectFormat(name, buf);
+  const failedParts = [];
+  let partIndex = 0;
+  let chars = 0;
+  let title = '';
+  let author = '';
+  let isbn = null;
+  let embeddedCover = null;
+  const emit = async (text, label) => {
+    for (const piece of splitTextParts(text, maxPartChars)) {
+      if (signal?.aborted) return false;
+      const idx = partIndex++;
+      if (onlyParts && !onlyParts.includes(idx)) continue;
+      chars += piece.length;
+      if (onPart) await onPart(piece, { index: idx, label });
+    }
+    return !signal?.aborted;
+  };
+  try {
+    if (format === 'txt' || format === 'md') {
+      const enc = buf[0] === 0xff && buf[1] === 0xfe ? 'utf16le' : 'utf8';
+      // Giai ma theo lat 8MB tai ranh gioi dong de khong nap chuoi khong lo.
+      if (onTotal) onTotal(Math.max(1, Math.ceil(buf.length / maxPartChars)));
+      let carry = '';
+      const STEP = 8 * 1024 * 1024;
+      for (let at = 0; at < buf.length; at += STEP) {
+        if (signal?.aborted) break;
+        let chunk = carry + buf.subarray(at, Math.min(buf.length, at + STEP)).toString(enc);
+        carry = '';
+        if (at + STEP < buf.length) {
+          const cut = chunk.lastIndexOf('\n\n');
+          if (cut > 0) { carry = chunk.slice(cut + 2); chunk = chunk.slice(0, cut); }
+        }
+        if (!(await emit(chunk.replace(/^﻿/, ''), 'Nội dung'))) break;
+      }
+      if (carry && !signal?.aborted) await emit(carry, 'Nội dung');
+    } else if (format === 'html' || format === 'htm') {
+      title = htmlTitle(buf.subarray(0, 65536).toString('utf8'));
+      await emit(htmlToText(buf.toString('utf8')), 'Nội dung');
+    } else if (format === 'epub' || format === 'docx') {
+      const idx = zipIndex(buf);
+      if (zipBombCheck(idx, buf.length)) {
+        return { ok: false, format, reason: 'ZIP_KHONG_AN_TOAN',
+          notice: 'File nén này phình ra bất thường khi mở nên CAI chặn để bảo vệ máy. Bạn kiểm tra lại nguồn file nhé.' };
+      }
+      const byName = new Map(idx.entries.map((e) => [e.name, e]));
+      if (format === 'docx') {
+        const doc = byName.get('word/document.xml');
+        if (!doc) throw new Error('DOCX_KHONG_CO_NOI_DUNG');
+        const xml = inflateEntry(buf, doc).toString('utf8');
+        const paras = [];
+        for (const m of xml.matchAll(/<w:p[\s>][\s\S]*?<\/w:p>/g)) {
+          const t = [...m[0].matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)]
+            .map((x) => decodeEntities(x[1])).join('');
+          if (t) paras.push(t);
+        }
+        await emit(paras.join('\n'), 'Nội dung');
+      } else {
+        const opfEntry = idx.entries.find((e) => e.name.toLowerCase().endsWith('.opf'));
+        let order = idx.entries.filter((e) => /\.x?html?$/i.test(e.name))
+          .map((e) => e.name).sort();
+        if (opfEntry) {
+          const opf = inflateEntry(buf, opfEntry).toString('utf8');
+          title = decodeEntities(opf.match(/<dc:title[^>]*>([^<]+)<\/dc:title>/i)?.[1] ?? '').trim();
+          author = decodeEntities(opf.match(/<dc:creator[^>]*>([^<]+)<\/dc:creator>/i)?.[1] ?? '')
+            .trim().slice(0, 120);
+          for (const im of opf.matchAll(/<dc:identifier[^>]*>([^<]+)<\/dc:identifier>/gi)) {
+            const cand = normalizeIsbn(decodeEntities(im[1]).replace(/^urn:isbn:/i, ''));
+            if (cand) { isbn = cand; break; }
+          }
+          const manifest = new Map();
+          for (const m of opf.matchAll(/<item[^>]+id="([^"]+)"[^>]+href="([^"]+)"/gi)) manifest.set(m[1], m[2]);
+          for (const m of opf.matchAll(/<item[^>]+href="([^"]+)"[^>]+id="([^"]+)"/gi)) manifest.set(m[2], m[1]);
+          const dir = path.posix.dirname(opfEntry.name);
+          const resolved = [...opf.matchAll(/<itemref[^>]+idref="([^"]+)"/gi)]
+            .map((m) => manifest.get(m[1])).filter(Boolean)
+            .map((h) => {
+              const p = path.posix.normalize(path.posix.join(dir === '.' ? '' : dir, decodeURIComponent(h)));
+              return byName.has(p) ? p : idx.entries.find((e) => e.name.endsWith('/' + p) || e.name === h)?.name;
+            }).filter(Boolean);
+          if (resolved.length) order = resolved;
+          const coverEntry = idx.entries.find((e) => /cover[^/]*\.(jpe?g|png)$/i.test(e.name)
+            && e.outSize <= 2 * 1024 * 1024);
+          if (coverEntry) {
+            try {
+              const cb = inflateEntry(buf, coverEntry, 2 * 1024 * 1024);
+              const ext = cb[0] === 0xff && cb[1] === 0xd8 ? 'jpg' : cb[0] === 0x89 && cb[1] === 0x50 ? 'png' : null;
+              if (ext) embeddedCover = { buffer: cb, ext };
+            } catch { /* bia loi thi bo qua, sach van doc */ }
+          }
+        }
+        if (onTotal) onTotal(order.length);
+        for (const entryName of order) {
+          if (signal?.aborted) break;
+          const entry = byName.get(entryName);
+          if (!entry) { failedParts.push({ label: entryName, reason: 'THIEU_PHAN' }); continue; }
+          try {
+            const text = htmlToText(inflateEntry(buf, entry).toString('utf8'));
+            if (text) await emit(text, entryName);
+          } catch {
+            failedParts.push({ label: entryName, reason: 'PHAN_HONG' });
+          }
+        }
+      }
+    } else if (format === 'prc' || format === 'mobi') {
+      if (buf.length < 78) throw new Error('PRC_KHONG_HOP_LE');
+      title = buf.toString('latin1', 0, 32).replace(/\0.*$/, '').trim();
+      const numRecords = buf.readUInt16BE(76);
+      const offsets = [];
+      for (let i = 0; i < numRecords; i++) offsets.push(buf.readUInt32BE(78 + i * 8));
+      const rec0 = buf.subarray(offsets[0], offsets[1] ?? buf.length);
+      const compression = rec0.readUInt16BE(0);
+      const encryption = rec0.length >= 14 ? rec0.readUInt16BE(12) : 0;
+      if (encryption !== 0) {
+        return { ok: false, format, reason: 'SACH_CO_KHOA_DRM',
+          notice: 'Sách này có khóa bản quyền (DRM) nên CAI không mở được. Bạn dùng bản sách không khóa hoặc đọc bằng ứng dụng của nơi bán sách nhé.' };
+      }
+      const recordCount = rec0.readUInt16BE(8);
+      const recordSize = rec0.readUInt16BE(10) || 4096;
+      let encoding = 'utf8';
+      if (rec0.length > 28 && rec0.toString('latin1', 16, 20) === 'MOBI'
+        && rec0.readUInt32BE(28) === 1252) encoding = 'latin1';
+      if (onTotal) onTotal(Math.max(1, Math.ceil(recordCount * recordSize / maxPartChars)));
+      let pending = '';
+      for (let r = 1; r <= recordCount && r < offsets.length; r++) {
+        if (signal?.aborted) break;
+        try {
+          let rec = buf.subarray(offsets[r], offsets[r + 1] ?? buf.length);
+          if (compression === 2) rec = palmdocDecompress(rec);
+          pending += rec.subarray(0, recordSize).toString(encoding);
+        } catch {
+          failedParts.push({ label: `record ${r}`, reason: 'PHAN_HONG' });
+          continue;
+        }
+        if (pending.length >= maxPartChars) {
+          const cut = pending.lastIndexOf('\n\n', maxPartChars);
+          const head = cut > 0 ? pending.slice(0, cut) : pending;
+          pending = cut > 0 ? pending.slice(cut + 2) : '';
+          await emit(/<html|<p[\s>]/i.test(head) ? htmlToText(head) : head, `Phần ${r}`);
+        }
+      }
+      if (pending && !signal?.aborted) {
+        await emit(/<html|<p[\s>]/i.test(pending) ? htmlToText(pending) : pending, 'Phần cuối');
+      }
+    } else if (format === 'pdf') {
+      const r = await extractPdf(buf, tmpDir);
+      if (!r.text) {
+        return { ok: false, format, reason: 'KHONG_CO_CHU',
+          notice: r.notice || 'Chưa trích được chữ từ PDF này.' };
+      }
+      // pdftotext ngan trang bang \f: chia theo trang truoc, doan sau.
+      for (const page of r.text.split('\f')) {
+        if (signal?.aborted) break;
+        if (page.trim()) await emit(page, 'Trang');
+      }
+    } else {
+      const r = await extractStoryFile(name, buf, { tmpDir });
+      if (!r.ok) return r;
+      title = r.title; author = r.author ?? ''; isbn = r.isbn ?? null;
+      embeddedCover = r.embeddedCover ?? null;
+      await emit(r.text, 'Nội dung');
+    }
+  } catch (e) {
+    return { ok: false, format, reason: 'TRICH_LOI', failedParts,
+      notice: `Chưa mở được file ${format.toUpperCase()} này. File có thể bị hỏng, bạn thử tải lại bản khác nhé.` };
+  }
+  const cancelled = !!signal?.aborted;
+  if (!cancelled && partIndex === 0) {
+    return { ok: false, format, reason: 'KHONG_CO_CHU', failedParts,
+      notice: 'Không trích được chữ từ file này.' };
+  }
+  return { ok: !cancelled, cancelled, format,
+    title: title || path.basename(String(name ?? 'Truyen'), path.extname(String(name ?? ''))),
+    author, isbn, embeddedCover, parts: partIndex, chars, failedParts,
+    notice: cancelled ? 'Đã hủy nhập sách.'
+      : failedParts.length
+        ? `Đã nhập ${partIndex} phần. Có ${failedParts.length} phần bị hỏng nên bỏ qua, phần còn lại vẫn đọc được.`
+        : `Đã nhập sách thành ${partIndex} phần, ${chars} ký tự.` };
+}
+
+// Ghi sach nhieu phan vao thu vien: moi phan mot file, mot muc sach.
+// partSource la async iterable (hoac mang) de khong giu ca sach trong RAM.
+export async function addToLibraryParts(dir, meta, partSource) {
+  const tmpId = `tmp-${crypto.randomBytes(6).toString('hex')}`;
+  const tmpDir = path.join(dir, 'story-texts', tmpId);
+  fs.mkdirSync(tmpDir, { recursive: true });
+  const hash = crypto.createHash('sha256');
+  let chars = 0;
+  let count = 0;
+  try {
+    for await (const piece of partSource) {
+      const text = String(piece ?? '');
+      if (!text) continue;
+      hash.update(text);
+      chars += text.length;
+      count += 1;
+      fs.writeFileSync(path.join(tmpDir, `part-${String(count).padStart(4, '0')}.txt`), text);
+    }
+  } catch (e) {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    throw e;
+  }
+  const id = hash.digest('hex').slice(0, 16);
+  const finalDir = path.join(dir, 'story-texts', id);
+  fs.rmSync(finalDir, { recursive: true, force: true });
+  fs.renameSync(tmpDir, finalDir);
+  let coverFile = null;
+  if (meta.coverBuffer && ['jpg', 'png'].includes(meta.coverExt)
+    && meta.coverBuffer.length <= 2 * 1024 * 1024) {
+    fs.mkdirSync(path.join(dir, 'story-covers'), { recursive: true });
+    coverFile = `${id}.${meta.coverExt}`;
+    fs.writeFileSync(path.join(dir, 'story-covers', coverFile), meta.coverBuffer);
+  }
+  const items = loadLibrary(dir).filter((x) => x.id !== id);
+  const item = { id, title: String(meta.title || 'Truyen').slice(0, 160),
+    format: meta.format, chars, parts: count,
+    failedParts: meta.failedParts ?? [],
+    author: String(meta.author || '').slice(0, 120), isbn: normalizeIsbn(meta.isbn),
+    coverFile, coverSource: coverFile ? (meta.coverSource || 'embedded') : null,
+    sourceUrl: meta.sourceUrl ?? null, component: meta.component ?? null,
+    bookmarks: [], addedAt: new Date().toISOString() };
+  items.unshift(item);
+  saveLibrary(dir, items.slice(0, 200));
+  return item;
+}
+export function libraryPartFiles(dir, id) {
+  const partsDir = path.join(dir, 'story-texts', path.basename(String(id)));
+  try {
+    return fs.readdirSync(partsDir).filter((f) => /^part-\d+\.txt$/.test(f)).sort()
+      .map((f) => path.join(partsDir, f));
+  } catch { return []; }
+}
+// Tim xuyen cac phan ma khong nap ca sach: doc tung phan, tra vi tri
+// phan + ky tu trong phan de giao dien nhay dung doan.
+export function searchLibraryParts(dir, id, query, limit = 30) {
+  const q = String(query ?? '').trim().toLowerCase();
+  if (!q) return [];
+  const out = [];
+  const files = libraryPartFiles(dir, id);
+  files.forEach((file, partIndex) => {
+    if (out.length >= limit) return;
+    const text = fs.readFileSync(file, 'utf8');
+    const lower = text.toLowerCase();
+    let at = lower.indexOf(q);
+    while (at >= 0 && out.length < limit) {
+      out.push({ partIndex, charIndex: at,
+        text: text.slice(Math.max(0, at - 60), at + q.length + 120) });
+      at = lower.indexOf(q, at + q.length);
+    }
+  });
+  return out;
 }

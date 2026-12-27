@@ -118,7 +118,7 @@ test('WS1005 micro + ranh tay bieu tuong trong o nhap, tab Nhiem vu', () => {
 
 test('WS1005 truyen dai vuot tran cu van them va mo chuong dau', () => {
   assert.match(monitor, /story-cast'\)\) \? 12 \* 1024 \* 1024/);
-  assert.match(monitor, /slice\(0, 4000000\)/);
+  assert.doesNotMatch(monitor, /slice\(0, 4000000\)/); // WS1009 sach lon khong cat 4 trieu ky tu
   assert.match(monitor, /dài hơn giới hạn 12 MB cho một lần dán/);
   assert.match(monitor, /Thêm sách ở dưới để bắt đầu/);
   assert.doesNotMatch(monitor, /rồi bấm Đọc phân vai/);
