@@ -1,18 +1,118 @@
 <p align="center"><img src="docs/user/images/cai-logo.svg" alt="Logo CAI" width="160"></p>
 
-# CAI — linux-setup (Local MVP, offline)
+# CAI
 
-Tài liệu bàn giao đầy đủ: [`docs/LOCAL-MVP-HANDOFF.md`](docs/LOCAL-MVP-HANDOFF.md). MVP này chạy hoàn toàn offline bằng Node.js built-ins và module local của repo; không cần API key/provider thật.
+**CAI là trợ lý AI chạy trên một máy Linux của bạn.** Bạn nói hoặc gõ bằng lời
+thường, CAI giúp làm việc trên máy, luôn cho bạn biết nó đang làm gì, sắp sửa
+file nào, và dừng lại hỏi trước việc quan trọng.
 
-## Bắt đầu cho người mới (Windows/macOS/Linux)
+Ví dụ việc bạn có thể giao cho CAI:
 
-Cài OpenCode Desktop chính thức, mở OpenCode và để OpenCode clone repo CAI
-chính thức (bản ổn định đã ghim), chạy model free mặc định, không cần key.
-Hướng dẫn 11 bước bình dân có minh họa và ví dụ:
+- Hỏi đáp, giải thích, viết lại một đoạn văn cho dễ hiểu.
+- Sắp xếp một thư mục lộn xộn: CAI xem trước, bạn đồng ý rồi mới dọn, và có
+  thể quay lại như cũ.
+- Đọc một file, tóm tắt nội dung, tìm thông tin trên web rồi báo lại kèm nguồn.
+- Làm một việc nhiều bước trên máy và báo tiến trình từng bước, xong có kiểm
+  chứng lại kết quả chứ không chỉ nói "đã xong".
+- Đọc truyện/sách bằng giọng nói, kể cả đọc phân vai nhiều nhân vật (đang thử
+  trong beta, chỉ bật khi bạn chọn).
+
+## CAI làm việc thế nào?
+
+CAI có hai cách dùng tách riêng:
+
+- **Trò chuyện** — hỏi đáp bình thường. Phần này không sửa file, không đụng
+  vào máy của bạn.
+- **Nhiệm vụ** — giao việc thật. CAI hiện tiến trình thật theo từng bước, xin
+  quyền trước khi sửa file hoặc gửi dữ liệu ra ngoài, sao lưu trước khi làm
+  việc có tác động, và có điểm khôi phục để quay lại nếu kết quả không như ý.
+  Bạn dừng việc bất cứ lúc nào.
+
+## Ai dùng được?
+
+CAI dành cho người dùng **Linux** muốn nhờ AI làm việc trên máy của mình mà
+vẫn nắm quyền kiểm soát: biết CAI được xem/sửa file nào, dữ liệu nào gửi ra
+ngoài, việc đang ở bước nào, và cách dừng/khôi phục. Bạn không cần biết lập
+trình để bắt đầu với việc mẫu.
+
+Bản hiện tại chỉ tập trung vào **một máy Linux**. Windows và macOS chưa phải
+bản dùng chính thức.
+
+## Không cần key, không tự trả phí
+
+- Bắt đầu **không cần nhập key, không cần thẻ**. CAI ưu tiên các dịch vụ AI
+  miễn phí hợp lệ.
+- Khi hết lượt miễn phí, CAI **dừng an toàn và báo bạn**, không tự chuyển sang
+  trả phí, không tự nạp tiền.
+- Danh sách dịch vụ miễn phí được cập nhật tự động từ
+  [cai-catalog](https://github.com/vmbads-ai/cai-catalog): CAI chỉ nhận bản
+  danh sách có chữ ký đúng và còn hạn, và chỉ tự bật dịch vụ đã kiểm chứng là
+  miễn phí, không cần thẻ. Dịch vụ chưa kiểm chứng chỉ hiện để xem, không tự
+  bật.
+- Nếu bạn tự nhập key riêng (không bắt buộc), key cất riêng trên máy bạn,
+  không nằm trong nhật ký hay báo lỗi. Đừng đưa key vào báo lỗi hay biểu mẫu
+  góp ý.
+
+## Trạng thái hiện tại: beta kín
+
+CAI đang ở giai đoạn **beta kín**, chưa phát hành chính thức (chưa có bản
+stable). Phần lõi đã qua nhiều kiểm tra tự động và thử nghiệm mô phỏng, nhưng
+vẫn đang bổ sung bằng chứng trên máy thật: giao diện đồ họa, micro/giọng nói
+thật, model miễn phí có mạng và dùng hằng ngày dài hơn. Vì vậy chưa nên giao
+cho CAI việc quan trọng duy nhất mà không có bản sao lưu riêng.
+
+Giọng nói và Đọc sách phân vai là phần đang thử trong beta, chỉ bật khi bạn
+chọn; micro không nghe lén — chỉ nghe khi bạn bấm nút hoặc bật rõ ràng.
+
+## Bắt đầu trong 3 bước
+
+Máy cần **Linux**, **Node.js 18 trở lên** và **npm**.
+
+1. **Tải CAI về máy:**
+
+   ```bash
+   git clone https://github.com/vmbads-ai/CAI.git
+   cd CAI
+   ```
+
+2. **Mở CAI:**
+
+   ```bash
+   npm run cai:start
+   ```
+
+3. **Mở trang bắt đầu** trên trình duyệt của chính máy đó:
+   <http://127.0.0.1:49380/bat-dau> — làm việc mẫu trước, rồi giao một việc
+   nhỏ trong tab **Nhiệm vụ** và đọc màn hình xin quyền trước khi đồng ý.
+
+Hướng dẫn từng bước bằng lời thường:
 [`docs/user/HUONG-DAN-BAT-DAU.md`](docs/user/HUONG-DAN-BAT-DAU.md);
-trợ giúp/KB: [`docs/user/TRO-GIUP-KB.md`](docs/user/TRO-GIUP-KB.md).
-Trang bắt đầu trên máy (nút micro bấm-mới-nghe, việc thường, Tôi bị kẹt):
-`npm run cai:start` rồi mở `http://127.0.0.1:49380/bat-dau`.
+trợ giúp thường gặp: [`docs/user/TRO-GIUP-KB.md`](docs/user/TRO-GIUP-KB.md).
+Blog giới thiệu: <https://vmbads-ai.github.io/>.
+
+## Khi gặp trục trặc
+
+Bấm **Cần giúp đỡ** trong CAI để xem nguyên nhân và bước sửa đầu tiên. Khi báo
+lỗi, chỉ gửi bản báo lỗi đã xem trước và đã che thông tin riêng — không gửi
+key, mật khẩu hay dữ liệu cá nhân. Cách báo lỗi bảo mật xem
+[`SECURITY.md`](SECURITY.md).
+
+## Giấy phép
+
+CAI dùng giấy phép **PolyForm Noncommercial 1.0.0**: được dùng cho mục đích
+phi thương mại theo điều khoản giấy phép. Dùng cho kinh doanh/thương mại phải
+xin phép chủ dự án bằng văn bản trước. Chi tiết trong [`LICENSE`](LICENSE),
+[`NOTICE`](NOTICE) và [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+Muốn đóng góp code xem [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+---
+
+## Phần kỹ thuật
+
+Tài liệu bàn giao đầy đủ: [`docs/LOCAL-MVP-HANDOFF.md`](docs/LOCAL-MVP-HANDOFF.md).
+Phần lõi chạy bằng Node.js built-ins và module local của repo; không cần API
+key/provider thật cho đường kiểm tra offline.
+
 
 ## Yêu cầu
 
