@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const monitor = readFileSync(new URL("../../../tools/cai-monitor/cai-monitor.mjs", import.meta.url), "utf8");
-test("WS986 tab Doc truyen day du tinh nang, Nang cao chi bat/tat addon", () => {
+test("WS986/WS990 tab Doc truyen day du tinh nang, luon hien khong addon", () => {
   // Tab rieng: thu vien, chuong, phan vai, dieu khien doc nam trong storyCast/readBar chuyen sang tab
   for (const id of ["storyLibrary","storyToc","storyCastTable","storyRead","vieneuPause","vieneuResume","vieneuStop","vieneuSpeed","storyFile","storyUrl","storySearch","storyBookmark"])
     assert.match(monitor, new RegExp(`id=${id}\\b`), id);
@@ -15,10 +15,15 @@ test("WS986 tab Doc truyen day du tinh nang, Nang cao chi bat/tat addon", () => 
   assert.match(monitor, /\["storyVoiceRegion","voiceRegion"\]/);
   assert.match(monitor, /\["storyTtsEngine","ttsEngine"\]/);
   assert.match(monitor, /Đổi giọng ngay tại đây, không cần vào Nâng cao/);
-  // Addon tat: vao thang #doc-truyen ve Tro chuyen, khong nhay vao Nang cao
-  assert.match(monitor, /if\(id==="doc-truyen"&&!storyAddonOn\(\)\)id="giao-viec"/);
-  assert.doesNotMatch(monitor, /id==="doc-truyen"&&!storyAddonOn\(\)\)id="cai-dat"/);
-  // Nang cao chi bat/tat
-  assert.match(monitor, /Ở đây chỉ bật\/tắt tiện ích/);
+  assert.doesNotMatch(monitor, /addonStory|storyAddonOn|cai-addon-doc-truyen/);
   assert.match(monitor, /Thư viện, mục lục chương, phân vai, giọng đọc và điều khiển đọc/);
+  for (const id of ["story-zone-resume","story-zone-library","story-zone-add","story-zone-chapters","story-zone-reading","story-zone-cast"])
+    assert.match(monitor, new RegExp(id), id);
+  assert.match(monitor, /#storyLibrary\{display:grid/);
+  assert.match(monitor, /width:106px;height:159px/);
+  assert.match(monitor, /#storyNow\{font-family:Georgia,serif/);
+  assert.match(monitor, /#vieneuReadBar\{position:sticky;bottom:0/);
+  assert.ok(monitor.indexOf("story-zone-library") < monitor.indexOf("story-zone-chapters"));
+  assert.ok(monitor.indexOf("story-zone-chapters") < monitor.indexOf("story-zone-reading"));
+  assert.ok(monitor.indexOf("story-zone-reading") < monitor.indexOf("story-zone-cast"));
 });
