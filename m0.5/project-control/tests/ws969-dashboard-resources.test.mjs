@@ -93,6 +93,8 @@ test('WS969 collectResources: mau thua, bieu do, canh bao nang, nguon ro rang', 
   assert.equal(second.machine.network.rx_bytes_per_s, 1000);
   assert.equal(second.cai_processes.rows[0].cpu_percent, 25);
   assert.equal(second.history.length, 2);
+  assert.equal(second.history[1].net_rx_bytes_per_s, 1000);
+  assert.equal(second.history[1].net_tx_bytes_per_s, 500);
   assert.equal(second.legend.measured, 'số đo thật trên máy này');
 });
 
@@ -152,6 +154,11 @@ test('WS969 giao dien: the tai nguyen o trang Monitor va trang Bat dau', () => {
     assert.ok(html.includes('CAI đang dùng bao nhiêu'));
     assert.ok(html.includes('/api/resources'));
     assert.ok(html.includes('không đo được'));
+    assert.ok(html.includes('Máy bận (CPU) gần đây'));
+    assert.ok(html.includes('Bộ nhớ (RAM) gần đây'));
+    assert.ok(html.includes('Mạng gần đây (xanh nhận, đỏ gửi)'));
+    assert.ok(html.includes('thấp nhất'));
+    assert.ok(html.includes('trục đứng'));
   }
   assert.ok(renderStartHtml('linux').includes('id="tai-nguyen"'));
 });

@@ -334,6 +334,8 @@ export async function collectResources(root, deps = {}) {
     at: new Date(nowMs).toISOString(),
     cpu_percent: cpuPercent, ram_percent: ramPct,
     cai_cpu_percent: caiCpu, cai_rss_bytes: procRows.length ? caiRss : null,
+    net_rx_bytes_per_s: netRate?.rx_bytes_per_s ?? null,
+    net_tx_bytes_per_s: netRate?.tx_bytes_per_s ?? null,
   };
   state.history = [...state.history, sample].slice(-RESOURCE_HISTORY_MAX);
   const result = {
