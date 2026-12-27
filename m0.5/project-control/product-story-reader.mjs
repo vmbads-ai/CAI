@@ -19,9 +19,10 @@ import net from 'node:net';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { normalizeIsbn, extractIsbn } from './product-story-visuals.mjs';
+import { ocrFile } from './product-ocr.mjs';
 
 const execFileP = promisify(execFile);
-export const READER_FORMATS = ['txt', 'md', 'epub', 'prc', 'mobi', 'pdf', 'docx', 'doc', 'html'];
+export const READER_FORMATS = ['txt', 'md', 'epub', 'prc', 'mobi', 'pdf', 'docx', 'doc', 'html', 'png', 'jpg', 'jpeg', 'webp'];
 export const READER_COMPONENTS = {
   pdf: 'pdftotext (Poppler, GPL) neu co san, du phong trich stream PDF bang zlib Node',
   epub: 'zip+XML chuan EPUB, zlib Node',
@@ -241,7 +242,7 @@ async function extractPdf(buf, tmpDir) {
   const text = cleanText(parts.join(' '));
   if (text.length <= 40) {
     return { title: '', text: '', component: 'pdftotext/zlib',
-      notice: 'PDF nay khong co chu trich duoc (co the la PDF anh/scan). CAI chua ho tro OCR cho PDF anh.' };
+      notice: 'PDF nay la anh/scan, chua trich duoc chu. Cai goi OCR trong Nang cao de CAI doc duoc ngay tren may.' };
   }
   return { title: '', text, component: 'trich stream PDF bang zlib Node' };
 }
@@ -271,7 +272,7 @@ export function detectFormat(name, buf) {
   return 'txt';
 }
 
-export async function extractStoryFile(name, buf, { tmpDir = null } = {}) {
+export async function extractStoryFile(name, buf, { tmpDir = null, ocrImpl = null, home = undefined } = {}) {
   if (!Buffer.isBuffer(buf) || !buf.length) return { ok: false, reason: 'FILE_RONG', notice: 'File rong, chua doc duoc.' };
   if (buf.length > MAX_BYTES) return { ok: false, reason: 'FILE_QUA_LON', notice: 'File lon hon 30 MB, CAI chua mo duoc.' };
   const format = detectFormat(name, buf);
@@ -286,7 +287,12 @@ export async function extractStoryFile(name, buf, { tmpDir = null } = {}) {
     } else if (format === 'epub') r = extractEpub(buf);
     else if (format === 'docx') r = extractDocx(buf);
     else if (format === 'prc' || format === 'mobi') r = extractMobi(buf);
-    else if (format === 'pdf') r = await extractPdf(buf, tmpDir);
+    else if (format === 'pdf') { r = await extractPdf(buf, tmpDir);
+      if (!r.text) { const o = await ocrFile(name, buf, { tmpDir, parserImpl: ocrImpl, ...(home ? { home } : {}) });
+        r = o.ok ? { title: '', text: cleanText(o.text), component: o.component } : { title: '', text: '', component: 'OCR', notice: o.notice }; } }
+    else if (['png', 'jpg', 'jpeg', 'webp'].includes(format)) {
+      const o = await ocrFile(name, buf, { tmpDir, parserImpl: ocrImpl, ...(home ? { home } : {}) });
+      r = o.ok ? { title: '', text: cleanText(o.text), component: o.component } : { title: '', text: '', component: 'OCR', notice: o.notice }; }
     else if (format === 'doc') r = await extractDoc(buf, tmpDir);
     else r = { title: '', text: cleanText(buf.toString('utf8')) };
     const title = r.title || path.basename(String(name ?? 'Truyen'), path.extname(String(name ?? '')));
