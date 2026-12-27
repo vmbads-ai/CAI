@@ -40,6 +40,7 @@ const loadProviderAttributes = lazyModule('../../m0.5/project-control/product-pr
 const loadLessons = lazyModule('../../m0.5/project-control/product-lessons-vault.mjs');
 const loadServiceCatalog = lazyModule('../../m0.5/project-control/product-service-catalog.mjs');
 const loadUserPaid = lazyModule('../../m0.5/project-control/product-user-paid-api.mjs');
+const loadResources = lazyModule('./cai-resources.mjs');
 const loadRsi = lazyModule('../../m0.5/project-control/product-rsi-learning.mjs');
 import os from 'node:os';
 import zlib from 'node:zlib';
@@ -72,16 +73,40 @@ export function redact(text) {
 // same-origin/none (chan ca GET cross-site kich probe/prune). Client
 // khong phai trinh duyet tren may (curl/test, khong Origin/Sec-Fetch)
 // van dung duoc nhu cu mien Host loopback.
-const LOOPBACK_HOST_RE = /^(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?$/i;
-const LOOPBACK_ORIGIN_RE = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?$/i;
+const LOOPBACK_HOST_RE = /^(127\.0\.0\.1|localhost|\[::1\])(:(\d{1,5}))?$/i;
+const LOOPBACK_ORIGIN_RE = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:(\d{1,5}))?$/i;
+// WS969: trinh duyet coi localhost va 127.0.0.1 la hai trang khac nhau,
+// nen trang CAI mo bang ten nay goi API bang ten kia bi gan nhan
+// cross-site va chan oan (loi CROSS_SITE Ethan gap that). Sua khong noi
+// CSRF: chi cho qua khi Origin la loopback DUNG CONG cua chinh monitor
+// (doi ten localhost/127.0.0.1/[::1] duoc), cong khac/trang ngoai van
+// chan. Khong Origin + cross-site van chan nhu cu.
 export function monitorRequestGate(req) {
   const host = String(req.headers?.host ?? '');
-  if (!LOOPBACK_HOST_RE.test(host)) return { ok: false, reason: 'HOST_NOT_LOOPBACK' };
+  const hostMatch = LOOPBACK_HOST_RE.exec(host);
+  if (!hostMatch) return { ok: false, reason: 'HOST_NOT_LOOPBACK' };
+  const hostPort = hostMatch[3] ? Number(hostMatch[3]) : 80;
   const origin = String(req.headers?.origin ?? '');
-  if (origin && !LOOPBACK_ORIGIN_RE.test(origin)) return { ok: false, reason: 'ORIGIN_NOT_LOOPBACK' };
+  let originOk = false;
+  if (origin) {
+    const originMatch = LOOPBACK_ORIGIN_RE.exec(origin);
+    if (!originMatch) return { ok: false, reason: 'ORIGIN_NOT_LOOPBACK' };
+    const originPort = originMatch[3] ? Number(originMatch[3]) : 80;
+    if (originPort !== hostPort) return { ok: false, reason: 'ORIGIN_PORT_MISMATCH' };
+    originOk = true;
+  }
   const site = String(req.headers?.['sec-fetch-site'] ?? '').toLowerCase();
-  if (site && site !== 'same-origin' && site !== 'none') return { ok: false, reason: 'CROSS_SITE' };
+  if (site && site !== 'same-origin' && site !== 'none' && !originOk) {
+    return { ok: false, reason: 'CROSS_SITE' };
+  }
   return { ok: true };
+}
+export function monitorGateNotice(req) {
+  const m = LOOPBACK_HOST_RE.exec(String(req?.headers?.host ?? ''));
+  const port = m?.[3] ? Number(m[3]) : 49380;
+  return 'CAI chỉ nhận yêu cầu từ chính trang CAI trên máy này. '
+    + `Bạn mở đúng địa chỉ http://127.0.0.1:${port}/ rồi thử lại giúp CAI. `
+    + 'Máy của bạn không bị đụng gì cả.';
 }
 
 // WS794: writer nguyen tu cho .cai-agy/monitor-status.json (EXTEND monitor,
@@ -101,6 +126,12 @@ export function writeMonitorStatus(root, status = {}, deps = {}) {
     last_error: redact(status.last_error ?? ''),
     ci: redact(status.ci ?? ''),
     // WS855: trace/task id truoc day luu nguyen van (canary lot vao file).
+    started_at: typeof status.started_at === 'string' && Number.isFinite(Date.parse(status.started_at))
+      ? new Date(Date.parse(status.started_at)).toISOString() : null,
+    step: redact(status.step ?? ''),
+    worker: redact(status.worker ?? ''),
+    tokens_in: Number.isInteger(status.tokens_in) && status.tokens_in >= 0 ? status.tokens_in : null,
+    tokens_out: Number.isInteger(status.tokens_out) && status.tokens_out >= 0 ? status.tokens_out : null,
     trace_id: typeof status.trace_id === 'string' ? redact(status.trace_id).slice(0, 128) : null,
     task_id: typeof status.task_id === 'string' ? redact(status.task_id).slice(0, 128) : null,
   };
@@ -391,6 +422,118 @@ async function collectStatusInner(root, deps = {}) {
   };
 }
 
+
+// WS969: the tai nguyen dung chung cho trang Monitor va trang Bat dau.
+// Chi hien so tong hop + nhan nguon (do that/uoc tinh/khong do duoc).
+const RESOURCE_CARD_HTML = '<h2>CAI đang dùng bao nhiêu</h2>'
+  + '<p role="status" id="resMsg">Đang đo tài nguyên máy…</p>'
+  + '<div id="resBody"></div>'
+  + '<p><small>Số ghi “đo thật” là đo trên máy này; “ước tính” là tính từ số đo thật; '
+  + '“không đo được” nghĩa là CAI chưa có số thật nên không bịa. Cập nhật mỗi 15 giây khi bạn đang xem.</small></p>';
+const RESOURCE_CLIENT_JS = '(function(){var msg=document.getElementById("resMsg"),body=document.getElementById("resBody");'
+  + 'if(!msg||!body)return;'
+  + 'var src=function(v){return v==="measured"?"đo thật":v==="estimated"?"ước tính":"không đo được"};'
+  + 'var gb=function(b){return b==null?"không đo được":(b/1073741824).toFixed(1)+" GB"};'
+  + 'var pct=function(v){return v==null?"không đo được":v+"%"};'
+  + 'var rate=function(b){return b==null?"không đo được":b>=1048576?(b/1048576).toFixed(1)+" MB/giây":Math.round(b/1024)+" KB/giây"};'
+  + 'var el=function(tag,text){var n=document.createElement(tag);if(text!=null)n.textContent=text;return n};'
+  + 'var list=function(items){var ul=el("ul");items.forEach(function(t){ul.appendChild(el("li",t))});return ul};'
+  + 'var spark=function(hist,key,color,label){var wrap=el("div");wrap.appendChild(el("p",label));var pts=[];'
+  + 'hist.forEach(function(h,i){if(h[key]!=null)pts.push((i*4)+","+(40-h[key]*0.4))});'
+  + 'if(pts.length<2){wrap.appendChild(el("small","Chưa đủ mẫu vẽ biểu đồ, chờ thêm ít giây."));return wrap}'
+  + 'var svg=document.createElementNS("http://www.w3.org/2000/svg","svg");'
+  + 'svg.setAttribute("width","240");svg.setAttribute("height","44");svg.setAttribute("viewBox","0 0 240 44");'
+  + 'svg.setAttribute("role","img");svg.setAttribute("aria-label",label);'
+  + 'var line=document.createElementNS("http://www.w3.org/2000/svg","polyline");'
+  + 'line.setAttribute("fill","none");line.setAttribute("stroke",color);line.setAttribute("stroke-width","2");'
+  + 'line.setAttribute("points",pts.join(" "));svg.appendChild(line);wrap.appendChild(svg);return wrap};'
+  + 'async function tick(){if(document.hidden)return;try{var r=await(await fetch("/api/resources")).json();'
+  + 'var m=r.machine,u=r.usage;'
+  + 'msg.textContent="Đo lúc "+new Date(r.measured_at).toLocaleTimeString("vi-VN")+(r.cached?" (số đo cách đây "+Math.round(r.cache_age_ms/1000)+" giây)":"");'
+  + 'body.textContent="";'
+  + 'body.appendChild(list(['
+  + '"Máy bận (CPU): "+pct(m.cpu.percent)+" · "+m.cpu.cores+" nhân · tải 1 phút "+m.cpu.load_1m+" ("+src(m.cpu.source)+")",'
+  + '"Bộ nhớ máy: "+gb(m.ram.used_bytes)+" / "+gb(m.ram.total_bytes)+" ("+pct(m.ram.used_percent)+", "+src(m.ram.source)+")",'
+  + '"Ổ đĩa: còn trống "+gb(m.disk.free_bytes)+" / "+gb(m.disk.total_bytes)+" (đã dùng "+pct(m.disk.used_percent)+", "+src(m.disk.source)+")",'
+  + '"Mạng: nhận "+rate(m.network.rx_bytes_per_s)+" · gửi "+rate(m.network.tx_bytes_per_s)+" ("+src(m.network.source)+")",'
+  + '"Riêng CAI/OpenCode: CPU "+pct(r.cai_processes.total_cpu_percent)+" · bộ nhớ "+gb(r.cai_processes.total_rss_bytes)+" ("+src(r.cai_processes.source)+")",'
+  + '"Việc đã ghi: "+u.totals.attempts+" lượt · xong "+u.totals.completed+" · chưa xong "+u.totals.failed+" · thử lại "+u.totals.retries+" · token vào "+(u.totals.tokens_in==null?"không đo được":u.totals.tokens_in)+" · token ra "+(u.totals.tokens_out==null?"không đo được":u.totals.tokens_out),'
+  + '"Cầu agy: "+u.agy_bridge.calls+" lượt · lỗi "+u.agy_bridge.errors,'
+  + '"Danh mục dịch vụ miễn phí: "+(r.quota.catalog.days_left==null?"không đo được hạn trên máy này":"còn "+r.quota.catalog.days_left+" ngày (hết hạn "+String(r.quota.catalog.expires_at).slice(0,10)+")")'
+  + ']));'
+  + 'if(r.cai_processes.rows.length){body.appendChild(el("p","Tiến trình đang chạy"));'
+  + 'body.appendChild(list(r.cai_processes.rows.map(function(p){return p.label+" · CPU "+pct(p.cpu_percent)+" · bộ nhớ "+gb(p.rss_bytes)})))}'
+  + 'if(u.by_model_stage.length){body.appendChild(el("p","Token theo model và bước"));'
+  + 'body.appendChild(list(u.by_model_stage.map(function(g){return (g.model||"không rõ model")+" · "+(g.stage||"")+" · "+g.attempts+" lượt · xong "+g.completed+" · chưa xong "+g.failed+" · thử lại "+g.retries+" · token vào "+(g.tokens_in==null?"không đo được":g.tokens_in)+" · token ra "+(g.tokens_out==null?"không đo được":g.tokens_out)+" · trung bình "+(g.duration_ms_avg==null?"không đo được":Math.round(g.duration_ms_avg/1000)+" giây/lượt")})))}'
+  + 'body.appendChild(spark(r.history,"cpu_percent","#0a7a5c","Máy bận gần đây"));'
+  + 'body.appendChild(spark(r.history,"ram_percent","#b7791f","Bộ nhớ gần đây"));'
+  + 'if(r.warnings.length){var w=el("p","Cần chú ý: "+r.warnings.join(" "));w.setAttribute("role","alert");body.appendChild(w)}'
+  + '}catch(e){msg.textContent="Chưa đo được tài nguyên. Bạn mở đúng địa chỉ http://127.0.0.1:49380/ rồi thử lại, máy không bị đụng gì."}}'
+  + 'tick();setInterval(tick,15000);})();';
+
+
+// WS969b: the viec va lich, tim/loc loi thuong, DOM textContent.
+const workCardHtml = (withSearch = true) => '<h2>Việc và lịch</h2>'
+  + '<p role="status" id="workMsg">Đang xem việc và lịch…</p>'
+  + (withSearch ? '<label>Tìm việc hoặc lịch <input type="search" id="workSearch" aria-label="Tìm việc hoặc lịch" placeholder="Gõ vài chữ, ví dụ: đang làm, danh mục"></label> '
+  + '<label>Chỉ xem <select id="workFilter" aria-label="Chỉ xem việc hoặc lịch">' : '<span id="workSearch" hidden></span><span id="workFilter" hidden></span><span hidden><select aria-label="Lọc việc hoặc lịch">')
+  + '<option value="all">Tất cả</option><option value="running">Đang làm</option>'
+  + '<option value="waiting">Đang chờ</option><option value="done">Đã xong</option>'
+  + '<option value="failed">Chưa xong / bị vướng</option><option value="schedule">Lịch</option>'
+  + '</select></label><div id="workBody"></div>'
+  + '<p><small>Danh sách không hiện nội dung yêu cầu/kết quả riêng. '
+  + 'Lịch của King/Muse không nằm trên máy này nên CAI không đo được ở đây.</small></p>';
+const WORK_CLIENT_JS = '(function(){var msg=document.getElementById("workMsg"),body=document.getElementById("workBody"),'
+  + 'search=document.getElementById("workSearch"),filter=document.getElementById("workFilter");'
+  + 'if(!msg||!body)return;var data=null;'
+  + 'var el=function(tag,text){var n=document.createElement(tag);if(text!=null)n.textContent=text;return n};'
+  + 'var when=function(iso){return iso?new Date(iso).toLocaleString("vi-VN"):"không đo được"};'
+  + 'var dur=function(sec){if(sec==null)return "không đo được";if(sec<60)return sec+" giây";'
+  + 'if(sec<3600)return Math.floor(sec/60)+" phút "+(sec%60)+" giây";return Math.floor(sec/3600)+" giờ "+Math.floor(sec%3600/60)+" phút"};'
+  + 'var taskLine=function(t){var parts=[t.name,"· "+t.group_label];'
+  + 'if(t.step)parts.push("· bước: "+t.step);'
+  + 'if(t.model)parts.push("· model: "+t.model);'
+  + 'if(t.worker)parts.push("· người làm: "+t.worker);'
+  + 'if(t.started_at)parts.push("· bắt đầu "+when(t.started_at));'
+  + 'parts.push("· đã chạy "+dur(t.elapsed_s));'
+  + 'parts.push("· tiến độ "+(t.percent==null?"không đo được":t.percent+"%"));'
+  + 'parts.push("· token vào "+(t.tokens_in==null?"không đo được":t.tokens_in)+" · token ra "+(t.tokens_out==null?"không đo được":t.tokens_out));'
+  + 'if(t.blocker)parts.push("· vướng: "+t.blocker);'
+  + 'if(t.last_error)parts.push("· lỗi cuối: "+t.last_error);'
+  + 'return parts.join(" ")};'
+  + 'function draw(){if(!data)return;var q=(search.value||"").toLowerCase(),f=filter.value||"all";'
+  + 'body.textContent="";var shown=0;'
+  + 'var match=function(text){return !q||text.toLowerCase().indexOf(q)>=0};'
+  + 'if(data.current&&(f==="all"||f==="running")){var line="Đang làm trực tiếp: "+taskLine(data.current)'
+  + '+" · nhịp tim "+(data.current.heartbeat_age_s==null?"không đo được":data.current.heartbeat_age_s+" giây trước");'
+  + 'if(match(line)){body.appendChild(el("p",line));shown++}}'
+  + '["running","waiting","failed","done"].forEach(function(g){'
+  + 'if(f!=="all"&&f!==g)return;var rows=(data.tasks.groups[g]||[]).filter(function(t){return match(taskLine(t))});'
+  + 'if(!rows.length)return;body.appendChild(el("p",rows[0].group_label+" ("+rows.length+")"));'
+  + 'var ul=el("ul");rows.forEach(function(t){ul.appendChild(el("li",taskLine(t)));shown++});body.appendChild(ul)});'
+  + 'if(f==="all"||f==="schedule"){var sched=data.schedules.filter(function(sc){return match(sc.name+" lịch")});'
+  + 'if(sched.length){body.appendChild(el("p","Lịch đang lập ("+sched.length+")"));var ul2=el("ul");'
+  + 'sched.forEach(function(sc){var li=el("li",sc.name+" · "+(sc.enabled?"đang bật":"đang tắt")'
+  + '+" · lần kế "+when(sc.next_at)+" · lần trước "+when(sc.last_at)'
+  + '+" · kết quả: "+(sc.last_result||"không đo được"));shown++;'
+  + 'if(sc.can_toggle){var b=el("button",sc.enabled?"Tắt lịch này":"Bật lịch này");b.type="button";'
+  + 'b.onclick=async function(){var action=sc.enabled?"disable":"enable";'
+  + 'if(!confirm("Bạn chắc chắn muốn "+(sc.enabled?"tắt":"bật")+" lịch "+sc.name+"?"))return;'
+  + 'try{var r=await(await fetch("/api/schedules/toggle",{method:"POST",headers:{"content-type":"application/json"},'
+  + 'body:JSON.stringify({unit:sc.id,action:action,confirmed:true})})).json();'
+  + 'msg.textContent=r.notice||"Đã xong.";tick()}catch(e){msg.textContent="Chưa bật/tắt được lịch, lịch cũ giữ nguyên."}};'
+  + 'li.appendChild(document.createTextNode(" "));li.appendChild(b)}'
+  + 'ul2.appendChild(li)});body.appendChild(ul2)}}'
+  + 'if(!shown)body.appendChild(el("p","Không thấy việc hay lịch nào khớp. Bạn xóa chữ tìm kiếm hoặc chọn Tất cả giúp CAI."))}'
+  + 'async function tick(){if(document.hidden)return;try{data=await(await fetch("/api/work")).json();'
+  + 'msg.textContent="Đo lúc "+new Date(data.measured_at).toLocaleTimeString("vi-VN")'
+  + '+" · đang làm "+data.tasks.counts.running+" · đang chờ "+data.tasks.counts.waiting'
+  + '+" · đã xong "+data.tasks.counts.done+" · chưa xong "+data.tasks.counts.failed'
+  + '+" · lịch "+data.schedules.length;draw()}'
+  + 'catch(e){msg.textContent="Chưa xem được việc và lịch. Bạn mở đúng địa chỉ http://127.0.0.1:49380/ rồi thử lại."}}'
+  + 'search.addEventListener("input",draw);filter.addEventListener("change",draw);'
+  + 'tick();setInterval(tick,15000);})();';
+
 export function renderHtml() {
   return '<!doctype html><html lang="vi"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width,initial-scale=1"><title>CAI Monitor</title>'
@@ -401,6 +544,8 @@ export function renderHtml() {
     + 'a{color:#8ecbff}:focus-visible{outline:4px solid #f1c40f;outline-offset:2px}body{overflow-wrap:break-word}img{max-width:100%}</style></head>'
     + '<body><main><h1>CAI Monitor</h1><p><a href="/bat-dau">Mở trang Bắt đầu của CAI</a></p>'
     + '<div class="card" id="main" role="status" aria-live="polite">Đang đo…</div><div class="grid" id="svc" aria-live="polite"></div>'
+    + '<div class="card" id="tai-nguyen">' + RESOURCE_CARD_HTML + '</div>'
+    + '<div class="card" id="viec-lich">' + workCardHtml(false) + '</div>'
     + '<p role="status"><small>Chỉ loopback/Tailscale · không key/secret · tự cập nhật 30 giây · mặt xem chính: CAI Control Room</small></p></main>'
     + '<script>const esc=(v)=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");async function tick(){try{const s=await(await fetch("/api/status")).json();'
     + 'document.getElementById("main").innerHTML="<span class=\\"dot "+esc(s.light)+"\\"></span><b>"+esc(s.state)+"</b> — "+esc(s.task)'
@@ -413,7 +558,8 @@ export function renderHtml() {
     + 'document.getElementById("svc").innerHTML=Object.entries(s.services).map(([k,v])=>'
     + '"<div class=\\"card\\"><span class=\\"dot "+esc(v==="up"?"green":"gray")+"\\"></span>"+esc(k)+": "+esc(v)+"</div>").join("");'
     + '}catch(e){document.getElementById("main").textContent="Không đo được: "+e}}'
-    + 'tick();setInterval(tick,30000);</script></body></html>';
+    + 'tick();setInterval(tick,30000);</script><script>' + RESOURCE_CLIENT_JS + '</script>'
+    + '<script>' + WORK_CLIENT_JS + '</script></body></html>';
 }
 
 
@@ -565,6 +711,10 @@ export function renderStartHtml(platform = process.platform) {
     + '<label for="kbSearch">Việc bạn cần trợ giúp</label> <input id="kbSearch" aria-label="Việc bạn cần trợ giúp" type="search" style="font-size:1.05rem" placeholder="Ví dụ: het quota"> '
     + '<button type="button" id="kbFind">Tìm trợ giúp</button>'
     + '<p id="kbMsg" role="status">Chưa tìm.</p><div id="kbResults" aria-live="polite"></div></section>'
+    + '<section class="card" id="viec-lich">' + workCardHtml(true) + '</section>'
+    + '<script>' + WORK_CLIENT_JS + '</script>'
+    + '<section class="card" id="tai-nguyen">' + RESOURCE_CARD_HTML + '</section>'
+    + '<script>' + RESOURCE_CLIENT_JS + '</script>'
     + '<section class="card" id="may-cua-toi"><h2>Kiểm tra máy của tôi</h2>'
     + '<p>CAI xem chỉ đọc bộ nhớ, ổ đĩa, dịch vụ lỗi, cập nhật chờ và driver rồi đề xuất bằng lời thường. Bản beta này CAI không tự sửa máy thật: chỉ chẩn đoán và diễn tập trong thư mục giả. Driver chỉ chỉ nguồn chính thức của hãng, CAI không tự cài driver.</p>'
     + '<button type="button" id="machineCheck">Kiểm tra máy giúp tôi</button> '
@@ -689,7 +839,7 @@ export function renderStartHtml(platform = process.platform) {
     + 'const enterTo=(id,btn)=>document.getElementById(id).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();document.getElementById(btn).click();}});enterTo("chatText","chatSend");enterTo("historySearch","historyFind");enterTo("assistantName","rename");enterTo("organizeDir","organizePreview");enterTo("researchQuestion","researchRun");document.getElementById("freePrompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();freeRun();}});'
     + '</script>'
     + '<button type="button" id="floatingSummon" aria-label="Gọi CAI" style="position:fixed;right:1rem;bottom:1rem;z-index:9;font-size:1.2rem;padding:1rem 1.3rem;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.35)" onclick="document.getElementById(\'mic\').scrollIntoView({behavior:\'smooth\'});document.getElementById(\'mic\').focus()">Ê CAI</button>'
-    + '<script>(function(){var main=document.querySelector("main");var h1=main.querySelector("h1");var hero=main.querySelector(".hero");var secs=Array.from(main.querySelectorAll(":scope > section"));var defs=[["giao-viec","Nhắn cho CAI","✎","Trò chuyện nhẹ nhàng, hoặc giao nhiệm vụ theo hàng."],["viec-cua-toi","Yêu cầu của tôi","☰","Yêu cầu đã gửi, kết quả và yêu cầu đang dở."],["noi-chuyen","Trò chuyện","🎤","Nói chuyện với CAI bằng giọng nói."],["file-web","Tệp và trang web","▦","Sắp xếp tệp và tìm hiểu trên mạng."],["may-cua-toi","Máy tính của tôi","▣","Kiểm tra máy, chỉ xem không tự sửa."],["cai-dat","Nâng cao","⚙","Cài đặt và chi tiết kỹ thuật. Chỉ mở khi bạn cần."],["tro-giup","Trợ giúp","?","Hướng dẫn từng bước và báo lỗi."]];var nav=document.createElement("nav");nav.id="appNav";nav.setAttribute("aria-label","Menu CAI");nav.appendChild(h1);var sub=document.createElement("p");sub.className="brandSub";sub.textContent="Miễn phí · không tự trừ tiền";nav.appendChild(sub);var wrap=document.createElement("div");wrap.id="screens";var screens={};defs.forEach(function(d){var b=document.createElement("button");b.type="button";b.dataset.screen=d[0];var ic=document.createElement("span");ic.setAttribute("aria-hidden","true");ic.textContent=d[2];b.appendChild(ic);b.appendChild(document.createTextNode(d[1]));b.addEventListener("click",function(){show(d[0]);});nav.appendChild(b);var sc=document.createElement("div");sc.className="screen";sc.id="screen-"+d[0];sc.hidden=true;var head=document.createElement("div");head.className="screenHead";var hh=document.createElement("h2");hh.textContent=d[1];var pp=document.createElement("p");pp.textContent=d[3];head.appendChild(hh);head.appendChild(pp);sc.appendChild(head);wrap.appendChild(sc);screens[d[0]]=sc;});var foot=document.createElement("p");foot.className="navFoot";foot.textContent="Đóng cửa sổ, CAI vẫn chạy ngầm ở khay hệ thống.";nav.appendChild(foot);function where(el){var id=el.id||"";var t=(el.querySelector("h2")||{}).textContent||"";if(id==="giao-viec"||id==="bi-ket"||t.indexOf("Việc thường")===0)return"giao-viec";if(id==="lich-su"||id==="viec-do"||t.indexOf("Việc mẫu")===0)return"viec-cua-toi";if(id==="noi")return"noi-chuyen";if(id==="giong-cai-dat"||id==="ca-nhan-hoa"||id==="dich-vu-mien-phi"||id==="api-tra-phi"||id==="tu-hoc")return"cai-dat";if(id==="sap-xep")return"file-web";if(id==="may-cua-toi")return"may-cua-toi";if(id==="bat-dau"||id==="goi-cai"||id==="keyEntry"||t.indexOf("Dễ nhìn")===0)return"cai-dat";return"tro-giup";}secs.forEach(function(el){screens[where(el)].appendChild(el);});if(hero)screens["giao-viec"].insertBefore(hero,screens["giao-viec"].children[1]);var job=document.getElementById("giao-viec");if(job&&hero)hero.parentNode.insertBefore(job,hero.nextSibling);secs.forEach(function(el){var t=(el.querySelector("h2")||{}).textContent||"";if(t.indexOf("Việc thường")===0)screens["giao-viec"].appendChild(el);});main.appendChild(nav);main.appendChild(wrap);function show(id){if(!screens[id])id="giao-viec";Object.keys(screens).forEach(function(k){screens[k].hidden=k!==id;});nav.querySelectorAll("button").forEach(function(b){b.classList.toggle("active",b.dataset.screen===id);b.setAttribute("aria-current",b.dataset.screen===id?"page":"false");});try{history.replaceState(null,"","#"+id);}catch(e){}window.scrollTo(0,0);}window.caiShowScreen=show;var start=(location.hash||"").slice(1);show(screens[start]?start:"giao-viec");var opt=document.getElementById("optionsToggle");if(opt)opt.addEventListener("click",function(){show("cai-dat");});var summon=document.getElementById("floatingSummon");if(summon)summon.addEventListener("click",function(){show("giao-viec");setTimeout(function(){document.getElementById("mic").focus();},50);});document.querySelectorAll(".task").forEach(function(b){b.addEventListener("click",function(){show("viec-cua-toi");});});var steps=Array.from(screens["tro-giup"].querySelectorAll(".step"));if(steps.length){var idx=0;var bar=document.createElement("div");bar.className="stepNav";var prev=document.createElement("button");prev.type="button";prev.textContent="← Bước trước";var count=document.createElement("span");var next=document.createElement("button");next.type="button";next.textContent="Bước tiếp →";bar.append(prev,count,next);steps[0].parentNode.insertBefore(bar,steps[0]);var draw=function(){steps.forEach(function(el,i){el.hidden=i!==idx;});count.textContent="Hướng dẫn bắt đầu · bước "+(idx+1)+"/"+steps.length;prev.disabled=idx===0;next.disabled=idx===steps.length-1;};prev.addEventListener("click",function(){idx=Math.max(0,idx-1);draw();});next.addEventListener("click",function(){idx=Math.min(steps.length-1,idx+1);draw();});draw();}setTimeout(function(){var m=document.getElementById("consentMsg");if(m&&m.textContent.indexOf("Chưa cấp quyền")===0&&!location.hash)show("cai-dat");},1600);})();</script>'
+    + '<script>(function(){var main=document.querySelector("main");var h1=main.querySelector("h1");var hero=main.querySelector(".hero");var secs=Array.from(main.querySelectorAll(":scope > section"));var defs=[["giao-viec","Nhắn cho CAI","✎","Trò chuyện nhẹ nhàng, hoặc giao nhiệm vụ theo hàng."],["viec-cua-toi","Yêu cầu của tôi","☰","Yêu cầu đã gửi, kết quả và yêu cầu đang dở."],["noi-chuyen","Trò chuyện","🎤","Nói chuyện với CAI bằng giọng nói."],["file-web","Tệp và trang web","▦","Sắp xếp tệp và tìm hiểu trên mạng."],["may-cua-toi","Máy tính của tôi","▣","Kiểm tra máy, chỉ xem không tự sửa."],["cai-dat","Nâng cao","⚙","Cài đặt và chi tiết kỹ thuật. Chỉ mở khi bạn cần."],["tro-giup","Trợ giúp","?","Hướng dẫn từng bước và báo lỗi."]];var nav=document.createElement("nav");nav.id="appNav";nav.setAttribute("aria-label","Menu CAI");nav.appendChild(h1);var sub=document.createElement("p");sub.className="brandSub";sub.textContent="Miễn phí · không tự trừ tiền";nav.appendChild(sub);var wrap=document.createElement("div");wrap.id="screens";var screens={};defs.forEach(function(d){var b=document.createElement("button");b.type="button";b.dataset.screen=d[0];var ic=document.createElement("span");ic.setAttribute("aria-hidden","true");ic.textContent=d[2];b.appendChild(ic);b.appendChild(document.createTextNode(d[1]));b.addEventListener("click",function(){show(d[0]);});nav.appendChild(b);var sc=document.createElement("div");sc.className="screen";sc.id="screen-"+d[0];sc.hidden=true;var head=document.createElement("div");head.className="screenHead";var hh=document.createElement("h2");hh.textContent=d[1];var pp=document.createElement("p");pp.textContent=d[3];head.appendChild(hh);head.appendChild(pp);sc.appendChild(head);wrap.appendChild(sc);screens[d[0]]=sc;});var foot=document.createElement("p");foot.className="navFoot";foot.textContent="Đóng cửa sổ, CAI vẫn chạy ngầm ở khay hệ thống.";nav.appendChild(foot);function where(el){var id=el.id||"";var t=(el.querySelector("h2")||{}).textContent||"";if(id==="giao-viec"||id==="bi-ket"||t.indexOf("Việc thường")===0)return"giao-viec";if(id==="lich-su"||id==="viec-do"||id==="viec-lich"||t.indexOf("Việc mẫu")===0)return"viec-cua-toi";if(id==="noi")return"noi-chuyen";if(id==="giong-cai-dat"||id==="ca-nhan-hoa"||id==="dich-vu-mien-phi"||id==="api-tra-phi"||id==="tu-hoc")return"cai-dat";if(id==="sap-xep")return"file-web";if(id==="may-cua-toi"||id==="tai-nguyen")return"may-cua-toi";if(id==="bat-dau"||id==="goi-cai"||id==="keyEntry"||t.indexOf("Dễ nhìn")===0)return"cai-dat";return"tro-giup";}secs.forEach(function(el){screens[where(el)].appendChild(el);});if(hero)screens["giao-viec"].insertBefore(hero,screens["giao-viec"].children[1]);var job=document.getElementById("giao-viec");if(job&&hero)hero.parentNode.insertBefore(job,hero.nextSibling);secs.forEach(function(el){var t=(el.querySelector("h2")||{}).textContent||"";if(t.indexOf("Việc thường")===0)screens["giao-viec"].appendChild(el);});main.appendChild(nav);main.appendChild(wrap);function show(id){if(!screens[id])id="giao-viec";Object.keys(screens).forEach(function(k){screens[k].hidden=k!==id;});nav.querySelectorAll("button").forEach(function(b){b.classList.toggle("active",b.dataset.screen===id);b.setAttribute("aria-current",b.dataset.screen===id?"page":"false");});try{history.replaceState(null,"","#"+id);}catch(e){}window.scrollTo(0,0);}window.caiShowScreen=show;var start=(location.hash||"").slice(1);show(screens[start]?start:"giao-viec");var opt=document.getElementById("optionsToggle");if(opt)opt.addEventListener("click",function(){show("cai-dat");});var summon=document.getElementById("floatingSummon");if(summon)summon.addEventListener("click",function(){show("giao-viec");setTimeout(function(){document.getElementById("mic").focus();},50);});document.querySelectorAll(".task").forEach(function(b){b.addEventListener("click",function(){show("viec-cua-toi");});});var steps=Array.from(screens["tro-giup"].querySelectorAll(".step"));if(steps.length){var idx=0;var bar=document.createElement("div");bar.className="stepNav";var prev=document.createElement("button");prev.type="button";prev.textContent="← Bước trước";var count=document.createElement("span");var next=document.createElement("button");next.type="button";next.textContent="Bước tiếp →";bar.append(prev,count,next);steps[0].parentNode.insertBefore(bar,steps[0]);var draw=function(){steps.forEach(function(el,i){el.hidden=i!==idx;});count.textContent="Hướng dẫn bắt đầu · bước "+(idx+1)+"/"+steps.length;prev.disabled=idx===0;next.disabled=idx===steps.length-1;};prev.addEventListener("click",function(){idx=Math.max(0,idx-1);draw();});next.addEventListener("click",function(){idx=Math.min(steps.length-1,idx+1);draw();});draw();}setTimeout(function(){var m=document.getElementById("consentMsg");if(m&&m.textContent.indexOf("Chưa cấp quyền")===0&&!location.hash)show("cai-dat");},1600);})();</script>'
     + '</main></body></html>';
 }
 
@@ -740,6 +890,9 @@ export function readPersistedMachineDiagnosis(home) {
 // doi chieu bang nay voi handler that.
 export const API_ROUTES = {
   '/api/status': ['GET'],
+  '/api/resources': ['GET'],
+  '/api/work': ['GET'],
+  '/api/schedules/toggle': ['POST'],
   '/api/drill': ['GET', 'POST'],
   '/api/sample': ['POST'],
   '/api/launcher': ['GET'],
@@ -800,7 +953,7 @@ export function parseJsonObject(body) {
 }
 const VIEW_ONLY_NOTICE = 'Bạn chưa bấm Đồng ý cấp quyền (hoặc đang ở chế độ chỉ xem) nên CAI chưa làm việc này. '
   + 'Việc và dữ liệu của bạn giữ nguyên. Muốn CAI làm giúp, bạn bấm Đồng ý ở mục cấp quyền phía trên.';
-export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 120000, linuxBetaRunner = null, sampleRunner = null, freeTaskRunner = null, historyDir = null, resilienceDir = null, personalityDir = null, voiceTools = null, desktopHome = null, prewarm = false, prewarmDelayMs = 1500, machinePrewarmDelayMs = 4000, probeCacheFile = undefined } = {}) {
+export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 120000, linuxBetaRunner = null, sampleRunner = null, freeTaskRunner = null, historyDir = null, resilienceDir = null, personalityDir = null, voiceTools = null, desktopHome = null, prewarm = false, prewarmDelayMs = 1500, machinePrewarmDelayMs = 4000, probeCacheFile = undefined, scheduleToggleRunner = null, workDeps = null } = {}) {
   const deskHome = desktopHome ?? process.env.HOME ?? process.env.USERPROFILE ?? (os.homedir() || root); // WS886: Windows khong co HOME
   let cache = null; let cacheAt = 0; let betaCache = null; let betaCacheAt = 0; let betaRefreshing = false; let drill = null; let sampleBusy = false; let freeBusy = false;
   // WS849: thu muc mac dinh resolve lazy cung module cua no, khong nap
@@ -861,6 +1014,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
           const m = await loadNoReg();
           const dir = path.join(deskHome, '.local', 'share', 'cai');
           m.ensureNoRegConfig(dir);
+          (await loadResources()).registerScheduleRun('noreg-refresh');
           await m.refreshNoRegCatalog({ dir, permissionDir: await getResDir() });
         } catch { /* giu ban tot cuoi */ }
       };
@@ -877,6 +1031,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
           await m.refreshServiceCatalog({
             dir: path.join(deskHome, '.local', 'share', 'cai'),
             permissionDir: await getResDir() });
+          (await loadResources()).registerScheduleRun('catalog-refresh');
         } catch { /* giu ban tot cuoi */ }
       };
       const t5 = setTimeout(catalogTick, 10000); t5.unref?.();
@@ -889,6 +1044,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
           const m = await loadRealWork();
           const r = m.scanFileLifecycle(deskHome, { repoRoot: root });
           if (r.ok) lifecycleSummary = { at: r.scannedAt, summary: r.summary, metrics: r.metrics };
+          (await loadResources()).registerScheduleRun('lifecycle-scan');
         } catch { /* giu ban tot cuoi */ }
       };
       const t4 = setTimeout(lifecycleTick, 30000); t4.unref?.();
@@ -942,7 +1098,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
     if (!gate.ok) {
       res.writeHead(403, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: false, reason: gate.reason,
-        notice: 'CAI chỉ nhận yêu cầu từ chính trang CAI trên máy này. Máy của bạn không bị đụng gì cả.' }));
+        notice: monitorGateNotice(req) }));
       return;
     }
     // WS855 header an toan mot cho (writeHead sau van giu cac header nay).
@@ -1007,6 +1163,88 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       // dong bang con so luc nap cache (trung thuc ve do cu cua so do).
       res.end(JSON.stringify({ ...cache, status_age_ms: statusAgeMs,
         probes_age_ms: cache.probes_cached ? cache.probes_age_ms + statusAgeMs : cache.probes_age_ms })); return;
+    }
+    if (req.url === '/api/resources') {
+      // WS969: dashboard tai nguyen chi doc, mau thua 10 giay trong
+      // module, khong key/secret/log tho. Xem duoc ca khi chi xem.
+      const { collectResources } = await loadResources();
+      let telemetryReport = null;
+      const telWs = process.env.CAI_TELEMETRY_WORKSPACE;
+      if (telWs) {
+        try {
+          const dispatch = await loadDispatch();
+          const rep = dispatch.buildTelemetryReport({ workspacePath: telWs });
+          if (rep?.ok) telemetryReport = rep;
+        } catch { telemetryReport = null; }
+      }
+      const resources = await collectResources(root, {
+        home: deskHome, historyDir: await getHistDir(), telemetryReport });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(resources)); return;
+    }
+    if (req.url === '/api/work') {
+      // WS969b: viec dang lam/danh sach viec/lich, chi doc, khong noi
+      // dung rieng/log tho. Xem duoc ca khi chua Dong y/chi xem.
+      const resources = await loadResources();
+      let boardTasks = null;
+      const boardWs = process.env.CAI_BOARD_WORKSPACE || process.env.CAI_TELEMETRY_WORKSPACE;
+      if (boardWs && !workDeps) {
+        try {
+          const view = await lazyModule('../../m0.5/project-control/local-task-board-view.mjs')();
+          const board = view.readIsolatedBoard({ workspacePath: boardWs });
+          if (board?.ok) boardTasks = board.view?.tasks ?? board.tasks ?? [];
+        } catch { boardTasks = null; }
+      }
+      const work = await resources.collectWork(root, {
+        home: deskHome, historyDir: await getHistDir(), boardTasks,
+        loadTimers: async () => {
+          const out = await runOut('systemctl', ['--user', 'list-timers', '--all', '--output=json']);
+          const timers = resources.parseSystemdTimers(out ?? '[]');
+          for (const t of timers) {
+            if (!t.activates) continue;
+            const show = await runOut('systemctl', ['--user', 'show', t.activates,
+              '-p', 'Result', '-p', 'ActiveState']);
+            const result = /Result=(\S+)/.exec(show ?? '')?.[1];
+            const active = /ActiveState=(\S+)/.exec(show ?? '')?.[1];
+            t.last_result = active === 'active' ? 'đang chạy'
+              : result === 'success' ? 'lần trước xong tốt'
+              : result ? 'lần trước: ' + result : null;
+          }
+          return timers;
+        },
+        ...(workDeps ?? {}),
+      });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(work)); return;
+    }
+    if (req.url === '/api/schedules/toggle') {
+      // WS969b: bat/tat lich chi khi da Dong y + xac nhan + dung timer
+      // cai-* cua nguoi dung; lich noi bo khong tat o day.
+      if (await isViewOnly()) { sendViewOnly(res); return; }
+      readBody(req, res, 4096, async (body) => {
+        const input = parseJsonObject(body);
+        const unit = String(input.unit ?? '');
+        const action = input.action === 'disable' ? 'disable' : input.action === 'enable' ? 'enable' : null;
+        const send = (obj) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+        if (!action || !/^cai-[a-z0-9@_.-]+\.timer$/.test(unit)) {
+          send({ ok: false, reason: 'SCHEDULE_NOT_TOGGLEABLE',
+            notice: 'Lịch này CAI không bật/tắt ở đây để an toàn. Máy của bạn không bị đụng gì cả.' });
+          return;
+        }
+        if (input.confirmed !== true) {
+          send({ ok: false, reason: 'CONFIRM_REQUIRED',
+            notice: `Bạn xác nhận chắc chắn muốn ${action === 'enable' ? 'bật' : 'tắt'} lịch ${unit} giúp CAI.` });
+          return;
+        }
+        const runner = scheduleToggleRunner
+          ?? ((u, a) => runOut('systemctl', ['--user', a, '--now', u]).then((out) => out !== null));
+        const ok = await runner(unit, action).catch(() => false);
+        send(ok
+          ? { ok: true, unit, action, notice: `Đã ${action === 'enable' ? 'bật' : 'tắt'} lịch ${unit}.` }
+          : { ok: false, reason: 'SCHEDULE_TOGGLE_FAILED',
+              notice: 'Chưa bật/tắt được lịch này, lịch cũ giữ nguyên. Bạn bấm Cần giúp đỡ giúp CAI.' });
+      });
+      return;
     }
     if (req.url === '/api/drill') {
       const { createDrill, drillAction } = await loadDrill();

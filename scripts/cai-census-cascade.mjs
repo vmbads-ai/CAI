@@ -47,6 +47,7 @@ export function cascade(root, { add = [], testFile = null, note = '' } = {}) {
     if (text.includes('BASELINE_TREE_SHA256')) continue;
     const missing = add.filter((f) => !text.includes(`files.delete('${f}')`));
     if (!missing.length) continue;
+    if (!text.includes(INSERT_BEFORE) && text.includes("BASELINE_TREE_SHA256")) continue;
     if (!text.includes(INSERT_BEFORE)) throw new Error(`CASCADE_ANCHOR_MISSING: ${rel}`);
     text = text.replace(INSERT_BEFORE,
       missing.map((f) => `  files.delete('${f}');`).join('\n') + '\n' + INSERT_BEFORE);
