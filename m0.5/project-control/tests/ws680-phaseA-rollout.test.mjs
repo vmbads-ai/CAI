@@ -21,6 +21,14 @@ const SHA = 'a'.repeat(64);
 const NOW = '2026-12-13T00:00:00.000Z';
 const shaFile = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 
+// WS1001b: baseline supervisor lay tu commit lich su rieng tu 99648f1;
+// cay public lich su sach khong co commit do thi bo qua co ly do (mau
+// WS998b), cay rieng tu van kiem day du.
+const BASELINE_PRESENT = spawnSync("git", ["-C", ROOT, "cat-file", "-e",
+  "99648f148663628b414348eed9e5ad8e589a3934^{commit}"], { encoding: "utf8" }).status === 0;
+const ws680test = (name, fn) => test(name,
+  { skip: BASELINE_PRESENT ? false : "WS1001_SKIP_PRIVATE_BASELINE: public clean-history tree has no private baseline commit 99648f1; runs on the private tree" }, fn);
+
 let treeRoot = null;
 let sup = null;
 let supBase = null;
@@ -31,6 +39,7 @@ let coreMod = null;
 let prodStoreExistedBefore = false;
 
 before(async (t) => {
+  if (!BASELINE_PRESENT) return;
   const srcPC = path.join(ROOT, 'm0.5/project-control');
   prodStoreExistedBefore = fs.existsSync(PROD_STORE_DIR);
   // WS691: candidate is applied to the repo and evolved further (WS688/689
@@ -99,7 +108,7 @@ async function supervisorRun(mod, extra, t) {
   return { r, calls, store, exists: fs.existsSync(store) };
 }
 
-test('WS680 supervisor RECORD parity: same execution as OFF, entries appended, nothing authorized', async (t) => {
+ws680test('WS680 supervisor RECORD parity: same execution as OFF, entries appended, nothing authorized', async (t) => {
   const off = await supervisorRun(sup, { store: true, mode: 'OFF' }, t);
   const rec = await supervisorRun(sup, { store: true, mode: 'RECORD' }, t);
   assert.equal(off.r.ok, true);
@@ -114,7 +123,7 @@ test('WS680 supervisor RECORD parity: same execution as OFF, entries appended, n
   assert.equal(rec.r.experienceStore?.authorization, undefined);
 });
 
-test('WS680 supervisor F1: explicit RECORD without store fails closed visibly (baseline was silent)', async (t) => {
+ws680test('WS680 supervisor F1: explicit RECORD without store fails closed visibly (baseline was silent)', async (t) => {
   const patched = await supervisorRun(sup, { modeOnly: true, mode: 'RECORD' }, t);
   assert.equal(patched.r.ok, true, 'loop still completes');
   assert.deepEqual(patched.calls, ['A', 'B']);
@@ -127,7 +136,7 @@ test('WS680 supervisor F1: explicit RECORD without store fails closed visibly (b
   assert.equal(baseline.r.experienceStore, undefined, 'baseline defect: explicit mode without store was silently ignored');
 });
 
-test('WS680 supervisor CLI: explicit mode without store exits 2 before any loop', (t) => {
+ws680test('WS680 supervisor CLI: explicit mode without store exits 2 before any loop', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws680-cli-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const plan = path.join(dir, 'plan.json');
@@ -188,7 +197,7 @@ async function makeCycleFixture(t) {
   };
 }
 
-test('WS680 cycle RECORD parity: verdict unchanged, VERIFIED entry appended, OFF creates nothing', async (t) => {
+ws680test('WS680 cycle RECORD parity: verdict unchanged, VERIFIED entry appended, OFF creates nothing', async (t) => {
   const { ws, common } = await makeCycleFixture(t);
   const storeOff = path.join(ws, 'off.jsonl');
   const offReport = await auto.runAutonomousCodingCycle({ ...common, workspace: path.join(ws, 'run-off'), experienceOpts: { mode: 'OFF', store: storeOff, entries: [] } });
@@ -205,7 +214,7 @@ test('WS680 cycle RECORD parity: verdict unchanged, VERIFIED entry appended, OFF
   assert.equal(entries[0].outcome, 'DONE_VERIFIED');
 });
 
-test('WS680 cycle F1: explicit RECORD without store is visible fail-closed, cycle still completes', async (t) => {
+ws680test('WS680 cycle F1: explicit RECORD without store is visible fail-closed, cycle still completes', async (t) => {
   const { common } = await makeCycleFixture(t);
   const report = await auto.runAutonomousCodingCycle({ ...common, experienceOpts: { mode: 'RECORD', entries: [] } });
   assert.equal(report.status, 'DONE_VERIFIED');
@@ -215,7 +224,7 @@ test('WS680 cycle F1: explicit RECORD without store is visible fail-closed, cycl
   assert.equal(report.experience?.store?.gate?.write, false);
 });
 
-test('WS680 cycle F2: store failure report keeps mode and gate (behavioral + patched-source proof)', async (t) => {
+ws680test('WS680 cycle F2: store failure report keeps mode and gate (behavioral + patched-source proof)', async (t) => {
   const { ws, common } = await makeCycleFixture(t);
   const dirAsStore = path.join(ws, 'a-directory');
   fs.mkdirSync(dirAsStore, { recursive: true });
@@ -231,7 +240,7 @@ test('WS680 cycle F2: store failure report keeps mode and gate (behavioral + pat
   assert.match(window, /mode: cycleModeInfo\.mode, gate: experienceGate/);
 });
 
-test('WS680 autonomous CLI: explicit RECORD without store exits 2 BLOCKED before any cycle', async (t) => {
+ws680test('WS680 autonomous CLI: explicit RECORD without store exits 2 BLOCKED before any cycle', async (t) => {
   const { ws, snapEntry, pins } = await makeCycleFixture(t);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws680-autocli-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -251,7 +260,7 @@ function admin(args, t) {
   return spawnSync(process.execPath, [ADMIN, ...args], { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
 }
 
-test('WS680 admin: init dry-run creates nothing; --apply creates 0700/0600; health exit 0', (t) => {
+ws680test('WS680 admin: init dry-run creates nothing; --apply creates 0700/0600; health exit 0', (t) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ws680-admin-'));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const dir = path.join(base, 'store');
@@ -267,7 +276,7 @@ test('WS680 admin: init dry-run creates nothing; --apply creates 0700/0600; heal
   assert.equal(JSON.parse(health.stdout).status, 'EMPTY');
 });
 
-test('WS680 admin: backup/restore round-trip preserves evidence byte-for-byte', async (t) => {
+ws680test('WS680 admin: backup/restore round-trip preserves evidence byte-for-byte', async (t) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ws680-admin2-'));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const dir = path.join(base, 'store');
@@ -291,7 +300,7 @@ test('WS680 admin: backup/restore round-trip preserves evidence byte-for-byte', 
   assert.equal(JSON.parse(admin(['health', '--dir', dir], t).stdout).status, 'READY');
 });
 
-test('WS680 governance: no production store created by this test; live plugin untouched', () => {
+ws680test('WS680 governance: no production store created by this test; live plugin untouched', () => {
   assert.equal(fs.existsSync(PROD_STORE_DIR), prodStoreExistedBefore, 'production experience store must be untouched by WS680 tests');
   const live = path.join(process.env.HOME || '', '.config/opencode/plugins/model-fallback/index.js');
   if (fs.existsSync(live)) {

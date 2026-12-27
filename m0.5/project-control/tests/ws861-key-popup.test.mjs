@@ -183,10 +183,10 @@ test('ws865: mot form nhap nhieu key, o trong bo qua, moi env 600, ket qua khong
   });
   assert.equal(r.ok, true);
   assert.deepEqual(r.providers, [
-    { provider: 'langsearch', status: 'saved' },
+    { provider: 'langsearch', status: 'saved', backend: 'file-0600' },
     { provider: 'duang', status: 'skipped' },
-    { provider: 'serper', status: 'saved' },
-    { provider: 'firecrawl', status: 'saved' },
+    { provider: 'serper', status: 'saved', backend: 'file-0600' },
+    { provider: 'firecrawl', status: 'saved', backend: 'file-0600' },
   ]);
   for (const file of ['langsearch.env', 'serper.env', 'firecrawl.env']) {
     assert.equal(mode(path.join(dir, file)), 0o600);
@@ -241,9 +241,9 @@ test('ws865: agent python mot form yad nhieu o ghi tung env 600, khong in key', 
     }
     assert.equal(result?.status, 'saved');
     assert.deepEqual(result.providers, [
-      { provider: 'langsearch', status: 'saved' },
+      { provider: 'langsearch', status: 'saved', backend: 'file-0600' },
       { provider: 'duang', status: 'skipped' },
-      { provider: 'serper', status: 'saved' },
+      { provider: 'serper', status: 'saved', backend: 'file-0600' },
     ]);
     assert.equal(mode(path.join(dir, 'langsearch.env')) & 0o607, 0o600);
     assert.equal(mode(path.join(dir, 'serper.env')) & 0o607, 0o600);

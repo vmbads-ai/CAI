@@ -10,6 +10,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {
+  storeSecret, lookupSecret, clearSecret, keyStoreMode, keyStoreStatus,
+  keyStoreReasonNotice,
+} from './product-key-store.mjs';
+
+export { keyStoreStatus };
 
 export const KEY_REQUEST_FILE = 'key-request.json';
 export const KEY_MULTI_REQUEST_FILE = 'key-request-multi.json';
@@ -195,7 +201,7 @@ export function readKeyResult({ dir } = {}) {
     const providers = Array.isArray(r.providers)
       ? r.providers.filter((x) => x && PROVIDER_RE.test(String(x.provider ?? ''))
         && ['saved', 'skipped', 'cancelled'].includes(x.status))
-        .map((x) => ({ provider: x.provider, status: x.status }))
+        .map((x) => ({ provider: x.provider, status: x.status, ...(x.backend === 'secret-service' || x.backend === 'file-0600' ? { backend: x.backend } : {}) }))
       : [];
     return {
       id: r.id,
@@ -220,7 +226,7 @@ function finish({ dir, req, status, providerResults, now }) {
 // Luu nhieu key Ethan vua dan trong mot form. O trong duoc bo qua; moi key
 // chi di thang vao file env 600 rieng, khong tra ve, khong ghi log. Kiem tra
 // tat ca o co chu truoc khi ghi bat ky file nao.
-export function submitKeys({ dir, id, keys, now = Date.now() } = {}) {
+export function submitKeys({ dir, id, keys, now = Date.now(), keyStore, keyStoreRunner, env = process.env } = {}) {
   const req = readKeyRequest({ dir, now });
   if (!req || req.id !== id) return { ok: false, reason: 'NO_PENDING_REQUEST', notice: 'Chưa có yêu cầu nhập key nào đang chờ, hoặc yêu cầu đã hết hạn. Máy của bạn không bị đụng gì cả.' };
   const input = keys && typeof keys === 'object' && !Array.isArray(keys) ? keys : {};
@@ -249,43 +255,91 @@ export function submitKeys({ dir, id, keys, now = Date.now() } = {}) {
   for (const { spec } of filled) {
     try { prior.set(spec.envFile, fs.readFileSync(path.join(dir, spec.envFile), 'utf8')); }
     catch { prior.set(spec.envFile, null); }
+    try { prior.set(spec.provider + '.keystore.json', fs.readFileSync(path.join(dir, spec.provider + '.keystore.json'), 'utf8')); }
+    catch { prior.set(spec.provider + '.keystore.json', null); }
+  }
+  // WS1001: uu tien kho khoa he dieu hanh (Secret Service) khi dung duoc;
+  // khong dung duoc thi lui file env 600 va bao ro trong notice. Che do
+  // 'secret-service' bat buoc: kho loi thi khong luu gi ca. Thu muc tam
+  // (test) o che do auto chi dung file, khong dung kho khoa that cua may.
+  const { mode } = keyStoreMode({ keyStore, env, dir });
+  const inKeyring = new Map(); // provider -> gia tri cu trong kho (rollback)
+  const fallbackReasons = [];
+  const rollbackKeyring = () => {
+    for (const [provider, before] of inKeyring) {
+      try {
+        if (before === null) clearSecret({ provider, env, runner: keyStoreRunner });
+        else storeSecret({ provider, value: before, env, runner: keyStoreRunner });
+      } catch { /* rollback co gang het suc */ }
+    }
+  };
+  if (mode !== 'file') {
+    for (const { spec, value } of filled) {
+      const before = lookupSecret({ provider: spec.provider, env, runner: keyStoreRunner });
+      const stored = storeSecret({ provider: spec.provider, value, env, runner: keyStoreRunner });
+      if (stored.ok) {
+        inKeyring.set(spec.provider, before.ok ? before.value : null);
+      } else if (mode === 'secret-service') {
+        rollbackKeyring();
+        return { ok: false, reason: 'KEY_STORE_UNAVAILABLE', notice: `Kho khóa hệ điều hành chưa dùng được (${keyStoreReasonNotice(stored.reason)}) nên CAI chưa lưu gì cả, đúng như bạn đã chọn chỉ lưu vào kho hệ thống. Bạn mở khóa kho đăng nhập rồi thử lại giúp CAI.` };
+      } else {
+        fallbackReasons.push(stored.reason);
+      }
+    }
   }
   try {
     for (const { spec, value } of filled) {
-      const quoted = "'" + value.replace(/'/g, "'\\''") + "'";
-      writeAtomic(path.join(dir, spec.envFile), `${spec.envVar}=${quoted}\n`, 0o600);
+      if (inKeyring.has(spec.provider)) {
+        // Key chi o kho he thong; file dau chi ghi noi luu, khong chua key.
+        writeAtomic(path.join(dir, spec.provider + '.keystore.json'),
+          JSON.stringify({ provider: spec.provider, backend: 'secret-service', service: 'cai', at: now }) + '\n', 0o600);
+        try { fs.unlinkSync(path.join(dir, spec.envFile)); } catch { /* chua co file env */ }
+      } else {
+        const quoted = "'" + value.replace(/'/g, "'\\''") + "'";
+        writeAtomic(path.join(dir, spec.envFile), `${spec.envVar}=${quoted}\n`, 0o600);
+        try { fs.unlinkSync(path.join(dir, spec.provider + '.keystore.json')); } catch { /* chua co dau kho */ }
+      }
       try { fs.unlinkSync(path.join(dir, spec.provider + '.revoked.json')); } catch { /* chua tung thu hoi */ }
     }
   } catch {
     for (const { spec } of filled) {
-      const before = prior.get(spec.envFile);
-      try {
-        if (before === null) fs.unlinkSync(path.join(dir, spec.envFile));
-        else writeAtomic(path.join(dir, spec.envFile), before, 0o600);
-      } catch { /* rollback co gang het suc, loi goc van duoc bao */ }
+      for (const name of [spec.envFile, spec.provider + '.keystore.json']) {
+        const before = prior.get(name);
+        try {
+          if (before === null) fs.unlinkSync(path.join(dir, name));
+          else writeAtomic(path.join(dir, name), before, 0o600);
+        } catch { /* rollback co gang het suc, loi goc van duoc bao */ }
+      }
     }
+    rollbackKeyring();
     return { ok: false, reason: 'KEY_WRITE_FAILED', notice: 'Máy không ghi được key nên CAI đã quay lại trạng thái cũ, không lưu dở dang. Bạn kiểm tra dung lượng/quyền thư mục rồi thử lại giúp CAI.' };
   }
   const providerResults = entries.map(({ spec, value }) => ({
     provider: spec.provider,
     status: value ? 'saved' : 'skipped',
+    ...(value ? { backend: inKeyring.has(spec.provider) ? 'secret-service' : 'file-0600' } : {}),
   }));
   const result = finish({ dir, req, status: 'saved', providerResults, now });
   const savedLabels = filled.map(({ spec }) => spec.label).join(', ');
   const skipped = entries.length - filled.length;
+  const where = inKeyring.size === filled.length
+    ? 'vào kho khóa hệ điều hành trên máy này'
+    : inKeyring.size > 0
+      ? `trên máy này (${inKeyring.size} key vào kho khóa hệ điều hành, còn lại trong file quyền riêng tư 0600 vì ${keyStoreReasonNotice(fallbackReasons[0])})`
+      : `trên máy này trong file quyền riêng tư (0600), chưa vào kho khóa hệ điều hành${fallbackReasons.length ? ` vì ${keyStoreReasonNotice(fallbackReasons[0])}` : ''}`;
   return {
     ok: true,
     status: result.status,
     provider: req.provider,
     providers: providerResults,
-    notice: `Đã lưu ${filled.length} key (${savedLabels}) trên máy này, quyền chỉ mình bạn đọc.${skipped ? ` ${skipped} ô trống đã bỏ qua.` : ''} CAI không hiện lại key.`,
+    notice: `Đã lưu ${filled.length} key (${savedLabels}) ${where}.${skipped ? ` ${skipped} ô trống đã bỏ qua.` : ''} CAI không hiện lại key.`,
   };
 }
 
-export function submitKey({ dir, id, key, now = Date.now() } = {}) {
+export function submitKey({ dir, id, key, now = Date.now(), keyStore, keyStoreRunner, env = process.env } = {}) {
   const req = readKeyRequest({ dir, now });
   if (!req || req.id !== id) return { ok: false, reason: 'NO_PENDING_REQUEST', notice: 'Chưa có yêu cầu nhập key nào đang chờ, hoặc yêu cầu đã hết hạn. Máy của bạn không bị đụng gì cả.' };
-  return submitKeys({ dir, id, keys: { [req.provider]: key }, now });
+  return submitKeys({ dir, id, keys: { [req.provider]: key }, now, keyStore, keyStoreRunner, env });
 }
 
 export function cancelKeyEntry({ dir, id, now = Date.now() } = {}) {
@@ -311,16 +365,17 @@ export function keyAgentAutostartEntry({ pythonPath = '/usr/bin/python3', agentP
   return lines.join('\n');
 }
 
-// WS869: xoa/thu hoi/doi key + chinh sach luu tru (risk-acceptance beta kin).
-// Key luu plain trong file env quyen 0600 chi chu may doc: keyring he thong
-// khong dam bao co tren moi Linux/VM/headless va khoa keyring co the lam
-// CAI khong doc duoc key sau khoi dong lai; beta kin chap nhan gioi han nay
-// voi dieu kien ghi ro duoi day, khong tuyen bo da ma hoa.
+// WS869 + WS1001: xoa/thu hoi/doi key + chinh sach luu tru. WS1001 them
+// kho khoa he dieu hanh (Secret Service qua secret-tool): uu tien kho he
+// thong khi co phien DBus + kho dang nhap mo duoc, khong co thi lui file
+// env quyen 0600 va bao ro trang thai, khong gia vo da vao kho he thong.
+// Khoa that cu khong tu di chuyen; chi key luu moi/doi moi vao kho.
 export function keyStoragePolicy() {
   return {
-    storage: 'plain-file-0600',
-    encryptedAtRest: false,
-    keyring: 'not-required-beta',
+    storage: 'secret-service-preferred',
+    fallback: 'plain-file-0600',
+    encryptedAtRest: 'secret-service-only',
+    keyring: 'preferred-when-available',
     limits: [
       'Ai doc duoc thu muc nha cua ban (tai khoan cua ban hoac root) thi doc duoc key; khoa man hinh va tai khoan rieng la lop bao ve chinh.',
       'Key khong vao log/chat/clipboard/goi chan doan/sao luu; form nhap la trang Bat dau tren may (loopback).',
@@ -330,17 +385,55 @@ export function keyStoragePolicy() {
       'Chi dung key free/trial khong phuong thuc thanh toan; nghi lo key thi thu hoi tren trang nha cung cap ngay.',
       'Het beta hoac dung beta: xoa key khoi may nguoi thu va thu hoi tren trang nha cung cap.',
     ],
-    notice: 'Key chi luu tren may nay trong file quyen rieng tu (0600), chua ma hoa bang keyring. Ai vao duoc tai khoan cua ban thi doc duoc key, nen hay khoa may va dung tai khoan rieng.',
+    notice: 'Key chi luu tren may nay: uu tien kho khoa he dieu hanh khi dung duoc, khong dung duoc thi file quyen rieng tu (0600) va CAI bao ro. Ai vao duoc tai khoan cua ban khi may dang mo thi van doc duoc key, nen hay khoa may va dung tai khoan rieng.',
   };
 }
 function keySpecFor(provider) { return deriveKeyProvider(String(provider ?? '')); }
-export function deleteKeyEntry({ dir, provider } = {}) {
+export function deleteKeyEntry({ dir, provider, keyStoreRunner, env = process.env } = {}) {
   const spec = keySpecFor(provider);
   if (!spec || !dir) return { ok: false, reason: 'KEY_PROVIDER_INVALID' };
-  let existed = true;
-  try { fs.unlinkSync(path.join(dir, spec.envFile)); } catch { existed = false; }
+  let existed = false;
+  try { fs.unlinkSync(path.join(dir, spec.envFile)); existed = true; } catch { /* khong co file env */ }
+  let hadMarker = false;
+  try { fs.unlinkSync(path.join(dir, spec.provider + '.keystore.json')); hadMarker = true; } catch { /* khong co dau kho */ }
+  // Xoa ca trong kho he thong neu doc duoc kho; khong doc duoc kho thi
+  // bao ro co the con ban trong kho, khong tuyen bo da xoa sach.
+  const cleared = clearSecret({ provider: spec.provider, env, runner: keyStoreRunner });
+  if (cleared.ok) existed = existed || hadMarker;
+  const leftover = hadMarker && !cleared.ok;
   return { ok: true, provider: spec.provider, status: existed ? 'deleted' : 'not-found',
-    notice: existed ? `Da xoa key ${spec.label} khoi may nay.` : `May nay chua co key ${spec.label} de xoa.` };
+    backend: cleared.ok ? 'secret-service+file-0600' : 'file-0600',
+    notice: leftover
+      ? `Da xoa file key ${spec.label}, nhung kho khoa he dieu hanh chua mo duoc nen ban trong kho co the con; ban mo khoa kho dang nhap roi xoa lai giup CAI.`
+      : existed ? `Da xoa key ${spec.label} khoi may nay.` : `May nay chua co key ${spec.label} de xoa.` };
+}
+
+// Doc key de dung: dau thu hoi chan truoc; uu tien kho he thong khi co
+// dau kho hoac kho doc duoc, lui file env 600 cho key cu. Tra ca noi luu
+// + ly do de noi goi bao dung trang thai, khong doan.
+export function readKeyValue({ dir, provider, keyStoreRunner, env = process.env } = {}) {
+  const spec = keySpecFor(provider);
+  if (!spec || !dir) return { ok: false, value: null, backend: null, reason: 'KEY_PROVIDER_INVALID' };
+  if (isKeyRevoked({ dir, provider: spec.provider })) {
+    return { ok: false, value: null, backend: null, reason: 'KEY_REVOKED' };
+  }
+  let marker = false;
+  try { fs.accessSync(path.join(dir, spec.provider + '.keystore.json')); marker = true; } catch { /* key cu o file */ }
+  const fromStore = lookupSecret({ provider: spec.provider, env, runner: keyStoreRunner });
+  if (fromStore.ok && fromStore.value) {
+    return { ok: true, value: fromStore.value, backend: 'secret-service', reason: null };
+  }
+  if (marker) {
+    return { ok: false, value: null, backend: 'secret-service', reason: fromStore.reason ?? 'not-found' };
+  }
+  try {
+    const raw = fs.readFileSync(path.join(dir, spec.envFile), 'utf8');
+    const m = raw.match(new RegExp('^' + spec.envVar + "='((?:[^']|'\\\\'')*)'\\s*$", 'm'));
+    if (m) return { ok: true, value: m[1].replace(/'\\\\''/g, "'"), backend: 'file-0600', reason: null };
+    return { ok: false, value: null, backend: 'file-0600', reason: 'KEY_FILE_UNPARSEABLE' };
+  } catch {
+    return { ok: false, value: null, backend: 'file-0600', reason: 'not-found' };
+  }
 }
 export function isKeyRevoked({ dir, provider } = {}) {
   const spec = keySpecFor(provider);
@@ -349,25 +442,47 @@ export function isKeyRevoked({ dir, provider } = {}) {
 }
 // Thu hoi: xoa key + dat dau thu hoi de duong dung key chan ngay ke ca khi
 // file env bi chep lai; chi luu key moi qua form moi go dau thu hoi.
-export function revokeKeyEntry({ dir, provider, now = Date.now() } = {}) {
+export function revokeKeyEntry({ dir, provider, now = Date.now(), keyStoreRunner, env = process.env } = {}) {
   const spec = keySpecFor(provider);
   if (!spec || !dir) return { ok: false, reason: 'KEY_PROVIDER_INVALID' };
-  deleteKeyEntry({ dir, provider: spec.provider });
+  deleteKeyEntry({ dir, provider: spec.provider, keyStoreRunner, env });
   writeAtomic(path.join(dir, spec.provider + '.revoked.json'),
     JSON.stringify({ provider: spec.provider, revokedAt: now }) + '\n', 0o600);
   return { ok: true, provider: spec.provider, status: 'revoked',
     notice: `Da thu hoi key ${spec.label} tren may nay va chan dung lai. Ban thu hoi them tren trang nha cung cap neu key co the da lo.` };
 }
 // Doi key (rotate): ghi nguyen tu key moi, go dau thu hoi, khong tra key ra.
-export function rotateKeyEntry({ dir, provider, key } = {}) {
+export function rotateKeyEntry({ dir, provider, key, keyStore, keyStoreRunner, env = process.env, now = Date.now() } = {}) {
   const spec = keySpecFor(provider);
   const value = String(key ?? '').trim();
   if (!spec || !dir) return { ok: false, reason: 'KEY_PROVIDER_INVALID' };
   if (!value || value.length > 4096 || /[\r\n\0]/.test(value)) {
     return { ok: false, reason: 'KEY_INVALID', notice: 'Key moi trong hoac chua ky tu xuong dong nen CAI giu nguyen key cu.' };
   }
-  const quoted = "'" + value.replace(/'/g, "'\\''") + "'";
-  writeAtomic(path.join(dir, spec.envFile), `${spec.envVar}=${quoted}\n`, 0o600);
+  // WS1001: doi key cung uu tien kho he thong nhu luu moi; che do bat
+  // buoc kho ma kho loi thi giu nguyen key cu, khong luu file thay the.
+  const { mode } = keyStoreMode({ keyStore, env, dir });
+  let backend = 'file-0600';
+  let fallbackReason = null;
+  if (mode !== 'file') {
+    const stored = storeSecret({ provider: spec.provider, value, env, runner: keyStoreRunner });
+    if (stored.ok) backend = 'secret-service';
+    else if (mode === 'secret-service') {
+      return { ok: false, reason: 'KEY_STORE_UNAVAILABLE', notice: `Kho khóa hệ điều hành chưa dùng được (${keyStoreReasonNotice(stored.reason)}) nên CAI giữ nguyên key cũ, chưa đổi gì cả.` };
+    } else fallbackReason = stored.reason;
+  }
+  if (backend === 'secret-service') {
+    writeAtomic(path.join(dir, spec.provider + '.keystore.json'),
+      JSON.stringify({ provider: spec.provider, backend: 'secret-service', service: 'cai', at: now }) + '\n', 0o600);
+    try { fs.unlinkSync(path.join(dir, spec.envFile)); } catch { /* chua co file env */ }
+  } else {
+    const quoted = "'" + value.replace(/'/g, "'\\''") + "'";
+    writeAtomic(path.join(dir, spec.envFile), `${spec.envVar}=${quoted}\n`, 0o600);
+    try { fs.unlinkSync(path.join(dir, spec.provider + '.keystore.json')); } catch { /* chua co dau kho */ }
+  }
   try { fs.unlinkSync(path.join(dir, spec.provider + '.revoked.json')); } catch { /* chua thu hoi */ }
-  return { ok: true, provider: spec.provider, status: 'rotated', notice: `Da doi key ${spec.label} tren may nay. Key cu ban thu hoi tren trang nha cung cap.` };
+  return { ok: true, provider: spec.provider, status: 'rotated', backend,
+    notice: backend === 'secret-service'
+      ? `Da doi key ${spec.label} va luu vao kho khoa he dieu hanh tren may nay. Key cu ban thu hoi tren trang nha cung cap.`
+      : `Da doi key ${spec.label} tren may nay trong file quyen rieng tu (0600), chua vao kho khoa he dieu hanh${fallbackReason ? ` vi ${keyStoreReasonNotice(fallbackReason)}` : ''}. Key cu ban thu hoi tren trang nha cung cap.` };
 }

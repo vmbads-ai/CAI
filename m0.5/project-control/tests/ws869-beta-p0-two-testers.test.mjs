@@ -87,8 +87,9 @@ test('ws869 key xoa/thu hoi/doi + chinh sach plain 0600 noi ro gioi han', async 
   assert.equal(deleteKeyEntry({ dir, provider: 'exa' }).status, 'deleted');
   assert.equal(deleteKeyEntry({ dir, provider: 'exa' }).status, 'not-found');
   const pol = keyStoragePolicy();
-  assert.equal(pol.encryptedAtRest, false);
-  assert.equal(pol.storage, 'plain-file-0600');
+  assert.equal(pol.encryptedAtRest, 'secret-service-only'); // WS1001
+  assert.equal(pol.storage, 'secret-service-preferred');
+  assert.equal(pol.fallback, 'plain-file-0600');
   assert.ok(pol.limits.length >= 2 && pol.betaConditions.length >= 3);
   await fs.rm(dir, { recursive: true, force: true });
 });

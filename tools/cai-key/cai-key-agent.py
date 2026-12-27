@@ -199,9 +199,13 @@ def handle(req):
             subprocess.run([setfacl, "-m", "u:muse-cai:r", env_path],
                            capture_output=True, timeout=10)
     keys = None
+    # WS1001: agent chay phien Ethan, ghi file env 600 + ACL cho muse-cai
+    # doc (kho khoa he dieu hanh la cua rieng tung user, muse-cai khong
+    # doc duoc kho cua Ethan) nen noi luu o day la file-0600, ghi ro.
     provider_results = [
         {"provider": spec["provider"],
-         "status": "saved" if key else "skipped"}
+         "status": "saved" if key else "skipped",
+         **({"backend": "file-0600"} if key else {})}
         for spec, key in entries
     ]
     finish(req, "saved", provider_results)
