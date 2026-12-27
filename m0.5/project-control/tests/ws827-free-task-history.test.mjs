@@ -153,7 +153,7 @@ test('ws827 monitor HTTP: POST /api/free-task + GET /api/history?q= + xoa xac nh
 
     const html = renderStartHtml('linux');
     assert.match(html, /Giao việc tự do/);
-    assert.match(html, /Yêu cầu đã làm/);
+    assert.match(html, /Nhiệm vụ đã làm/);
     assert.match(html, /id="freePrompt"/);
     assert.match(html, /id="historySearch"/);
   } finally {

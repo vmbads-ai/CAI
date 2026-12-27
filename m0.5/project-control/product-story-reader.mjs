@@ -22,7 +22,7 @@ import { normalizeIsbn, extractIsbn } from './product-story-visuals.mjs';
 import { ocrFile } from './product-ocr.mjs';
 
 const execFileP = promisify(execFile);
-export const READER_FORMATS = ['txt', 'md', 'epub', 'prc', 'mobi', 'pdf', 'docx', 'doc', 'html', 'png', 'jpg', 'jpeg', 'webp'];
+export const READER_FORMATS = ['txt', 'md', 'epub', 'prc', 'mobi', 'pdf', 'docx', 'doc', 'html', 'htm', 'png', 'jpg', 'jpeg', 'webp'];
 export const READER_COMPONENTS = {
   pdf: 'pdftotext (Poppler, GPL) neu co san, du phong trich stream PDF bang zlib Node',
   epub: 'zip+XML chuan EPUB, zlib Node',
@@ -33,7 +33,7 @@ export const READER_COMPONENTS = {
   web: 'Jina Reader r.jina.ai khong key (20 luot/phut) lay noi dung chinh, du phong fetch Node truc tiep, chan SSRF',
   txt: 'doc truc tiep UTF-8/UTF-16',
 };
-const MAX_BYTES = 30 * 1024 * 1024;
+const MAX_BYTES = 80 * 1024 * 1024;
 const MAX_TEXT = 4_000_000;
 
 const cleanText = (t) => String(t ?? '')
@@ -60,7 +60,7 @@ export function htmlTitle(html) {
 }
 
 // --- Zip reader toi thieu (store + deflate), chuan ZIP mo. ---
-export function unzipEntries(buf) {
+export function unzipEntries(buf, { keep = null } = {}) {
   const entries = new Map();
   // WS967d: cap tong giai nen + so entry (zip bomb nhieu entry 64MB).
   let totalOut = 0; const MAX_TOTAL_OUT = 128 * 1024 * 1024; const MAX_ENTRIES = 2000;
@@ -80,7 +80,8 @@ export function unzipEntries(buf) {
     const commentLen = buf.readUInt16LE(off + 32);
     const localOff = buf.readUInt32LE(off + 42);
     const name = buf.toString('utf8', off + 46, off + 46 + nameLen);
-    if (localOff + 30 <= buf.length && buf.readUInt32LE(localOff) === 0x04034b50) {
+    if (keep && !keep(name)) { entries.set(name, null); }
+    else if (localOff + 30 <= buf.length && buf.readUInt32LE(localOff) === 0x04034b50) {
       const lName = buf.readUInt16LE(localOff + 26);
       const lExtra = buf.readUInt16LE(localOff + 28);
       const start = localOff + 30 + lName + lExtra;
@@ -102,7 +103,7 @@ export function unzipEntries(buf) {
 }
 
 function extractEpub(buf) {
-  const zip = unzipEntries(buf);
+  const zip = unzipEntries(buf, { keep: (n) => /\.(x?html?|opf|ncx|xml|jpe?g|png)$/i.test(n) });
   let title = '';
   let author = '';
   let isbn = null;
@@ -274,14 +275,14 @@ export function detectFormat(name, buf) {
 
 export async function extractStoryFile(name, buf, { tmpDir = null, ocrImpl = null, home = undefined } = {}) {
   if (!Buffer.isBuffer(buf) || !buf.length) return { ok: false, reason: 'FILE_RONG', notice: 'File rong, chua doc duoc.' };
-  if (buf.length > MAX_BYTES) return { ok: false, reason: 'FILE_QUA_LON', notice: 'File lon hon 30 MB, CAI chua mo duoc.' };
+  if (buf.length > MAX_BYTES) return { ok: false, reason: 'FILE_QUA_LON', notice: 'File lon hon 80 MB, CAI chua mo duoc. Ban tach file hoac nen nho lai roi them lai.' };
   const format = detectFormat(name, buf);
   try {
     let r;
     if (format === 'txt' || format === 'md') {
       const enc = buf[0] === 0xff && buf[1] === 0xfe ? 'utf16le' : 'utf8';
       r = { title: '', text: cleanText(buf.toString(enc).replace(/^﻿/, '')) };
-    } else if (format === 'html') {
+    } else if (format === 'html' || format === 'htm') {
       const html = buf.toString('utf8');
       r = { title: htmlTitle(html), text: htmlToText(html) };
     } else if (format === 'epub') r = extractEpub(buf);

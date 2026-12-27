@@ -23,7 +23,8 @@ test("WS986/WS990 tab Doc truyen day du tinh nang, luon hien khong addon", () =>
   assert.match(monitor, /width:106px;height:159px/);
   assert.match(monitor, /#storyNow\{font-family:Georgia,serif/);
   assert.match(monitor, /#vieneuReadBar\{position:sticky;bottom:0/);
-  assert.ok(monitor.indexOf("story-zone-library") < monitor.indexOf("story-zone-chapters"));
-  assert.ok(monitor.indexOf("story-zone-chapters") < monitor.indexOf("story-zone-reading"));
-  assert.ok(monitor.indexOf("story-zone-reading") < monitor.indexOf("story-zone-cast"));
+  const zoneList = monitor.slice(monitor.indexOf('zone("story-zone-resume"'));
+  assert.ok(zoneList.indexOf('zone("story-zone-library"') < zoneList.indexOf('zone("story-zone-chapters"'));
+  assert.ok(zoneList.indexOf('zone("story-zone-chapters"') < zoneList.indexOf('zone("story-zone-reading"'));
+  assert.ok(zoneList.indexOf('zone("story-zone-reading"') < zoneList.indexOf('zone("story-zone-cast"'));
 });

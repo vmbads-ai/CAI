@@ -5,11 +5,11 @@ const monitor = readFileSync(new URL("../../../tools/cai-monitor/cai-monitor.mjs
 test("WS991 bo cuc khoa hoc: nhom menu, uu tien nguoi moi, bo hop Cong cu khac", () => {
   assert.match(monitor, /navGroup/);
   assert.match(monitor, /Dùng hằng ngày/);
-  assert.match(monitor, /Máy của bạn/);
+  assert.doesNotMatch(monitor, /navGroups=\{[^}]*Máy của bạn/); // WS1005
   assert.match(monitor, /navSpacer/);
   assert.match(monitor, /screenOrder/);
   assert.match(monitor, /"viec-cua-toi":\["viec-lich","viec-do","lich-su"\]/);
-  assert.match(monitor, /"may-cua-toi":\["may-cua-toi","tai-nguyen"\]/);
+  assert.match(monitor, /"nang-cao":\["may-cua-toi","tai-nguyen"/); // WS1005
   assert.match(monitor, /"tro-giup":\["tro-giup","ho-tro","bi-ket"\]/);
   assert.match(monitor, /if\(id==="bi-ket"\)return"tro-giup"/);
   assert.match(monitor, /groupHead/);

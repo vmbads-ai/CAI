@@ -43,7 +43,7 @@ test('WS1003 man dau: o nhap lon, goi y bam thu, menu gon khong but tim', () => 
 
 test('WS1003 trang thai trong co loi huong dan, dong dai bi gioi han', () => {
   assert.match(monitor, /#resultBox:not\(:has\(\.chatRow\)\)::before\{content:"Chưa có câu trả lời nào/);
-  assert.match(monitor, /Chưa có truyện đang đọc\. Thêm truyện ở mục dưới/);
+  assert.match(monitor, /Chưa có truyện đang đọc\. Thêm sách ở mục Thêm truyện/);
   assert.match(monitor, /Chưa có truyện nào trong thư viện\./);
   assert.match(monitor, /\.screen p,\.screen li\{max-width:68ch;overflow-wrap:anywhere\}/);
 });

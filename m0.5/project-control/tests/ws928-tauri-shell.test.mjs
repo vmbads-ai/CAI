@@ -229,8 +229,8 @@ test('WS928 mau doi theo he thong toi sang', () => {
 
 test('WS938 cau chu pho bien, bo thuat ngu o man thuong', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
-  assert.match(monitor, /Yêu cầu đã làm/);
-  assert.match(monitor, /Kiểm tra máy của tôi/);
+  assert.match(monitor, /Nhiệm vụ đã làm/);
+  assert.match(monitor, /Kiểm tra máy giúp tôi/);
   assert.match(monitor, /Thử khi hết lượt miễn phí/);
   assert.doesNotMatch(monitor, /Diễn tập hết lượt miễn phí|chẩn đoán an toàn|Lịch sử việc, tìm lại kết quả/);
 });
