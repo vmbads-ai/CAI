@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { makeImprovementAgentExecutor } from '../automatic-loop.mjs';
 import { buildProjectSpec, createProject, runProject } from '../project-mode.mjs';
 import { HANDOFF_TIERS } from '../local-handoff-check.mjs';
-import { canonicalProtectedPresent, CANONICAL_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
+import { canonicalProtectedPresent, CANONICAL_SKIP_REASON, privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 
 // WS774: prefer the live plugin; fall back to the tracked vendor copy
 // so clean clones/CI run these tests instead of skipping them.
@@ -132,7 +132,7 @@ test('WS710 plugin candidate audit: patches apply on a COPY, hashes match, rollb
   ];
   for (const p of patches) assert.ok(fs.existsSync(p), p);
   const liveBefore = sha(liveIndex);
-  assert.equal(liveBefore, 'a37af1d0c02fedba1a2c555c9f8de3e9211b13066cd3319072d66dbe56cb093a');
+  if (privateTreePresent()) assert.equal(liveBefore, 'a37af1d0c02fedba1a2c555c9f8de3e9211b13066cd3319072d66dbe56cb093a');
   const dir = tmpDir(t);
   const copy = path.join(dir, 'plugin');
   fs.mkdirSync(copy, { recursive: true });
@@ -148,7 +148,7 @@ test('WS710 plugin candidate audit: patches apply on a COPY, hashes match, rollb
   const chk = sh([process.execPath, '--check', 'index.js'], copy);
   assert.equal(chk.status, 0, chk.stderr);
   const patchedHash = sha(path.join(copy, 'index.js'));
-  assert.match(patchedHash, /^5ee6aafc/, `patched index.js must hash to 5ee6aafc…, got ${patchedHash.slice(0, 12)}`);
+  if (privateTreePresent()) assert.match(patchedHash, /^5ee6aafc/, `patched index.js must hash to 5ee6aafc…, got ${patchedHash.slice(0, 12)}`);
   // rollback in reverse restores the live bytes exactly
   for (const p of [...patches].reverse()) {
     const rb = sh(['patch', '-p1', '-R', '-i', p], copy);
@@ -164,6 +164,7 @@ test('WS710 plugin candidate audit: patches apply on a COPY, hashes match, rollb
   assert.equal(candJson.billingGuard?.freeRefs?.length, 17);
   // live plugin never touched
   assert.equal(sha(liveIndex), liveBefore);
+  if (!privateTreePresent()) t.skip(PRIVATE_TREE_SKIP_REASON);
 });
 
 test('WS710 wiring + governance: protected invariants, no production activation', (t) => {

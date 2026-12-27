@@ -19,7 +19,7 @@ import { initStore, healthStore, backupStore, restoreStore } from '../local-expe
 import { buildProjectSpec, createProject } from '../project-mode.mjs';
 import { openBatchBoard } from '../batch-ledger.mjs';
 import { inspectWorkspace, recoverWorkspace, readCheckpoint } from '../autonomous-operations.mjs';
-import { canonicalProtectedPresent, CANONICAL_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
+import { canonicalProtectedPresent, CANONICAL_SKIP_REASON, privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 
 // WS774: prefer the live plugin; fall back to the tracked vendor copy
 // so clean clones/CI run these tests instead of skipping them.
@@ -53,7 +53,8 @@ test('WS711 plugin activation rehearsal (copy): apply 673A+689, billing guard FR
   fs.mkdirSync(copyDir, { recursive: true });
   fs.copyFileSync(LIVE_PLUGIN, path.join(copyDir, 'index.js'));
   fs.writeFileSync(path.join(copyDir, 'package.json'), '{"type":"module"}\n'); // WS774: plugin index.js is ESM; Node 18 needs explicit type
-  assert.equal(sha(LIVE_PLUGIN), LIVE_HASH);
+  const liveBefore = sha(LIVE_PLUGIN);
+  if (privateTreePresent()) assert.equal(liveBefore, LIVE_HASH);
   const patches = [
     path.join(PC, 'patches/ws673a-context-budget-guard.patch'),
     path.join(PC, 'patches/ws689-hosted-billing-guard.patch'),
@@ -64,7 +65,7 @@ test('WS711 plugin activation rehearsal (copy): apply 673A+689, billing guard FR
     assert.equal(sh(['patch', '-p1', '-i', p]).status, 0, `apply ${path.basename(p)}`);
   }
   assert.equal(sh([process.execPath, '--check', 'index.js']).status, 0);
-  assert.match(sha(path.join(copyDir, 'index.js')), /^5ee6aafc/, 'patched hash must match documented candidate');
+  if (privateTreePresent()) assert.match(sha(path.join(copyDir, 'index.js')), /^5ee6aafc/, 'patched hash must match documented candidate');
   // Billing guard semantics: candidate chain freeRefs are exactly the
   // attested set documented in the hosted registry (no paid refs sneak in).
   const cand = JSON.parse(fs.readFileSync(path.join(PC, 'patches/fallback-chain.candidate.json'), 'utf8'));
@@ -84,8 +85,9 @@ test('WS711 plugin activation rehearsal (copy): apply 673A+689, billing guard FR
   const outside = [...chainRefs].filter((r) => !cand.billingGuard.freeRefs.includes(r));
   assert.ok(outside.length >= 0 && outside.length < chainRefs.size, 'guard list must be a strict, explicit subset boundary');
   for (const p of [...patches].reverse()) assert.equal(sh(['patch', '-p1', '-R', '-i', p]).status, 0);
-  assert.equal(sha(path.join(copyDir, 'index.js')), LIVE_HASH, 'rollback byte-perfect');
-  assert.equal(sha(LIVE_PLUGIN), LIVE_HASH, 'live plugin untouched');
+  assert.equal(sha(path.join(copyDir, 'index.js')), liveBefore, 'rollback byte-perfect');
+  assert.equal(sha(LIVE_PLUGIN), liveBefore, 'live plugin untouched');
+  if (!privateTreePresent()) t.skip(PRIVATE_TREE_SKIP_REASON);
 });
 
 test('WS711 RECORD rehearsal (sandbox): init perms, append, backup, corruption detect, restore', (t) => {

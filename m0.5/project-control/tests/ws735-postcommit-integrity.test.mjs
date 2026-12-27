@@ -11,7 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { canonicalProtectedPresent, CANONICAL_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
+import { canonicalProtectedPresent, CANONICAL_SKIP_REASON, privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const PC = path.join(ROOT, 'm0.5/project-control');
@@ -33,7 +33,8 @@ const CHAIN = [
   ['2c53ab6', 'test: update tracked-count pin', 1],
 ];
 
-test('WS735 chain integrity: linear history from baseline, every parent links, tip descends from 2c53ab6', () => {
+test('WS735 chain integrity: linear history from baseline, every parent links, tip descends from 2c53ab6', (t) => {
+  if (!privateTreePresent()) { t.skip(PRIVATE_TREE_SKIP_REASON); return; }
   const lines = gitOut(['log', '--reverse', '--format=%H|%P|%s', `${BASELINE}..HEAD`]).trim().split('\n');
   assert.ok(lines.length >= CHAIN.length, `chain length ${lines.length}`);
   let prev = BASELINE;
@@ -49,7 +50,8 @@ test('WS735 chain integrity: linear history from baseline, every parent links, t
   assert.equal(anc.status, 0);
 });
 
-test('WS735 per-commit scope: file counts exact; no forbidden path in any commit of the chain', () => {
+test('WS735 per-commit scope: file counts exact; no forbidden path in any commit of the chain', (t) => {
+  if (!privateTreePresent()) { t.skip(PRIVATE_TREE_SKIP_REASON); return; }
   for (const [short, , count] of CHAIN) {
     const files = gitOut(['diff-tree', '--no-commit-id', '--name-only', '-r', short]).split('\n').filter(Boolean);
     assert.equal(files.length, count, `${short} file count`);

@@ -65,3 +65,14 @@ export function canonicalProtectedPresent() {
   return fs.existsSync(CANONICAL.ledger) && fs.existsSync(CANONICAL.lock) && fs.existsSync(CANONICAL.wal);
 }
 export const CANONICAL_SKIP_REASON = 'WS619_SKIP_CANONICAL_PROTECTED: canonical protected ledger/lock/wal absent (clean clone/CI); pinned-hash and gate assertions run on the canonical checkout';
+// WS998: cay rieng tu co kho ghi chu chung WS971 (docs/shared-memory +
+// tools/shared-memory); ban cong khai lich su sach khong co kho nay, khong
+// co to tien/commit rieng tu cu, va file da loc duong dan rieng (plugin,
+// bang chung model local) nen hash pin rieng tu khong khop. Test chi bo
+// qua dung phan phu thuoc rieng tu do kem ly do nay; cay rieng tu van kiem
+// day du, thieu/sai la loi that.
+export function privateTreePresent() {
+  return fs.existsSync(path.join(ROOT, 'docs/shared-memory'))
+    && fs.existsSync(path.join(ROOT, 'tools/shared-memory'));
+}
+export const PRIVATE_TREE_SKIP_REASON = 'WS998_SKIP_PRIVATE_TREE: public clean-history tree has no private history/shared-memory and private paths are scrubbed; private ancestry/hash assertions run on the private tree';

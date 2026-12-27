@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
@@ -26,13 +27,18 @@ test('WS887 LICENSE/NOTICE/THIRD-PARTY khop thuc te dependency', () => {
   }
 });
 
-test('WS887 plugin tu viet: hash khop pin, chi Node built-ins', () => {
+test('WS887 plugin tu viet: hash khop pin, chi Node built-ins', (t) => {
   const pin = JSON.parse(read('vendor-model-fallback/plugin-pin.json'));
   assert.equal(pin.distribution, 'PolyForm-Noncommercial-1.0.0');
+  let skippedPrivatePin = false;
   for (const [f, h] of Object.entries(pin.files)) {
+    // WS998: index.js ban public da loc duong dan may rieng nen hash khac
+    // pin rieng tu; cac file con lai van kiem, cay rieng tu kiem day du.
+    if (f === 'index.js' && !privateTreePresent()) { skippedPrivatePin = true; continue; }
     const got = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'vendor-model-fallback', f))).digest('hex');
     assert.equal(got, h, `${f} hash khop pin`);
   }
+  if (skippedPrivatePin) t.skip(PRIVATE_TREE_SKIP_REASON);
 });
 
 test('WS887 khong secret/nhi phan tracked, mau secret chi o fixture gia', () => {

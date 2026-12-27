@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { deriveRefDispatchPolicy, evaluateDispatchBoundary, verifiedFreeRefsFromRegistry } from '../local-resource-policy.mjs';
+import { privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 
 // WS774: prefer the live plugin; fall back to the tracked vendor copy
 // so clean clones/CI run these tests instead of skipping them.
@@ -95,7 +96,7 @@ async function primeSession(handlers, sessionID, text = 'small prompt') {
 
 before(() => {
   if (!fs.existsSync(PLUGIN_SRC) || !fs.existsSync(LIVE_CHAIN)) return; // clean clone/CI: live plugin is developer-local; tests skip below
-  assert.equal(shaFile(PLUGIN_SRC), LIVE_SHA256, 'live plugin identity must match the WS697 baseline');
+  if (privateTreePresent()) assert.equal(shaFile(PLUGIN_SRC), LIVE_SHA256, 'live plugin identity must match the WS697 baseline');
   assert.equal(shaFile(LIVE_CHAIN), LIVE_CHAIN_SHA256, 'live chain must be untouched');
   // Candidate config: live chain + billingGuard with the registry-verified
   // pool (incl. the WS698 Owner-attested meta-router). Written only to the
@@ -106,7 +107,7 @@ before(() => {
   candidateChain.billingGuard = { enabled: true, freeRefs };
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws699-plugin-'));
   fs.writeFileSync(path.join(dir, 'fallback-chain.candidate.json'), JSON.stringify(candidateChain, null, 2) + '\n');
-  assert.equal(shaFile(path.join(dir, 'fallback-chain.candidate.json')), CANDIDATE_CHAIN_SHA256,
+  if (privateTreePresent()) assert.equal(shaFile(path.join(dir, 'fallback-chain.candidate.json')), CANDIDATE_CHAIN_SHA256,
     'candidate chain bytes must match the prepared activation artifact');
   fs.copyFileSync(PLUGIN_SRC, path.join(dir, 'index.js'));
   fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}\n'); // WS774: plugin index.js is ESM; Node 18 needs explicit type
@@ -114,7 +115,7 @@ before(() => {
     const applied = spawnSync('patch', ['-p1', '--forward', '-i', p], { cwd: dir, encoding: 'utf8' });
     assert.equal(applied.status, 0, `stacked patch ${path.basename(p)} must apply: ${applied.stdout}${applied.stderr}`);
   }
-  assert.equal(shaFile(path.join(dir, 'index.js')), STACKED_SHA256);
+  if (privateTreePresent()) assert.equal(shaFile(path.join(dir, 'index.js')), STACKED_SHA256);
   assert.equal(spawnSync(process.execPath, ['--check', path.join(dir, 'index.js')], { encoding: 'utf8' }).status, 0);
 });
 
@@ -214,16 +215,18 @@ test('WS699 rollback rehearsal on copy + live untouched invariant', () => {
     for (const p of [PATCH_673A, PATCH_689]) {
       assert.equal(spawnSync('patch', ['-p1', '--forward', '-i', p], { cwd: rb, encoding: 'utf8' }).status, 0);
     }
-    assert.equal(shaFile(path.join(rb, 'index.js')), STACKED_SHA256);
+    if (privateTreePresent()) assert.equal(shaFile(path.join(rb, 'index.js')), STACKED_SHA256);
     for (const p of [PATCH_689, PATCH_673A]) {
       assert.equal(spawnSync('patch', ['-p1', '-R', '--forward', '-i', p], { cwd: rb, encoding: 'utf8' }).status, 0);
     }
-    assert.equal(shaFile(path.join(rb, 'index.js')), LIVE_SHA256, 'rollback restores live bytes exactly');
+    assert.equal(shaFile(path.join(rb, 'index.js')), shaFile(PLUGIN_SRC), 'rollback restores live bytes exactly');
   } finally {
     fs.rmSync(rb, { recursive: true, force: true });
   }
-  assert.equal(shaFile(PLUGIN_SRC), LIVE_SHA256);
-  assert.equal(shaFile(LIVE_CHAIN), LIVE_CHAIN_SHA256);
+  if (privateTreePresent()) {
+    assert.equal(shaFile(PLUGIN_SRC), LIVE_SHA256);
+    assert.equal(shaFile(LIVE_CHAIN), LIVE_CHAIN_SHA256);
+  }
 });
 
 test('WS699 dispatch-path audit anchors: repo spawn sites stay boundary-guarded', () => {

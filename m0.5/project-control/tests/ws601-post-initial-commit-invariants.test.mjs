@@ -1,4 +1,4 @@
-import { hashTripwire, resolveProtected } from './helpers/ws608-protected-fixture.mjs';
+import { hashTripwire, resolveProtected, privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -939,9 +939,10 @@ function assertBaselineTree(treeList) {
 }
 
 test('WS601 baseline afea4ce is the root commit with exactly the approved 567-file tree; locked WS603 commit is HEAD ancestor', (t) => {
-  // WS967A: clone squash/public khong co lich su day du thi skip ro ly do.
-  if (git(['cat-file', '-e', `${BASELINE}^{commit}`]).status !== 0) {
-    t.skip('WS967A: baseline afea4ce absent (squash/public clone without full history)');
+  // WS967A/WS998: clone squash/public khong co lich su rieng tu thi skip
+  // ro ly do (object cu sot lai trong kho local cung khong phai to tien).
+  if (!privateTreePresent() || git(['cat-file', '-e', `${BASELINE}^{commit}`]).status !== 0) {
+    t.skip(PRIVATE_TREE_SKIP_REASON);
     return;
   }
   // WS608 form: ancestry + locked-commit contents instead of HEAD equality

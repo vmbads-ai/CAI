@@ -1,4 +1,4 @@
-import { hashTripwire, resolveProtected } from './helpers/ws608-protected-fixture.mjs';
+import { hashTripwire, resolveProtected, privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -39,7 +39,8 @@ function git(args) {
   return spawnSync('git', args, { cwd: ROOT, encoding: 'utf8', timeout: 120000 });
 }
 
-test('WS602 manifest is exactly the committed afea4ce..9c25f9a diff; locked WS603 commit is HEAD ancestor', () => {
+test('WS602 manifest is exactly the committed afea4ce..9c25f9a diff; locked WS603 commit is HEAD ancestor', (t) => {
+  if (!privateTreePresent()) { t.skip(PRIVATE_TREE_SKIP_REASON); return; }
   // WS608 form: ancestry + fixed-commit contents instead of HEAD equality.
   const anc = git(['merge-base', '--is-ancestor', CURRENT_HEAD, 'HEAD']);
   assert.equal(anc.status, 0, 'locked WS603 commit 4bbc0a7 must be an ancestor of HEAD (see WS608)');

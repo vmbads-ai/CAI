@@ -19,7 +19,7 @@ import { inspectWorkspace, recoverWorkspace, readCheckpoint, checkpointPath, wri
 import { runBatch, makeShellExecutor } from '../batch-engine.mjs';
 import { parseWorkOrder, decomposeRequirements } from '../batch-workorder.mjs';
 import { createBatchLedger, verifyBatch } from '../batch-ledger.mjs';
-import { canonicalProtectedPresent, CANONICAL_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
+import { canonicalProtectedPresent, CANONICAL_SKIP_REASON, privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 
 // WS774: prefer the live plugin; fall back to the tracked vendor copy
 // so clean clones/CI run these tests instead of skipping them.
@@ -239,7 +239,7 @@ test('WS712 fresh-session plugin smoke on an isolated copy (patched candidate lo
     assert.equal(r.status, 0, `${p}: ${r.stderr}`);
   }
   assert.equal(cli([process.execPath, '--check', 'index.js']).status, 0);
-  assert.match(sha(path.join(copyDir, 'index.js')), /^5ee6aafc/);
+  if (privateTreePresent()) assert.match(sha(path.join(copyDir, 'index.js')), /^5ee6aafc/);
   const smoke = spawnSync(process.execPath, ['--input-type=module', '-e', `
     const m = await import('./index.js');
     const d = m.default;
@@ -250,7 +250,8 @@ test('WS712 fresh-session plugin smoke on an isolated copy (patched candidate lo
   assert.equal(smoke.status, 0, smoke.stderr);
   assert.match(smoke.stdout, /SMOKE_OK/);
   // live untouched
-  assert.equal(sha(path.join(liveDir, 'index.js')), 'a37af1d0c02fedba1a2c555c9f8de3e9211b13066cd3319072d66dbe56cb093a');
+  if (privateTreePresent()) assert.equal(sha(path.join(liveDir, 'index.js')), 'a37af1d0c02fedba1a2c555c9f8de3e9211b13066cd3319072d66dbe56cb093a');
+  else t.skip(PRIVATE_TREE_SKIP_REASON);
 });
 
 test('WS712 governance: no production mutation from any rehearsal', (t) => {

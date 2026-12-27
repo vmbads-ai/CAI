@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { verifiedFreeRefsFromRegistry, classifyDiscoveredRef, rankFreePool } from '../local-resource-policy.mjs';
 import { runBacklogLoop } from '../cai-supervisor.mjs';
 import { makeEvidence as ws44Evidence } from './helpers/ws44-evidence.mjs';
+import { privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 
 // WS774: prefer the live plugin; fall back to the tracked vendor copy
 // so clean clones/CI run these tests instead of skipping them.
@@ -115,7 +116,7 @@ test('WS694 supervisor isolation: one item failure does not poison independent i
 test('WS694 plugin candidate stack identities unchanged; live plugin untouched', (t) => {
   const live = path.join(PLUGIN_DIR_WS774, 'index.js');
   if (!fs.existsSync(live)) { t.skip('live plugin not present in clean clone/CI'); return; }
-  assert.equal(shaFile(live), 'a37af1d0c02fedba1a2c555c9f8de3e9211b13066cd3319072d66dbe56cb093a');
+  if (privateTreePresent()) assert.equal(shaFile(live), 'a37af1d0c02fedba1a2c555c9f8de3e9211b13066cd3319072d66dbe56cb093a');
   const p673a = shaFile(path.join(ROOT, 'm0.5/project-control/patches/ws673a-context-budget-guard.patch'));
   assert.equal(p673a, '88f24ec48ae1569243dd07124fc333da3fd5d8b2ace0a15140d3abeb8164cd51');
   const p689 = shaFile(path.join(ROOT, 'm0.5/project-control/patches/ws689-hosted-billing-guard.patch'));
@@ -123,6 +124,7 @@ test('WS694 plugin candidate stack identities unchanged; live plugin untouched',
   const text = fs.readFileSync(path.join(ROOT, 'm0.5/project-control/patches/ws689-hosted-billing-guard.patch'), 'utf8');
   assert.match(text, /billingGuard/);
   assert.match(text, /UNKNOWN_BILLING/);
+  if (!privateTreePresent()) t.skip(PRIVATE_TREE_SKIP_REASON);
 });
 
 test('WS694 real-cycle evidence still validates (DONE_VERIFIED via verified FREE)', () => {

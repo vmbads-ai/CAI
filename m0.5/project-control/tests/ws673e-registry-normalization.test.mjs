@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 import {
   selectModelForTask, validateModelEntry, loadModelRegistryFile,
 } from '../model-registry.mjs';
@@ -36,7 +37,7 @@ function hostedEntry(over = {}) {
   };
 }
 
-test('WS673E characterization: hosted registry is NOT loadable as canonical cai-model-registry-v1', () => {
+test('WS673E characterization: hosted registry is NOT loadable as canonical cai-model-registry-v1', (t) => {
   const loaded = loadModelRegistryFile(path.join(ROOT, 'reports/hosted-free-model-registry.json'));
   assert.equal(loaded.ok, false);
   assert.ok(loaded.errors.some((e) => e.code === 'REGISTRY_SCHEMA_INVALID'));
@@ -48,6 +49,9 @@ test('WS673E characterization: hosted registry is NOT loadable as canonical cai-
   assert.equal(slash.ok, false);
   assert.ok(slash.errors.some((e) => e.field === 'model_id'));
   // The operational (canonical) registry does load with evidence recomputed.
+  // WS998: bang chung model local da loc duong dan rieng o ban public nen
+  // hash khong khop; chi kiem phan nay tren cay rieng tu.
+  if (!privateTreePresent()) { t.skip(PRIVATE_TREE_SKIP_REASON); return; }
   const op = loadModelRegistryFile(OPERATIONAL_PATH, { evidenceRoot: path.join(ROOT, 'm0.5/project-control/local-models') });
   assert.equal(op.ok, true, JSON.stringify(op.errors));
 });

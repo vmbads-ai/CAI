@@ -13,6 +13,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 import {
   buildLocalIdentityAudit, parseRuntimeProfiles, versionTokenForDigest,
   identitiesToRegistryEntries, identitiesToPins, LOCAL_FREE_COST_SOURCE,
@@ -129,6 +130,9 @@ test('WS645 operational artifacts validate end-to-end (registry+pins+snapshot) w
   const registryPath = path.join(OPERATIONAL_DIR, 'operational-registry.json');
   const pinsPath = path.join(OPERATIONAL_DIR, 'operational-pins.json');
   if (!fs.existsSync(registryPath)) { t.skip('operational local-models artifacts not generated on this machine'); return; }
+  // WS998: bang chung model local chua duong dan may rieng, ban public da
+  // loc nen hash bang chung khong con khop so dang ky; chi kiem tren cay rieng tu.
+  if (!privateTreePresent()) { t.skip(PRIVATE_TREE_SKIP_REASON); return; }
   const loaded = loadModelRegistryFile(registryPath, { evidenceRoot: OPERATIONAL_DIR });
   assert.equal(loaded.ok, true, JSON.stringify(loaded.errors));
   assert.equal(loaded.registry.models.length, 8);

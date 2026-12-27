@@ -1,4 +1,4 @@
-import { hashTripwire, resolveProtected } from './helpers/ws608-protected-fixture.mjs';
+import { hashTripwire, resolveProtected, privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -47,10 +47,12 @@ test.skip('WS599 report exists with inventory, classification, manifest, exclusi
   }
 });
 
-test('WS599 repository history contains the WS603 commit; HEAD tree holds the approved manifest core, protected files excluded, index clean', () => {
+test('WS599 repository history contains the WS603 commit; HEAD tree holds the approved manifest core, protected files excluded, index clean', (t) => {
   // WS608 form: ancestry instead of HEAD equality (PR-branch portable).
-  const anc = spawnSync('git', ['merge-base', '--is-ancestor', '4bbc0a71c3608df53125d6b9b38d7b9067a4133a', 'HEAD'], { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
-  assert.equal(anc.status, 0, 'locked WS603 commit 4bbc0a7 must be an ancestor of HEAD');
+  if (privateTreePresent()) {
+    const anc = spawnSync('git', ['merge-base', '--is-ancestor', '4bbc0a71c3608df53125d6b9b38d7b9067a4133a', 'HEAD'], { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
+    assert.equal(anc.status, 0, 'locked WS603 commit 4bbc0a7 must be an ancestor of HEAD');
+  }
   const tree = spawnSync('git', ['ls-tree', '-r', '--name-only', 'HEAD'], { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
   assert.equal(tree.status, 0, tree.stderr || tree.stdout);
   const treeList = tree.stdout.split('\n').filter(Boolean);
@@ -69,6 +71,7 @@ test('WS599 repository history contains the WS603 commit; HEAD tree holds the ap
   const staged = spawnSync('git', ['diff', '--cached', 'HEAD', '--name-only'], { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
   assert.equal(staged.status, 0, staged.stderr || staged.stdout);
   assert.equal(staged.stdout.trim(), '', 'index must match HEAD (no staged changes)');
+  if (!privateTreePresent()) t.skip(PRIVATE_TREE_SKIP_REASON);
 });
 
 test('WS599 .gitignore excludes backups, node_modules, model weights and archives', () => {

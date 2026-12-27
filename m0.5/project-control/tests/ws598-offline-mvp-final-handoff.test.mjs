@@ -1,4 +1,4 @@
-import { hashTripwire, resolveProtected } from './helpers/ws608-protected-fixture.mjs';
+import { hashTripwire, resolveProtected, privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -91,7 +91,7 @@ test('WS598 following only the final handoff: pack -> move -> checker -> lifecyc
   assert.equal(imp.claimed, false);
 });
 
-test('WS598 governance untouched: register has no WS598 section; locked WS603 commit is HEAD ancestor', () => {
+test('WS598 governance untouched: register has no WS598 section; locked WS603 commit is HEAD ancestor', (t) => {
   const register = fs.readFileSync(resolveProtected(path.join(ROOT, 'CAI_WORK_032_OWNER_DECISION_REGISTER.md'), 'register'), 'utf8');
   assert.equal(register.includes('WS598'), false);
   // WS601 supersession: former "repo has no commits" (git log exit 128)
@@ -101,6 +101,7 @@ test('WS598 governance untouched: register has no WS598 section; locked WS603 co
   // WS606 supersession: current-state HEAD moved to 4bbc0a7 (WS603 commit,
   // parent 9c25f9a); full chain locked by the WS603 test.
   // WS608 form: ancestry instead of HEAD equality (PR-branch portable).
+  if (!privateTreePresent()) { t.skip(PRIVATE_TREE_SKIP_REASON); return; }
   const anc = spawnSync('git', ['merge-base', '--is-ancestor', '4bbc0a71c3608df53125d6b9b38d7b9067a4133a', 'HEAD'], { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
   assert.equal(anc.status, 0, 'locked WS603 commit 4bbc0a7 must be an ancestor of HEAD');
 });

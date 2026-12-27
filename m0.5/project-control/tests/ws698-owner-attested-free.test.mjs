@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 
 
 import {
@@ -136,5 +137,6 @@ test('WS698 rollback available: reverting the attestation bytes removes acceptan
   assert.equal(verifiedFreeRefsFromRegistry(noAttest).includes('freellmapi/auto'), false);
   // governance: live plugin config untouched (developer-local; absent in clean clone/CI)
   if (!fs.existsSync(LIVE_PLUGIN)) { t.skip('live plugin not present in clean clone/CI'); return; }
+  if (!privateTreePresent()) { t.skip(PRIVATE_TREE_SKIP_REASON); return; }
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(LIVE_PLUGIN)).digest('hex'), LIVE_SHA);
 });

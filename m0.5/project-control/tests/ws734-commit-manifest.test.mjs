@@ -14,7 +14,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { HANDOFF_TIERS } from '../local-handoff-check.mjs';
-import { canonicalProtectedPresent, CANONICAL_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
+import { canonicalProtectedPresent, CANONICAL_SKIP_REASON, privateTreePresent } from './helpers/ws608-protected-fixture.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const PC = path.join(ROOT, 'm0.5/project-control');
@@ -33,9 +33,6 @@ const PRIVATE_ONLY_PATHS = [
   'tools/shared-memory/',
   'cloudflare/shared-memory-gateway/',
 ];
-const privateTreePresent = () =>
-  fs.existsSync(path.join(ROOT, 'docs/shared-memory')) &&
-  fs.existsSync(path.join(ROOT, 'tools/shared-memory'));
 const isPrivateOnlyAbsent = (p) =>
   !privateTreePresent() && PRIVATE_ONLY_PATHS.some((x) => p === x || p.startsWith(x));
 

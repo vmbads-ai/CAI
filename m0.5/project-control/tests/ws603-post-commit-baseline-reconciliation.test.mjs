@@ -1,4 +1,4 @@
-import { hashTripwire, resolveProtected } from './helpers/ws608-protected-fixture.mjs';
+import { hashTripwire, resolveProtected, privateTreePresent, PRIVATE_TREE_SKIP_REASON } from './helpers/ws608-protected-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -238,7 +238,8 @@ function treeList(ref) {
   return r.stdout.split('\n').filter(Boolean).sort();
 }
 
-test('WS603 locked chain WS603<-WS602<-afea4ce is HEAD ancestry; history and manifests preserved', () => {
+test('WS603 locked chain WS603<-WS602<-afea4ce is HEAD ancestry; history and manifests preserved', (t) => {
+  if (!privateTreePresent()) { t.skip(PRIVATE_TREE_SKIP_REASON); return; }
   // WS608 form: ancestry + locked-commit contents instead of HEAD equality
   // (PR-branch descendants of the locked commits are the expected shape).
   const anc = git(['merge-base', '--is-ancestor', CURRENT, 'HEAD']);
