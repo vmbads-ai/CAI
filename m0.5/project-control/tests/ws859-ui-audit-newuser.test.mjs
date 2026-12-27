@@ -31,7 +31,7 @@ test('ws859: kiem ke 45 nut + 19 o tinh + form key dong, moi nut co handler, 0 i
   for (const [, attrs, label] of buttons) {
     const id = attrs.match(/id="?([\w-]+)"?/)?.[1];
     if (!id) { // nut viec thuong class task, nut ca nhan hoa data-*
-      assert.match(attrs, /class="task"|class="toolChip"|data-theme-choice|data-accent/, 'nut khong id khong phai task: ' + label);
+      assert.match(attrs, /class="task"|class="toolChip"|class="suggestChip"|data-theme-choice|data-accent/, 'nut khong id khong phai task: ' + label);
       continue;
     }
     if (id === 'floatingSummon') { assert.match(attrs, /onclick=/); continue; }

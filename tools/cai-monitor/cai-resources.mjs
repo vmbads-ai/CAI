@@ -422,6 +422,7 @@ export function summarizeTasks({ monitorStatus = null, historyEntries = [], boar
     current = {
       name: redactWorkText(monitorStatus.task || 'Việc hiện tại'),
       state: String(monitorStatus.state),
+      group_label: GROUP_LABEL[taskGroupOf(monitorStatus.state === 'idle' ? 'ready' : monitorStatus.state)],
       group: taskGroupOf(monitorStatus.state === 'idle' ? 'ready' : monitorStatus.state),
       step: redactWorkText(monitorStatus.step || '', 80) || null,
       model: safeToken(monitorStatus.model) ?? (monitorStatus.model ? redactWorkText(monitorStatus.model, 60) : null),

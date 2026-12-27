@@ -245,7 +245,7 @@ test('WS938c khong tieu de tren dau, nhan yeu cau thay viec', () => {
 test('WS938d tro chuyen nhe mac dinh, nhiem vu theo hang khi chon', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
   assert.match(monitor, /id="modeChat" class="modeBtn active" role="tab"/);
-  assert.match(monitor, /📋 Làm việc/);
+  assert.match(monitor, /Làm việc/);
   assert.match(monitor, /let sendMode="chat"/);
   assert.match(monitor, /if\(sendMode!=="chat"&&sendMode!=="hands"\)\{/);
   assert.match(monitor, /persPost\(\{action:"chat",text\}\)/);
@@ -273,7 +273,7 @@ test('WS938f dinh kem file hinh tai lieu', () => {
 
 test('WS938l cac che do ro rang, ranh tay giong noi', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
-  for (const label of ["🛠 Sửa máy","⚙ Cài đặt máy","🖥 Màn hình","🌐 Duyệt web","🎧 Rảnh tay","Việc hay làm"])
+  for (const label of ["Sửa máy","Cài đặt máy","Màn hình","Duyệt web","Rảnh tay","Việc hay làm"])
     assert.match(monitor, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(monitor, /modeInfo=\{/);
   assert.match(monitor, /id="handsBtn"/); // WS983 ranh tay nut rieng ngoai o nhap

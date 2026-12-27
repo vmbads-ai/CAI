@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 const monitor = readFileSync(new URL("../../../tools/cai-monitor/cai-monitor.mjs", import.meta.url), "utf8");
 test("WS983 ranh tay nut rieng ngoai o nhap, bat tat ro trang thai", () => {
   assert.match(monitor, /id="handsBtn" class="modeBtn handsBtn" aria-pressed="false"/);
-  assert.match(monitor, /🎧 Rảnh tay: Tắt/);
-  assert.match(monitor, /🎧 Rảnh tay: Đang bật/);
+  assert.match(monitor, /Rảnh tay: Tắt/);
+  assert.match(monitor, /Rảnh tay: Đang bật/);
   assert.doesNotMatch(monitor, /<option value="hands">/);
   assert.match(monitor, /handsBtn\.onclick=/);
   assert.match(monitor, /caiSetHandsUI/);

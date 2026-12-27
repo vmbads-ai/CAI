@@ -75,7 +75,7 @@ test('WS815 /bat-dau co nut noi, dieu khien de tiep can, viec mau that; /api/sam
   for (const id of ['floatingSummon', 'fontUp', 'fontDown', 'contrast', 'lightMode', 'sampleRun', 'sampleProgress']) {
     assert.ok(html.includes(`id="${id}"`) || html.includes(`id=${id}`), id);
   }
-  assert.match(html, /model miễn phí mặc định/); assert.match(html, /Alt\+M/);
+  assert.match(html, /bộ não AI miễn phí mặc định/); assert.match(html, /Alt\+M/);
   const server = createMonitorServer(process.cwd(), { resilienceDir: fs.mkdtempSync(path.join(os.tmpdir(),'cai-ws815-')), sampleRunner: async () => ({ ok: true, text: GOOD }) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   try {

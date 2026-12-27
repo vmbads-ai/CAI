@@ -259,6 +259,6 @@ test('WS969b server: /api/work + bat/tat lich can Dong y/xac nhan/dung timer', a
     assert.ok(html.includes('Việc và lịch'));
     assert.ok(html.includes('/api/work'));
     assert.ok(html.includes('workSearch'));
-    assert.ok(html.includes('Đang làm trực tiếp'));
+    assert.ok(html.includes('Đang làm: '));
   }
 });
