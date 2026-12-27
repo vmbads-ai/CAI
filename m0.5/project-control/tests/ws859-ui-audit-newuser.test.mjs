@@ -22,7 +22,7 @@ test('ws859: kiem ke 45 nut + 19 o tinh + form key dong, moi nut co handler, 0 i
   const html = renderStartHtml('linux');
   const buttons = [...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)];
   const inputs = [...html.matchAll(/<(?:input|select|textarea)\b[^>]*>/g)];
-  assert.equal(inputs.length, 51); // +2 o tim/loc viec-lich WS969 +1 o tat tra bia WS970 +1 o Tu hoc WS968 +9 o API tra phi WS963
+  assert.equal(inputs.length, 49); // WS978 -2 o trung chatText/speak; +2 o tim/loc viec-lich WS969 +1 o tat tra bia WS970 +1 o Tu hoc WS968 +9 o API tra phi WS963
   assert.match(html, /id="keyInputs"/);
   assert.match(html, /input\.type="password"/);
   assert.match(html, /setAttribute\("aria-label","Dán key "/);
@@ -72,7 +72,7 @@ test('ws859: 11 buoc huong dan chi nut/muc co that, khong hua Nang cao/minh hoa 
   assert.ok(html.indexOf('id="freePrompt"') < html.indexOf('id="mic"') && html.indexOf('id="mic"') < html.indexOf('id="optionsToggle"'), 'nut noi/tuy chon phai canh o go');
   assert.ok(!html.includes('Checksum') && !html.includes('Bằng chứng:'), 'giao dien con hien bang chung/checksum');
   // WS926: app that, menu gon, moi man mot viec, khong dan trang dai
-  for (const id of ['appNav','screen-','giao-viec','viec-cua-toi','noi-chuyen','file-web','may-cua-toi','cai-dat','tro-giup','caiShowScreen']) assert.ok(html.includes(id), 'thieu man app: ' + id);
+  for (const id of ['appNav','screen-','giao-viec','viec-cua-toi','may-cua-toi','cai-dat','tro-giup','caiShowScreen']) assert.ok(html.includes(id), 'thieu man app: ' + id);
   assert.ok(!html.includes('xem-them'), 'con dan trang Xem them');
 });
 
@@ -93,7 +93,7 @@ test('ws859: viec thuong noi ro dien tap + cuon toi tien do, Toi bi ket mot hand
 
 test('ws859: Enter gui o mot dong, Ctrl+Enter giao viec, khoa nut khi dang chay', () => {
   const html = renderStartHtml('linux');
-  for (const [id, btn] of [['chatText', 'chatSend'], ['historySearch', 'historyFind'],
+  for (const [id, btn] of [['historySearch', 'historyFind'],
     ['assistantName', 'rename'], ['organizeDir', 'organizePreview'], ['researchQuestion', 'researchRun']]) {
     assert.ok(html.includes(`enterTo("${id}","${btn}")`), 'thieu Enter ' + id);
   }

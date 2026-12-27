@@ -181,7 +181,7 @@ test('WS928 cai dat giong vao Nang cao, man Noi chuyen gon', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
   assert.match(monitor, /id="giong-cai-dat"><h2>Giọng đọc và cách nói chuyện/);
   assert.match(monitor, /id==="giong-cai-dat"\|\|id==="ca-nhan-hoa"\|\|id==="dich-vu-mien-phi"\|\|id==="api-tra-phi"\|\|id==="tu-hoc"\)return"cai-dat"/); // WS960/WS963/WS968 muc Dich vu mien phi + API tra phi cua nguoi dung o Nang cao
-  assert.match(monitor, /id="noi"><h2>Nói chuyện với CAI/);
+  assert.doesNotMatch(monitor, /id="noi"|noi-chuyen/); // WS978 gop Tro chuyen vao Nhan cho CAI
   assert.doesNotMatch(monitor, /<h2>Nói để giao việc<\/h2>/);
 });
 
