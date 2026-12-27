@@ -1,0 +1,66 @@
+{
+  "schema": "cai-ws669-model-patch-evidence-v1",
+  "generation_source": "MODEL_GENERATED_PATCH",
+  "model_ref": "openrouter/meta/muse-ember-1.1:free",
+  "model_id": "meta/muse-ember-1.1:free",
+  "canonical_slug": "meta/muse-ember-1.1-20261208",
+  "cost_evidence": "OpenRouter catalog pricing.prompt=0 completion=0 (fetched 2026-12-12, WS655/662/663)",
+  "capability_evidence_basis": "WS662 hosted benchmark CODING 5/5 clean passes",
+  "status": "DONE_VERIFIED",
+  "attempts": null,
+  "repairs": 0,
+  "final_diff_sha256": "35e52aa5e72836bf8c511210cc251bd4f5168678a859d6de3103c4c6c69c8d0f",
+  "diff": "diff --git a/local-resource-policy.mjs b/local-resource-policy.mjs\nindex bbafcf6..58bc5a2 100644\n--- a/local-resource-policy.mjs\n+++ b/local-resource-policy.mjs\n@@ -37,6 +37,19 @@ export const POLICY = Object.freeze({\n   }),\n });\n \n+export function describePolicy() {\n+  return {\n+    defaultTimeoutMs: POLICY.defaultTimeoutMs,\n+    exceptionTimeoutMs: POLICY.exceptionTimeoutMs,\n+    tiers: Object.fromEntries(Object.entries(POLICY.tiers).map(([id, t]) => [id, {\n+      minServingContext: t.minServingContext,\n+      maxEstimateTokens: t.maxEstimateTokens,\n+      maxFiles: t.maxFiles,\n+      tasks: [...t.tasks],\n+    }])),\n+  };\n+}\n+\n function sha256Hex(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }\n \n // WS657 (Owner-approved enforcement): scaffold allowance and output\n",
+  "checkpoints": [
+    {
+      "patch": "describe-policy",
+      "files": [
+        "local-resource-policy.mjs"
+      ],
+      "acceptance": "describePolicy() returns default/exception timeouts and per-tier {minServingContext,maxEstimateTokens,maxFiles,tasks} from POLICY",
+      "verified": true,
+      "error": null,
+      "diff_sha256": "35e52aa5e72836bf8c511210cc251bd4f5168678a859d6de3103c4c6c69c8d0f",
+      "checkpoint": {
+        "phase": "ws669-model-generated"
+      }
+    }
+  ],
+  "stages": [
+    {
+      "stage": "discover+copy",
+      "ok": true,
+      "detail": {
+        "root": "/tmp/ws659-selfdev2-repo",
+        "patches": 1
+      }
+    },
+    {
+      "stage": "excerpt",
+      "ok": true,
+      "detail": {
+        "patch": "describe-policy",
+        "startLine": 13,
+        "truncated": false
+      }
+    },
+    {
+      "stage": "patch-apply",
+      "ok": true,
+      "detail": {
+        "patch": "describe-policy",
+        "diff_chars": 804,
+        "diff_sha256": "35e52aa5e72836bf8c511210cc251bd4f5168678a859d6de3103c4c6c69c8d0f"
+      }
+    },
+    {
+      "stage": "patch-test-verify",
+      "ok": true,
+      "detail": {
+        "patch": "describe-policy",
+        "attempt": 1,
+        "outcome": "DONE_VERIFIED"
+      }
+    }
+  ]
+}

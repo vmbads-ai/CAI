@@ -1,0 +1,122 @@
+{
+  "schema": "cai-hosted-free-model-candidates-v1",
+  "generated_at": "2026-12-12",
+  "policy": "WS663: FREE Tier (finite quota) accepted; price MUST be evidenced per model; names alone never suffice",
+  "verified_free": [
+    "openrouter/meta/muse-ember-1.1:free",
+    "openrouter/recursive/flint-v1.1:free",
+    "openrouter/liquid/lfm-3-1.7b:free",
+    "openrouter/nvidia/nemotron-3.5-super-vl:free",
+    "openrouter/nvidia/nemotron-3.5-lightning:free",
+    "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+    "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "openrouter/google/gemma-4-26b-a4b-it:free",
+    "openrouter/google/gemma-4-31b-it:free",
+    "freellmapi/auto",
+    "google/gemini-4-hydrogen",
+    "llama-local/gemma-3-1b-heretic-q4km",
+    "llama-local/gemma-3-1b-it-q4km",
+    "llama-local/k2-horizon-1b",
+    "llama-local/llama3.2-1b-instruct-q4_0",
+    "llama-local/qwen2.5-0.5b-instruct-q4km",
+    "llama-local/qwen2.5-0.5b-pollard-iq4xs",
+    "llama-local/qwen3-0.6b-q8_0",
+    "llama-local/qwen3-1.7b"
+  ],
+  "excluded": [
+    {
+      "ref": "openrouter/~recursive/flint-latest:free",
+      "status": "EXCLUDED_ALIAS",
+      "reason": "alias redirects to latest family member; identity mutable, cannot pin"
+    },
+    {
+      "ref": "openrouter/scaledown/toolcall:free",
+      "status": "EXCLUDED_SPECIAL_PURPOSE",
+      "reason": "constrained tool-call-only model, produces no general text for READ/PLAN/CODING tasks"
+    },
+    {
+      "ref": "openrouter/google/lyria-3-pro-preview",
+      "status": "EXCLUDED_NO_TOOLS",
+      "reason": "no tools in supported_parameters (music generation model)"
+    },
+    {
+      "ref": "openrouter/google/lyria-3-clip-preview",
+      "status": "EXCLUDED_NO_TOOLS",
+      "reason": "no tools in supported_parameters (music generation model)"
+    },
+    {
+      "ref": "openrouter/openrouter/free",
+      "status": "EXCLUDED_META_ROUTER",
+      "reason": "Free Models Router is a meta-route; upstream actual model not observable (treated like freellmapi/auto, not a concrete benchmark candidate)"
+    },
+    {
+      "ref": "freeaiapikey/anthropic/claude-opus-5",
+      "status": "EXCLUDED_NAME_TRAP",
+      "reason": "substring \"free\" is part of provider name freeaiapikey; no zero-price evidence found in sources read"
+    },
+    {
+      "ref": "groq/* (configured models)",
+      "status": "EXCLUDED_UNVERIFIED_PRICE",
+      "reason": "Groq pricing page fetch in WS655 returned marketing content without an extractable free-tier table; quota/price not verified from a citable source in this batch"
+    },
+    {
+      "ref": "anyrouter/free, apinex/free/*, sandbase/*:free, kilo/*:free, opencode/*-free (chain free-ish refs)",
+      "status": "EXCLUDED_NOT_INDEPENDENTLY_VERIFIED",
+      "reason": "present in live plugin chain but no independent zero-price source was read for these refs in WS655/663; plugin classification alone is accepted only for freellmapi/* per WS663 \u00a71"
+    },
+    {
+      "ref": "all other catalog/config models",
+      "status": "EXCLUDED_PAID_OR_UNKNOWN",
+      "reason": "pricing > 0 in OpenRouter catalog or no free-tier evidence; never called"
+    }
+  ],
+  "benchmark_status": {
+    "total_runs": 50,
+    "pass_clean": 29,
+    "uncontrolled_switches": 0,
+    "models": [
+      "meta/muse-ember-1.1:free",
+      "nvidia/nemotron-3.5-lightning:free",
+      "recursive/flint-v1.1:free"
+    ],
+    "clean_by_model_task": {
+      "meta/muse-ember-1.1:free": {
+        "READ": "4/5",
+        "PLAN": "5/5",
+        "CODING": "5/5",
+        "REPAIR": "4/5"
+      },
+      "nvidia/nemotron-3.5-lightning:free": {
+        "READ": "4/5",
+        "PLAN": "5/5",
+        "CODING": "0/5",
+        "REPAIR": "0/5"
+      },
+      "recursive/flint-v1.1:free": {
+        "READ": "2/5",
+        "PLAN": "0/5",
+        "CODING": "0/0",
+        "REPAIR": "0/0"
+      }
+    },
+    "quota_note": "nemotron CODING/REPAIR rows failed with OpenRouter free-models-per-day rate limit (shared free pool); see error_preview",
+    "ws663_screening": {
+      "runs": 40,
+      "pass_clean": 0,
+      "models_screened": [
+        "google/gemma-4-31b-it:free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "liquid/lfm-3-1.7b:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+      ],
+      "tasks": "READ+PLAN x5 cases each",
+      "failure_mode": "OpenRouter free-models-per-day shared quota exhausted (same pool as WS662 50 runs); every row exit=1 rate-limit, actual_model=requested ref, 0 uncontrolled switches",
+      "freellmapi_probe": {
+        "runs": 1,
+        "pass_clean": 0,
+        "failure": "All 8 routed attempt(s) failed upstream (attempt trail recorded); stopped without retry"
+      },
+      "note": "screening rows are recorded in the batch report; quota resets daily per upstream message - rerun when pool refills"
+    }
+  }
+}

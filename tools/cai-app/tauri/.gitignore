@@ -1,0 +1,5 @@
+# San pham bien dich vo Tauri khong vao Git (dung lai bang build-appimage.sh)
+src-tauri/target/
+src-tauri/gen/
+*.AppImage
+AppDir/

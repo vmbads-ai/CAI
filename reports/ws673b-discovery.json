@@ -1,0 +1,359 @@
+{
+  "schema": "cai-ws673b-discovery-v1",
+  "generatedAt": "2026-12-12",
+  "workspace": "/home/user/linux-setup",
+  "head": "99648f148663628b414348eed9e5ad8e589a3934",
+  "hardware": {
+    "os": "ID=\"endeavouros\"",
+    "cpu": "Intel(R) Core(TM) i7-6820HQ CPU @ 2.70GHz (4 cores / 8 threads)",
+    "ramTotal": "BNh\u1edb:    16651145216  2913161216   253644800    93622272 13875105792 13737984000",
+    "amdGpu": "AMD Radeon RX 460/560D series (Baffin/POLARIS11, 0x67ef) via lspci; RADV POLARIS11 via Vulkan",
+    "vramTotalBytes": 2147483648,
+    "vramUsedBytesAtDiscovery": 577499136,
+    "intelGpu": "Intel HD Graphics 530 (SKL GT2, 0x191b)",
+    "vulkanDevices": "Available devices:\n  Vulkan0: AMD Radeon RX Graphics (RADV POLARIS11) (2048 MiB, 1262 MiB free)\n  Vulkan1: Intel(R) HD Graphics 530 (SKL GT2) (11909 MiB, 10718 MiB free)",
+    "rocminfoAgents": "rocminfo lists only the CPU agent (Polaris gfx803 unsupported by current ROCm); Vulkan/RADV is the usable AMD GPU path",
+    "ollamaClientVersion": "Warning: could not connect to a running Ollama instance\nWarning: client version is 0.40.21",
+    "llamaServerVersion": "version: 1.1.0-dev (build 1, commit 59b716523)\nbuilt with GNU 13.3.1 for Linux x86_64",
+    "llamaServerNote": "Server not running on 11434 at discovery; benchmark used the bundled llama-server binary directly on 127.0.0.1:18080. Vulkan backend requires GGML_BACKEND_PATH=<ollama>/vulkan/libggml-vulkan.so (plain --list-devices prints (none))."
+  },
+  "weightsPresent": [
+    {
+      "id": "qwen3-1.7b",
+      "source": "ollama",
+      "path": "/home/user/.local/share/ollama-models/blobs/sha256-3d0b790534fe4b79525fc3692950408dca41171676ed7e21db57af5c65ef6ab6",
+      "present": true,
+      "ollama_ref": "qwen3:1.7b",
+      "quantization_evidence": "Q4_K_M",
+      "sizeBytes": 1359279776,
+      "sha256": "3d0b790534fe4b79525fc3692950408dca41171676ed7e21db57af5c65ef6ab6",
+      "metadata": {
+        "architecture": "qwen3",
+        "general_name": "Qwen3 1.7B",
+        "size_label": "1.7B",
+        "context_length": 40960,
+        "block_count": 28,
+        "embedding_length": 2048,
+        "gguf_file_type": 15
+      }
+    },
+    {
+      "id": "qwen2.5-coder-3b",
+      "source": "ollama",
+      "path": "/home/user/.local/share/ollama-models/blobs/sha256-4a188102020e9c9530b687fd6400f775c45e90a0d7baafe65bd0a36963fbb7ba",
+      "present": true,
+      "ollama_ref": "qwen2.5-coder:3b",
+      "quantization_evidence": "Q4_K_M",
+      "sizeBytes": 1929903072,
+      "sha256": "4a188102020e9c9530b687fd6400f775c45e90a0d7baafe65bd0a36963fbb7ba",
+      "metadata": {
+        "architecture": "qwen2",
+        "general_name": "Qwen2.5 Coder 3B Instruct",
+        "size_label": "3B",
+        "context_length": 32768,
+        "block_count": 36,
+        "embedding_length": 2048,
+        "gguf_file_type": 15
+      }
+    },
+    {
+      "id": "granite3.3-2b",
+      "source": "ollama",
+      "path": "/home/user/.local/share/ollama-models/blobs/sha256-ac71e9e32c0bea919b409c5918f69ca74339854b0319c5065e4e9fb6d95c4852",
+      "present": true,
+      "ollama_ref": "granite3.3:2b",
+      "quantization_evidence": "Q4_K_M",
+      "sizeBytes": 1545303328,
+      "sha256": "ac71e9e32c0bea919b409c5918f69ca74339854b0319c5065e4e9fb6d95c4852",
+      "metadata": {
+        "architecture": "granite",
+        "general_name": "Granite 3.3 2b Instruct",
+        "size_label": "2B",
+        "context_length": 131072,
+        "block_count": 40,
+        "embedding_length": 2048,
+        "gguf_file_type": 15
+      }
+    },
+    {
+      "id": "smollm2-1.7b",
+      "source": "ollama",
+      "path": "/home/user/.local/share/ollama-models/blobs/sha256-4d2396b16114669389d7555c15a1592aad584750310f648edad5ca8c4eccda17",
+      "present": true,
+      "ollama_ref": "smollm2:1.7b",
+      "quantization_evidence": "Q8_0",
+      "sizeBytes": 1820414656,
+      "sha256": "4d2396b16114669389d7555c15a1592aad584750310f648edad5ca8c4eccda17",
+      "metadata": {
+        "architecture": "llama",
+        "general_name": "Smollm2 1.7B 8k Mix7 Ep2 v2",
+        "size_label": "1.7B",
+        "context_length": 8192,
+        "block_count": 24,
+        "embedding_length": 2048,
+        "gguf_file_type": 7
+      }
+    },
+    {
+      "id": "gemma3-1b",
+      "source": "ollama",
+      "path": "/home/user/.local/share/ollama-models/blobs/sha256-2f8c3d137f2496dcb4019e17a50f2974b89c1be1a742db3c80cc86f91cafeeef",
+      "present": true,
+      "ollama_ref": "gemma3:1b",
+      "quantization_evidence": "Q4_K_M",
+      "sizeBytes": 806058400,
+      "sha256": "2f8c3d137f2496dcb4019e17a50f2974b89c1be1a742db3c80cc86f91cafeeef",
+      "metadata": {
+        "architecture": "gemma3",
+        "general_name": "Google Gemma 3 1b It",
+        "size_label": "1B",
+        "context_length": 32768,
+        "block_count": 26,
+        "embedding_length": 1152,
+        "gguf_file_type": 15
+      }
+    },
+    {
+      "id": "llama3.2-1b-instruct-q4_0",
+      "source": "ollama",
+      "path": "/home/user/.local/share/ollama-models/blobs/sha256-b98b382ad8598741921dd8fe72c0dbf59af0f93c1916ce848939d710dfdba81d",
+      "present": true,
+      "ollama_ref": "llama3.2:1b-instruct-q4_0",
+      "quantization_evidence": "Q4_0",
+      "sizeBytes": 770928448,
+      "sha256": "b98b382ad8598741921dd8fe72c0dbf59af0f93c1916ce848939d710dfdba81d",
+      "metadata": {
+        "architecture": "llama",
+        "general_name": "Llama 3.2 1B Instruct",
+        "size_label": "1B",
+        "context_length": 131072,
+        "block_count": 16,
+        "embedding_length": 2048,
+        "gguf_file_type": 2
+      }
+    },
+    {
+      "id": "llama3.2-1b-q8_0",
+      "source": "ollama",
+      "path": "/home/user/.local/share/ollama-models/blobs/sha256-74701a8c35f6c8d9a4b91f3f3497643001d63e0c7a84e085bed452548fa88d45",
+      "present": true,
+      "ollama_ref": "llama3.2:1b",
+      "quantization_evidence": "Q8_0",
+      "sizeBytes": 1321082688,
+      "sha256": "74701a8c35f6c8d9a4b91f3f3497643001d63e0c7a84e085bed452548fa88d45",
+      "metadata": {
+        "architecture": "llama",
+        "general_name": "Llama 3.2 1B Instruct",
+        "size_label": "1B",
+        "context_length": 131072,
+        "block_count": 16,
+        "embedding_length": 2048,
+        "gguf_file_type": 7
+      }
+    },
+    {
+      "id": "qwen3-0.6b",
+      "source": "ollama",
+      "path": "/home/user/.local/share/ollama-models/blobs/sha256-7f4030143c1c477224c5434f8272c662a8b042079a0a584f0a27a1684fe2e1fa",
+      "present": true,
+      "ollama_ref": "qwen3:0.6b",
+      "quantization_evidence": "Q4_K_M",
+      "sizeBytes": 522640096,
+      "sha256": "7f4030143c1c477224c5434f8272c662a8b042079a0a584f0a27a1684fe2e1fa",
+      "metadata": {
+        "architecture": "qwen3",
+        "general_name": "Qwen3 0.6B",
+        "size_label": "0.6B",
+        "context_length": 40960,
+        "block_count": 28,
+        "embedding_length": 1024,
+        "gguf_file_type": 15
+      }
+    },
+    {
+      "id": "orphan-qwen35-4b",
+      "source": "ollama-blob-orphan",
+      "path": "/home/user/.local/share/ollama-models/blobs/sha256-cb304049c80e71b5fddc967f41e0a95a362b8094b955f10a72a9eecb91155578",
+      "present": true,
+      "ollama_ref": null,
+      "quantization_evidence": "Q4_0 (gguf file_type=2)",
+      "sizeBytes": 2611783040,
+      "sha256": "cb304049c80e71b5fddc967f41e0a95a362b8094b955f10a72a9eecb91155578",
+      "metadata": {
+        "architecture": "qwen35",
+        "general_name": "Unsloth_Gguf_Nbtyw0Rt",
+        "size_label": "4.3B",
+        "context_length": 262144,
+        "block_count": 33,
+        "embedding_length": 2560,
+        "gguf_file_type": 2
+      }
+    },
+    {
+      "id": "gemma-3-1b-heretic-q4km",
+      "source": "jan",
+      "path": "/home/user/.local/share/llama-models/jan/gemma-3-1b-heretic-q4km.gguf",
+      "present": true,
+      "ollama_ref": null,
+      "quantization_evidence": "Q4_K_M",
+      "sizeBytes": 806059360,
+      "sha256": "fcd05a80d8f617383259bf674729d35392664829ff9e467600b5392e11212d8c",
+      "metadata": {
+        "architecture": "gemma3",
+        "general_name": "Gemma 3 1B It GLM 4.7 Flash Heretic Uncensored Thinking",
+        "size_label": "1B",
+        "context_length": 32768,
+        "block_count": 26,
+        "embedding_length": 1152,
+        "gguf_file_type": 15
+      }
+    },
+    {
+      "id": "gemma-3-1b-it-q4km",
+      "source": "jan",
+      "path": "/home/user/.local/share/llama-models/jan/gemma-3-1b-it-q4km.gguf",
+      "present": true,
+      "ollama_ref": null,
+      "quantization_evidence": "Q4_K_M",
+      "sizeBytes": 806058240,
+      "sha256": "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135",
+      "metadata": {
+        "architecture": "gemma3",
+        "general_name": "Gemma 3 1b It",
+        "size_label": "1B",
+        "context_length": 32768,
+        "block_count": 26,
+        "embedding_length": 1152,
+        "gguf_file_type": 15
+      }
+    },
+    {
+      "id": "qwen2.5-0.5b-instruct-q4km",
+      "source": "jan",
+      "path": "/home/user/.local/share/llama-models/jan/qwen2.5-0.5b-instruct-q4km.gguf",
+      "present": true,
+      "ollama_ref": null,
+      "quantization_evidence": "Q4_K_M",
+      "sizeBytes": 491400032,
+      "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "metadata": {
+        "architecture": "qwen2",
+        "general_name": "qwen2.5-0.5b-instruct",
+        "size_label": "630M",
+        "context_length": 32768,
+        "block_count": 24,
+        "embedding_length": 896,
+        "gguf_file_type": 15
+      }
+    },
+    {
+      "id": "qwen2.5-0.5b-pollard-iq4xs",
+      "source": "jan",
+      "path": "/home/user/.local/share/llama-models/jan/qwen2.5-0.5b-pollard-iq4xs.gguf",
+      "present": true,
+      "ollama_ref": null,
+      "quantization_evidence": "IQ4_XS (gguf file_type=30)",
+      "sizeBytes": 368562944,
+      "sha256": "bf38dd3d9912b1083c656698676ff8f4b95f0446a03d3ebc69c39256208410dd",
+      "metadata": {
+        "architecture": "qwen2",
+        "general_name": "Qwen__Qwen2.5 0.5B Instruct",
+        "size_label": "0.5B",
+        "context_length": 32768,
+        "block_count": 24,
+        "embedding_length": 896,
+        "gguf_file_type": 30
+      }
+    },
+    {
+      "id": "qwen3-0.6b-q8_0",
+      "source": "jan",
+      "path": "/home/user/.local/share/llama-models/jan/qwen3-0.6b-q8_0.gguf",
+      "present": true,
+      "ollama_ref": null,
+      "quantization_evidence": "Q8_0",
+      "sizeBytes": 639446688,
+      "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+      "metadata": {
+        "architecture": "qwen3",
+        "general_name": "Qwen3 0.6B Instruct",
+        "size_label": "0.6B",
+        "context_length": 40960,
+        "block_count": 28,
+        "embedding_length": 1024,
+        "gguf_file_type": 7
+      }
+    },
+    {
+      "id": "k2-horizon-1b-q4_k_m",
+      "source": "repo-fetch",
+      "path": "/home/user/linux-setup/cai-work-436-benchmark/fetch/K2-Horizon-1B-Q4_K_M.gguf",
+      "present": true,
+      "ollama_ref": null,
+      "quantization_evidence": "Q4_K_M",
+      "sizeBytes": 666184064,
+      "sha256": "78bff592aeba235c767c93a0bda5870d5a4a8dca21c2a2d502930dd3078c79f2",
+      "metadata": {
+        "architecture": "k2-horizon",
+        "general_name": "Checkpoint_0000249",
+        "size_label": "1.1B",
+        "context_length": 131072,
+        "block_count": 28,
+        "embedding_length": 1536,
+        "gguf_file_type": 15
+      }
+    }
+  ],
+  "mandatoryCandidates": [
+    {
+      "candidate": "Qwen3-1.7B",
+      "localStatus": "PRESENT",
+      "localRef": "ollama qwen3:1.7b (Q4_K_M)",
+      "benchmarked": true
+    },
+    {
+      "candidate": "Qwen2.5-Coder-3B-Instruct",
+      "localStatus": "PRESENT",
+      "localRef": "ollama qwen2.5-coder:3b (default instruct tag, Q4_K_M, GGUF name 'Qwen2.5 Coder 3B Instruct')",
+      "benchmarked": true
+    },
+    {
+      "candidate": "LFM3-1.7B",
+      "localStatus": "ABSENT_LOCAL",
+      "upstream": "ollama library lfm3:latest exists; model layer 1099627808 bytes from LFM3-1.7B-Q4_K_M.gguf (registry manifest fetched 2026-12-12)",
+      "needsDownloadPermission": true,
+      "benchmarked": false,
+      "blocker": "BLOCKED_NO_WEIGHTS"
+    },
+    {
+      "candidate": "Qwen3.5-2B",
+      "localStatus": "ABSENT_LOCAL",
+      "upstream": "ollama library qwen3.5:2b exists; model layer 2012012448 bytes + projector 671372768 bytes (registry manifest fetched 2026-12-12). Related but distinct: orphan qwen35 4.3B blob present locally without manifest (benchmarked separately, identity unverified)",
+      "needsDownloadPermission": true,
+      "benchmarked": false,
+      "blocker": "BLOCKED_NO_WEIGHTS"
+    },
+    {
+      "candidate": "Gemma-4-E2B",
+      "localStatus": "ABSENT_LOCAL",
+      "upstream": "ollama library gemma4:e2b exists; model layer 3502493472 bytes from 'gemma4-validation-20260929:e2b-imatrix-attention-q6-q8-draft2' + projector 986833664 bytes (registry manifest fetched 2026-12-12) \u2014 a q6/q8 imatrix validation build, not a plain Q4 E2B",
+      "needsDownloadPermission": true,
+      "benchmarked": false,
+      "blocker": "BLOCKED_NO_WEIGHTS"
+    },
+    {
+      "candidate": "Llama-3.2-3B",
+      "localStatus": "ABSENT_LOCAL",
+      "upstream": "ollama library llama3.2:3b exists; model layer 2019377376 bytes (registry manifest fetched 2026-12-12); quantization not proven from manifest alone. Only llama3.2:1b variants are present locally",
+      "needsDownloadPermission": true,
+      "benchmarked": false,
+      "blocker": "BLOCKED_NO_WEIGHTS"
+    }
+  ],
+  "notes": [
+    "Local absence proven by full inventory of ~/.local/share/ollama-models/manifests (8 models) + *.gguf search (jan dir, repo fetch dir, embedding dir).",
+    "No weights were downloaded in this batch (network/download permission = BLOCKED item).",
+    "Embedding GGUFs (MiniLM) excluded from coding benchmark by design.",
+    "WS673A live plugin / operation-recovery untouched by this batch."
+  ]
+}

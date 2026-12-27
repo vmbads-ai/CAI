@@ -1,0 +1,34 @@
+{
+  "ref": "llama-local/gemma-3-1b-heretic-q4km",
+  "provider": "llama-local",
+  "model_id": "gemma-3-1b-heretic-q4km",
+  "alias": {
+    "config_key": "gemma-3-1b-heretic-q4km",
+    "config_modelID": "gemma-3-1b-heretic-q4km",
+    "runtime_model_id": "gemma-3-1b-heretic-q4km",
+    "profile": "gemma-3-1b-heretic-q4km"
+  },
+  "display_name": "Gemma 3 1B Heretic Q4_K_M (local, Jan)",
+  "context_limit": 8192,
+  "output_limit": 1024,
+  "tool_calling_declared": true,
+  "input_modalities": [
+    "text"
+  ],
+  "cost_status": "FREE",
+  "cost_source": "local-provider-config:local-runtime",
+  "version": "sha256-fcd05a80d8f61738",
+  "version_status": "VERIFIED_ARTIFACT_DIGEST",
+  "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+  "artifact": {
+    "path": "/home/user/.local/share/llama-models/jan/gemma-3-1b-heretic-q4km.gguf",
+    "sha256": "fcd05a80d8f617383259bf674729d35392664829ff9e467600b5392e11212d8c",
+    "bytes": 806059360,
+    "blob_name_digest": null,
+    "digest_matches_blob_name": null,
+    "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+  },
+  "checked_at": "2026-12-12T00:00:00.000Z",
+  "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+  "evidence_file": "evidence/llama-local-gemma-3-1b-heretic-q4km.identity.json"
+}

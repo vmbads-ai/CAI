@@ -1,0 +1,149 @@
+{
+  "schema": "cai-model-registry-v1",
+  "models": [
+    {
+      "provider": "llama-local",
+      "model_id": "gemma-3-1b-heretic-q4km",
+      "model_version": "sha256-fcd05a80d8f61738",
+      "status": "AVAILABLE",
+      "cost": "FREE",
+      "context_limit": 8192,
+      "capabilities": [
+        {
+          "name": "read",
+          "verified": true,
+          "evidence": {
+            "path": "evidence/llama-local-gemma-3-1b-heretic-q4km.identity.json",
+            "sha256": "431a8615e254ddafbf611d2967018f5e38a3b71f435d1746a195f2a33dda5626"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "llama-local",
+      "model_id": "gemma-3-1b-it-q4km",
+      "model_version": "sha256-8ccc5cd1f1b36025",
+      "status": "AVAILABLE",
+      "cost": "FREE",
+      "context_limit": 8192,
+      "capabilities": [
+        {
+          "name": "read",
+          "verified": true,
+          "evidence": {
+            "path": "evidence/llama-local-gemma-3-1b-it-q4km.identity.json",
+            "sha256": "fd847c2c552f750ab6c1b951e82ccc232b3c3fc1c8141fea98c2585ea1a48197"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "llama-local",
+      "model_id": "k2-horizon-1b",
+      "model_version": "sha256-78bff592aeba235c",
+      "status": "AVAILABLE",
+      "cost": "FREE",
+      "context_limit": 8192,
+      "capabilities": [
+        {
+          "name": "read",
+          "verified": true,
+          "evidence": {
+            "path": "evidence/llama-local-k2-horizon-1b.identity.json",
+            "sha256": "c90352a80e000e2664e39c9b535cd29e2b1bbcbdb7c243b2ca5306e4140ab9c6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "llama-local",
+      "model_id": "llama3.2-1b-instruct-q4_0",
+      "model_version": "sha256-b98b382ad8598741",
+      "status": "AVAILABLE",
+      "cost": "FREE",
+      "context_limit": 6144,
+      "capabilities": [
+        {
+          "name": "read",
+          "verified": true,
+          "evidence": {
+            "path": "evidence/llama-local-llama3.2-1b-instruct-q4_0.identity.json",
+            "sha256": "9241f51c3a5771403c52527e8cd8351dd301cdde90306b293c2273d669c1cc64"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "llama-local",
+      "model_id": "qwen2.5-0.5b-instruct-q4km",
+      "model_version": "sha256-74a4da8c9fdbcd15",
+      "status": "AVAILABLE",
+      "cost": "FREE",
+      "context_limit": 8192,
+      "capabilities": [
+        {
+          "name": "read",
+          "verified": true,
+          "evidence": {
+            "path": "evidence/llama-local-qwen2.5-0.5b-instruct-q4km.identity.json",
+            "sha256": "fe28822bf5d8e7f14314c010378ca329d2e579c808051068ebc07b417f1ae378"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "llama-local",
+      "model_id": "qwen2.5-0.5b-pollard-iq4xs",
+      "model_version": "sha256-bf38dd3d9912b108",
+      "status": "AVAILABLE",
+      "cost": "FREE",
+      "context_limit": 8192,
+      "capabilities": [
+        {
+          "name": "read",
+          "verified": true,
+          "evidence": {
+            "path": "evidence/llama-local-qwen2.5-0.5b-pollard-iq4xs.identity.json",
+            "sha256": "ccecca04e08192475012a835e405ffe14712131ad6c71e96501241a2a3a5e2f3"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "llama-local",
+      "model_id": "qwen3-0.6b-q8_0",
+      "model_version": "sha256-9465e63a22add535",
+      "status": "AVAILABLE",
+      "cost": "FREE",
+      "context_limit": 4096,
+      "capabilities": [
+        {
+          "name": "read",
+          "verified": true,
+          "evidence": {
+            "path": "evidence/llama-local-qwen3-0.6b-q8_0.identity.json",
+            "sha256": "937a65dc7bc2151cb8a2675def570020bb9c02d74779821883d69bc6e287785c"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "llama-local",
+      "model_id": "qwen3-1.7b",
+      "model_version": "sha256-3d0b790534fe4b79",
+      "status": "AVAILABLE",
+      "cost": "FREE",
+      "context_limit": 4096,
+      "capabilities": [
+        {
+          "name": "read",
+          "verified": true,
+          "evidence": {
+            "path": "evidence/llama-local-qwen3-1.7b.identity.json",
+            "sha256": "75df7784760309c5a323578f41eb890b92b10fbb04de6edfa5596642636c5c47"
+          }
+        }
+      ]
+    }
+  ]
+}

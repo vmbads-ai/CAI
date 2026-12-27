@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>CAI OpenCode bridge — Options</title>
+<style>body{font:14px system-ui;max-width:520px;margin:24px}label{display:block;margin:12px 0}input{width:100%;padding:6px}</style>
+<h1>CAI OpenCode bridge</h1>
+<label>OpenCode server URL (localhost)
+  <input id="serverUrl" placeholder="http://127.0.0.1:49374" />
+</label>
+<label>Pairing token (Basic `opencode:` — chỉ lưu trong chrome.storage.local của máy này)
+  <input id="token" type="password" autocomplete="off" placeholder="Dán token pairing khi Owner duyệt" />
+</label>
+<label>Thư mục project mặc định
+  <input id="directory" placeholder="/home/user/linux-setup" />
+</label>
+<label>Pairing code (tạo bằng lệnh đã xác thực `opencode api post /api/pair` trên máy này)
+  <input id="pairingCode" autocomplete="off" placeholder="Dán pairing code rồi bấm Redeem" />
+</label>
+<button id="redeem" type="button">Redeem pairing code</button>
+<button id="save" type="button">Lưu</button>
+<span id="saved"></span>
+<script type="module" src="options.js"></script>

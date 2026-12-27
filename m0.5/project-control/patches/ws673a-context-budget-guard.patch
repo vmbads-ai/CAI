@@ -1,0 +1,308 @@
+--- a/index.js
++++ b/index.js
+@@ -317,6 +317,13 @@
+ }
+ 
+ const DEFAULT_CONTEXT_TOKENS = 64000;
++// WS673A: mandatory context budget guard.
++//   needed = ceil(estimate * (1 + estimator margin)) + safety margin + output reserve
++// Dispatch is allowed only when needed <= verified cap AND the estimate is a
++// fresh measurement of the whole outbound message set (never prompt-only).
++const CONTEXT_ESTIMATOR_SAFETY_RATIO = 0.25; // chars/4 estimator underestimates code/JSON
++const CONTEXT_SAFETY_MARGIN_TOKENS = 2048;    // system prompt + template overhead
++const DEFAULT_OUTPUT_RESERVE_TOKENS = 4096;   // reserve when no per-model output cap is known
+ const CONTEXT_HINTS = [
+   [/gemini-3|gemini-2\.(5|0)|gemini.*1m|gemini.*flash/i, 1000000],
+   [/claude|opus|sonnet|haiku/i, 200000],
+@@ -469,9 +476,11 @@
+   else if (CONTEXT_WORDS.some((w) => text.includes(w))) code = "CONTEXT_ERROR";
+   else if (CAPABILITY_WORDS.some((w) => text.includes(w))) code = "CAPABILITY_ERROR";
+   else if (/econnreset|econnrefused|econnaborted|etimedout|socket hang up|epipe/.test(text)) code = "NETWORK_TRANSIENT";
++  // WS774: 5xx (incl. 504 gateway timeout) is provider-scoped, checked
++  // before generic timeout so it never becomes NETWORK_ERROR/STOP.
++  else if ([500, 502, 503, 504].includes(status) || /http[^\d]{0,4}(500|502|503|504)\b/.test(text) || /bad gateway|service unavailable|temporarily unavailable|overloaded|server error/.test(text)) code = "PROVIDER_UNAVAILABLE";
+   else if (/network error|fetch failed/.test(text) || /\btimeout\b|\btimed out\b/.test(text)) code = "NETWORK_ERROR";
+   else if (/insufficient_quota|quota|balance|credit/.test(text)) code = "QUOTA_EXHAUSTED";
+-  else if ([500, 502, 503, 504].includes(status) || /http[^\d]{0,4}(500|502|503|504)\b/.test(text) || /bad gateway|service unavailable|temporarily unavailable|overloaded|server error/.test(text)) code = "PROVIDER_UNAVAILABLE";
+   return { code, status, retryAfterMs: typeof retryAfterMs === "number" && retryAfterMs > 0 ? retryAfterMs : null };
+ }
+ 
+@@ -1540,6 +1549,9 @@
+ 
+     // ---------------- state ----------------
+     const lastPrompt = new Map(); // sessionID -> { text, files }
++    const promptSeq = new Map();  // sessionID -> monotonic prompt counter (WS673A)
++    const budgetBlocks = new Map(); // sessionID -> last withheld-dispatch record (WS673A)
++    const lastMeasuredContext = new Map(); // sessionID -> last measured outbound tokens (WS673A)
+     const tried = new Map();      // sessionID -> Set<modelKey>
+     const switches = new Map();   // sessionID -> count
+     const cooldownUntil = new Map();
+@@ -1931,13 +1943,54 @@
+       }
+       return { near: reasons.length > 0, reasons, profile: p };
+     }
+-    function contextTooSmall(key, estimatedTokens) {
++    // WS673A: where the cap number comes from.
++    //   local   - LOCAL_MODEL_CTX (authoritative serving context)
++    //   profile - explicit/persisted/learned value that differs from the default
++    //   hint    - identity regex (conservative heuristic)
++    //   default - catch-all guess: NOT verifiable -> dispatch withheld
++    function contextCapOf(key) {
++      if (LOCAL_MODEL_CTX[key]) return { cap: LOCAL_MODEL_CTX[key], source: "local" };
+       const p = profiles.get(key);
+-      const cap = p?.contextTokens || defaultContextFor(key);
+-      if (!estimatedTokens) return { tooSmall: false, cap };
+-      // keep 15% headroom for system/response
+-      const usable = Math.floor(cap * 0.85);
+-      return { tooSmall: estimatedTokens > usable, cap, usable, estimated: estimatedTokens };
++      const cap = Number(p?.contextTokens);
++      if (Number.isFinite(cap) && cap > 512 && cap !== defaultContextFor(key)) return { cap, source: "profile" };
++      for (const [re, v] of CONTEXT_HINTS) if (re.test(key)) return { cap: v, source: "hint" };
++      if (Number.isFinite(cap) && cap > 512) return { cap, source: "default" };
++      return { cap: DEFAULT_CONTEXT_TOKENS, source: "default" };
++    }
++    function outputReserveFor(key) {
++      const p = profiles.get(key);
++      const m = p?.maxOutputTokens ?? LOCAL_MODEL_MAXOUT[key] ?? DEFAULT_OUTPUT_RESERVE_TOKENS;
++      return Number.isFinite(Number(m)) && Number(m) > 0 ? Math.floor(Number(m)) : DEFAULT_OUTPUT_RESERVE_TOKENS;
++    }
++    // The mandatory pre-dispatch condition (WS673A):
++    //   context_estimate + safety_margin + output_reserve <= verified_model_context
++    // Anything that cannot prove it fails closed with a coded reason.
++    function contextBudgetFor(key, estimatedTokens) {
++      const est = Number(estimatedTokens);
++      const { cap, source } = contextCapOf(key);
++      if (!Number.isFinite(est) || est <= 0) {
++        return { ok: false, code: "CONTEXT_UNKNOWN",
++          reason: "context estimate missing/unknown - outbound messages were never measured",
++          cap, capSource: source, needed: null, estimated: est };
++      }
++      if (source === "default") {
++        return { ok: false, code: "CONTEXT_UNKNOWN",
++          reason: `context cap unverified for ${key} (no local/profile/hint evidence)`,
++          cap, capSource: source, needed: null, estimated: est };
++      }
++      const needed = Math.ceil(est * (1 + CONTEXT_ESTIMATOR_SAFETY_RATIO)) + CONTEXT_SAFETY_MARGIN_TOKENS + outputReserveFor(key);
++      if (needed > cap) {
++        return { ok: false, code: "CONTEXT_BUDGET_EXCEEDED",
++          reason: `context ${needed}>${cap} (est ${Math.floor(est)} + margin + reserve)`,
++          cap, capSource: source, needed, estimated: est };
++      }
++      return { ok: true, code: null, reason: null, cap, capSource: source, needed, estimated: est };
++    }
++    function contextTooSmall(key, estimatedTokens) {
++      const b = contextBudgetFor(key, estimatedTokens);
++      const cap = Number.isFinite(b.cap) ? b.cap : defaultContextFor(key);
++      return { tooSmall: !b.ok, cap, usable: b.ok ? cap : Math.max(0, Math.floor(cap * 0.85)),
++        estimated: estimatedTokens, code: b.code, reason: b.reason, needed: b.needed ?? null, capSource: b.capSource };
+     }
+     // WO-FALLBACK-LOCAL-JUMP-GUARD-01: mọi lần chọn llama-local/* phải thỏa
+     // estimatedTokens < (localModelCtx - safetyMargin 15%). Không bao giờ
+@@ -2178,8 +2231,8 @@
+     function avgLatencyOf(s) { return s.latencyN > 0 ? s.latencySumMs / s.latencyN : Number.POSITIVE_INFINITY; }
+ 
+     function preflightRejectReason(key, estimatedTokens) {
+-      const ctxCheck = contextTooSmall(key, estimatedTokens);
+-      if (ctxCheck.tooSmall) return `context ${ctxCheck.estimated}>${ctxCheck.usable}`;
++      const b = contextBudgetFor(key, estimatedTokens);
++      if (!b.ok) return `context ${b.code}: ${b.reason}`;
+       const q = quotaNearLimit(key, estimatedTokens);
+       if (q.near) return `near quota (${q.reasons.join(", ")})`;
+       return null;
+@@ -2330,12 +2383,26 @@
+ 
+     function pickNext(sessionID, currentKey, opts = {}) {
+       const triedSet = tried.get(sessionID);
+-// WS671: the request that reaches the provider is the WHOLE session
+-// context, not just the latest prompt text. Use the larger of the two
+-// so a tiny prompt can never make an 8k local model look eligible for
+-// a 250k-token conversation (the 2026-12-12 incident).
+-const rec = lastPrompt.get(sessionID);
+-const est = Math.max(opts.estimatedTokens || 0, rec?.estimatedTokens || 0, rec?.contextTokens || 0);
++      // WS673A fail-closed: only a FRESH measurement of the whole outbound
++      // message set may prove the budget condition. A prompt-only estimate or
++      // a measurement stamped for an older prompt is CONTEXT_UNKNOWN ->
++      // withhold dispatch entirely (never fall back to a smaller model).
++      const rec = lastPrompt.get(sessionID);
++      const measured = Number.isFinite(rec?.contextTokens) && rec.contextTokens > 0
++        && typeof rec.seq === "number" && rec.measuredSeq === rec.seq;
++      if (!measured) {
++        const why = { code: "CONTEXT_UNKNOWN",
++          reason: rec ? "outbound context not measured for this prompt (missing/stale measurement)" : "no prompt/context record" };
++        budgetBlocks.set(sessionID, { ...why, at: Date.now() });
++        log(`session ${sessionID}: dispatch withheld (${why.code}: ${why.reason}); no over-context switch`);
++        return { model: null, key: null, via: "none", contextBlocked: why,
++          skippedContext: { key: null, reason: `context ${why.code}: ${why.reason}` } };
++      }
++      // WS671: the request that reaches the provider is the WHOLE session
++      // context, not just the latest prompt text. Use the larger of the two
++      // so a tiny prompt can never make an 8k local model look eligible for
++      // a 250k-token conversation (the 2026-12-12 incident).
++      const est = Math.max(opts.estimatedTokens || 0, rec.estimatedTokens || 0, rec.contextTokens || 0);
+       // Context overflow: big-context models first.
+       if (opts.preferBig) {
+         const big = pickFromRefs(config.bigContext, currentKey, triedSet, { estimatedTokens: est, random: opts.random });
+@@ -2370,9 +2437,15 @@
+       if (o.model) return { ...o, via: "overflow" };
+       // absolute last resort: overflow ignoring preflight quota but still
+       // respecting triedSet, cooldown and non-retriable disables
+-      const o2 = healthOrder(config.overflow, est).find(x => x.key !== currentKey && (!triedSet || !triedSet.has(x.key)) && isAvailable(x.key));
++      // WS673A: the last-resort tier used to bypass preflight entirely; it
++      // still ignores quota resting but NEVER ignores the context guard.
++      const o2ref = healthOrder(config.overflow, est).filter(x => x.key !== currentKey && (!triedSet || !triedSet.has(x.key)) && isAvailable(x.key));
++      const o2 = o2ref.find(x => !contextTooSmall(x.key, est).tooSmall);
+       if (o2) return { model: o2.model, key: o2.key, via: "overflow-last-resort" };
+-      return { model: null, key: null, via: "none", skippedContext: a.skippedContext || b.skippedContext || o.skippedContext, skippedQuota: a.skippedQuota || b.skippedQuota || o.skippedQuota, skippedProvider: a.skippedProvider || b.skippedProvider || o.skippedProvider, eligibility: eligibilitySummary(sessionID, currentKey, est) };
++      const o2skipped = o2ref.length > 0
++        ? { key: o2ref[0].key, reason: `context ${contextTooSmall(o2ref[0].key, est).code}: ${contextTooSmall(o2ref[0].key, est).reason}` }
++        : null;
++      return { model: null, key: null, via: "none", skippedContext: a.skippedContext || b.skippedContext || o.skippedContext || o2skipped, skippedQuota: a.skippedQuota || b.skippedQuota || o.skippedQuota, skippedProvider: a.skippedProvider || b.skippedProvider || o.skippedProvider, eligibility: eligibilitySummary(sessionID, currentKey, est) };
+     }
+ 
+     function applyCooldown(modelKey, tier, slow, preciseMs, reasonText, flatOpts = {}) {
+@@ -2681,11 +2754,11 @@
+         // WO-FALLBACK-REFRESH-RETRY-OFFLINE-LOCAL-01: local chỉ khi offline/network-down.
+         const offlineNow = isNetworkDownRecently();
+         const preferLocal = preferLocalBase && (isLocalLlamaKey(currentKey) || offlineNow) && netTransientCode !== "NETWORK_TRANSIENT";
+-        let pick = pickNext(sessionID, currentKey, { preferBig, preferLocal, estimatedTokens: rec.estimatedTokens || 0 });
++        let pick = pickNext(sessionID, currentKey, { preferBig, preferLocal, estimatedTokens: recTokens });
+         let next = pick.model;
+         // Online exhausted -> refresh providers + thử online đúng 1 lần (bounded).
+         if (!next && refreshOnlineOnce(sessionID)) {
+-          pick = pickNext(sessionID, currentKey, { preferBig, preferLocal: false, estimatedTokens: rec.estimatedTokens || 0 });
++          pick = pickNext(sessionID, currentKey, { preferBig, preferLocal: false, estimatedTokens: recTokens });
+           next = pick.model;
+         }
+         // Local chỉ khi offline/network-down (hoặc đã ở local), và context phải fits.
+@@ -2695,7 +2768,10 @@
+           else if (lj.skippedContext) log(`session ${sessionID}: offline/network-down nhưng local KHÔNG fits context (${lj.skippedContext.reason}) - báo giới hạn`);
+         }
+         if (!next) {
+-          log(`session ${sessionID}: no fallback model available — ${pick.eligibility ? `eligible=0 skipped=${JSON.stringify(pick.eligibility.counts)} soonestReset=${pick.eligibility.soonestResetAt ?? "none"}` : "chain exhausted/resting/preflight-filtered"}`);
++          const blockedWhy = pick?.contextBlocked
++            ? `${pick.contextBlocked.code}: ${pick.contextBlocked.reason}`
++            : pick?.skippedContext?.reason || "chain exhausted/resting/preflight-filtered";
++          log(`session ${sessionID}: no fallback model available (${blockedWhy}) — ${pick.eligibility ? `eligible=0 skipped=${JSON.stringify(pick.eligibility.counts)} soonestReset=${pick.eligibility.soonestResetAt ?? "none"}` : "chain exhausted/resting/preflight-filtered"}; context ${recTokens} tok must fit a candidate before dispatch (no over-context switch)`);
+           scheduleStatusSave(); scheduleProfilesSave(); return;
+         }
+         if (await refreshTurnCompletion(sessionID)) {
+@@ -2799,8 +2875,19 @@
+       const groupRefs = (Array.isArray(sharedRefs) && sharedRefs.length > 0)
+         ? sharedRefs
+         : (verdict.route === "heavy" ? config.routing.heavy : config.routing.light);
+-const routingRec = promptRecord(sessionID);
+-const est = Math.max(routingRec.estimatedTokens || 0, routingRec.contextTokens || 0) || estimateTokens(text);
++      const routingRec = promptRecord(sessionID);
++      // WS673A: routing is a dispatch too. After the first prompt it may only
++      // use a real measurement (this prompt's, or the previous request's as a
++      // lower bound); with no measurement at all it must not switch.
++      const priorCtx = lastMeasuredContext.get(sessionID) ?? 0;
++      const firstPrompt = (promptSeq.get(sessionID) ?? 0) <= 1;
++      const freshEst = Math.max(routingRec.estimatedTokens || 0, estimateTokens(text));
++      if (!firstPrompt && priorCtx <= 0) {
++        budgetBlocks.set(sessionID, { code: "CONTEXT_UNKNOWN", reason: "routing: outbound context never measured for this session", at: Date.now() });
++        log(`session ${sessionID}: routing withheld (CONTEXT_UNKNOWN: outbound context never measured); keeping ${currentKey ?? "current model"}`);
++        return;
++      }
++      const est = Math.max(freshEst, priorCtx, routingRec.contextTokens || 0);
+       const targetPick = pickFromRefs(groupRefs, currentKey, null, { estimatedTokens: est });
+       sessionRoute.set(sessionID, verdict.route);
+       const target = targetPick.model;
+@@ -2878,7 +2965,9 @@
+             if (!lr.ok) log(`session ${sessionID}: pinned local ${currentKey} not ready (${lr.reason || "unknown"})`);
+           }
+           const compressed = compressPromptForModel(rawText, files, currentKey);
+-          lastPrompt.set(sessionID, { text: compressed.text, originalText: rawText, files, estimatedTokens: compressed.estimatedTokens, summary: "" });
++          const seq = (promptSeq.get(sessionID) ?? 0) + 1;
++          promptSeq.set(sessionID, seq);
++          lastPrompt.set(sessionID, { text: compressed.text, originalText: rawText, files, estimatedTokens: compressed.estimatedTokens, summary: "", seq, measuredSeq: null });
+           // best-effort: also mask the outgoing prompt object if mutable
+           try {
+             if (config.enableSecretMasking && event?.prompt && typeof event.prompt.text === "string") {
+@@ -2983,24 +3072,52 @@
+       // Hook "context" chỉ sửa bản sao đi ra (không đụng lịch sử đã lưu);
+       // chỉ nén khối kết quả tool; user prompt cuối + system instructions không chạm.
+       // Fail-open: mọi lỗi -> giữ nguyên ngữ cảnh gốc, không treo luồng chat.
+-      if (config.embedding.enabled) {
+-        try {
+-          register(await ctx.session.hook("context", async (event) => {
+-            try {
+-              const msgs = event?.messages;
+-              if (!Array.isArray(msgs) || msgs.length === 0) return;
+-              if (estimateMessagesTokens(msgs) <= config.embedding.triggerTokens) return; // fast path
+-              const query = lastUserTextOf(msgs);
+-              if (!query) return;
+-              const r = await compactMessagesWithEmbedding(msgs, query, config.embedding);
+-              if (r) {
+-                const sid = sessionIdOf(event) ?? "?";
+-                log(`embed-compact session ${sid}: est ${r.before} -> ${r.after} token (${r.compressed} khối tool nén qua ${EMBED_BASE})`);
++      // WS671: always measure the real outbound context, even when the
++      // embedding compactor is disabled. The measurement is what failover
++      // uses to decide whether a candidate model can hold the request.
++      try {
++        register(await ctx.session.hook("context", async (event) => {
++          try {
++            const msgs = event?.messages;
++            if (!Array.isArray(msgs) || msgs.length === 0) return;
++            const sid = sessionIdOf(event);
++            const before = estimateMessagesTokens(msgs);
++            if (sid) {
++              const seq = promptSeq.get(sid);
++              const rec = lastPrompt.get(sid);
++              if (rec) {
++                // Only accept a measurement that belongs to the CURRENT
++                // prompt; a stale hook event can never satisfy the guard.
++                if (seq === undefined || rec.seq === seq) {
++                  rec.contextTokens = before;
++                  if (typeof rec.seq === "number") rec.measuredSeq = rec.seq;
++                }
++              } else {
++                lastPrompt.set(sid, { text: "", files: [], estimatedTokens: before, contextTokens: before, summary: "",
++                  seq: typeof seq === "number" ? seq : null, measuredSeq: typeof seq === "number" ? seq : null });
+               }
+-            } catch (error) { log(`embed-compact fail-open: ${error?.message ?? error}`); }
+-          }));
+-        } catch (error) { log(`embed context hook unavailable: ${error?.message ?? error}`); }
+-      }
++              lastMeasuredContext.set(sid, before);
++            }
++            if (!config.embedding.enabled) return;
++            if (before <= config.embedding.triggerTokens) return; // fast path
++            const query = lastUserTextOf(msgs);
++            if (!query) return;
++            const r = await compactMessagesWithEmbedding(msgs, query, config.embedding);
++            if (sid) {
++              const rec = lastPrompt.get(sid);
++              const seq = promptSeq.get(sid);
++              if (rec && (seq === undefined || rec.seq === seq)) {
++                rec.contextTokens = estimateMessagesTokens(msgs);
++                if (typeof rec.seq === "number") rec.measuredSeq = rec.seq;
++                lastMeasuredContext.set(sid, rec.contextTokens);
++              }
++            }
++            if (r) {
++              log(`embed-compact session ${sid ?? "?"}: est ${r.before} -> ${r.after} token (${r.compressed} khối tool nén qua ${EMBED_BASE})`);
++            }
++          } catch (error) { log(`context accounting/embed-compact fail-open: ${error?.message ?? error}`); }
++        }));
++      } catch (error) { log(`context hook unavailable: ${error?.message ?? error}`); }
+ 
+       // Tool tracking for replay-safety gate + secret restore on tool args.
+       if (typeof ctx.tool?.hook === "function") {
+@@ -3126,6 +3243,7 @@
+       classify, deepErrorText, estimateTokens, estimateMessagesTokens,
+       compressTextL1, createSecretVault,
+       profileOf, recordProfileFailure, recordProfileSuccess, quotaNearLimit, contextTooSmall,
++      contextBudgetFor, contextCapOf, outputReserveFor, handleFailure,
+       pickNext, pickFirstLocal, pickFromRefs, lbCandidates, weightedCandidatesFromList, detectSoftFailure, trackToolCall, recentPickCount, noteRecentPick, isReadOnlyShellCommand, commandStringFromArgs, peekPendingToolLoop,
+       isTurnCompletedWithText, completeTurnWithText, resetTurnCompleted, invalidateTurnCompletion,
+       config, preflightRejectReason, applyCooldown, freeLLMPolicy, isFreeLLM, recoveryFromText,
+@@ -3133,7 +3251,7 @@
+       isLocalLlamaKey, localProfileFor, ensureLocalLlamaReady, noteLocalLlamaActivity, llamaHealthOk, llamaLoadedModelId,
+       handleFailure, classifyProviderError, providerOfKey, isVerifiedFree, applyProviderCooldown, isProviderCooling, eligibilitySummary, writeStatusNow, embedHealth, ensureEmbedServer, chunkTextLines, cosineSim, lastUserTextOf, embedVectors, compactMessagesWithEmbedding, msgTextWritable, findToolOutputSlot, hashFullText, lexicalPrefilterIndices, embedCompactCache,
+       embedTokenizeCount, refineChunksForEmbed, splitChunkForEmbed, truncateToTokenBudget, stridedIndices, hasExplicitToolResultPart, findExplicitToolResultSlot, collectWritableTextTargets,
+-      _state: { profiles, modelStats, cooldownUntil, disabledUntil, providerCooldownUntil, providerCooldownReason, sessionModel, lastPrompt, dirtyTools, tried, switches, vaults, recentPicks, softGuard, failStreak, turnCompletedWithText },
++      _state: { profiles, modelStats, cooldownUntil, disabledUntil, providerCooldownUntil, providerCooldownReason, sessionModel, lastPrompt, dirtyTools, tried, switches, vaults, recentPicks, softGuard, failStreak, turnCompletedWithText, promptSeq, budgetBlocks, lastMeasuredContext },
+     };
+ 
+     return Object.assign(() => {

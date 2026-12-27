@@ -1,0 +1,100 @@
+--- a/m0.5/project-control/cai-supervisor.mjs
++++ b/m0.5/project-control/cai-supervisor.mjs
+@@ -566,11 +566,17 @@
+   // append. Key `experienceMode` (not `mode`: that key is the supervisor's
+   // run-mode `controlled|observe` elsewhere in this module). Absent => LEGACY
+   // (WS675–677 semantics exactly); `OFF` => the store is never touched.
+-  const experienceModeInfo = opts.experienceStore
++  const experienceModeInfo = (opts.experienceStore || (opts.experienceMode !== undefined && opts.experienceMode !== null))
+     ? resolveExperienceMode({ mode: opts.experienceMode, store: opts.experienceStore, limit: opts.experienceLimit })
+     : null;
+   if (opts.experienceStore && experienceModeInfo?.mode === 'OFF') {
+     appendLog(p.log, { event: 'EXPERIENCE_MODE_OFF', store: path.resolve(opts.experienceStore) });
++  } else if (experienceModeInfo && !opts.experienceStore && (experienceModeInfo.mode === 'RECORD' || experienceModeInfo.mode === 'ADAPTIVE' || experienceModeInfo.invalidMode)) {
++    // WS680 F1: explicit mode without a store fails closed, visibly —
++    // never a silent OFF. Nothing is read or written in this branch.
++    const f1Reason = experienceModeInfo.invalidMode ? 'INVALID_EXPERIENCE_MODE' : 'STORE_PATH_REQUIRED';
++    experienceStoreReport = { ok: false, reason: f1Reason, mode: experienceModeInfo.mode, gate: { mode: experienceModeInfo.mode, allowed: false, reason: f1Reason, read: false, write: false, hints: false, preference: false, authorization: { granted: false, decision: 'NOT_GRANTED' } } };
++    appendLog(p.log, { event: 'EXPERIENCE_STORE_GATE_SKIP', phase: 'hydrate', mode: experienceModeInfo.mode, reason: f1Reason });
+   } else if (opts.experienceStore) {
+     try {
+       const storePath = path.resolve(opts.experienceStore);
+@@ -591,7 +597,8 @@
+         appendLog(p.log, { event: 'EXPERIENCE_STORE_HYDRATED', ...experienceStoreReport });
+       }
+     } catch (e) {
+-      experienceStoreReport = { ok: false, reason: 'EXPERIENCE_STORE_ERROR', error: String(e?.message || e).slice(0, 200) };
++      const f2Explicit = experienceModeInfo && experienceModeInfo.mode !== 'LEGACY';
++      experienceStoreReport = { ok: false, reason: 'EXPERIENCE_STORE_ERROR', error: String(e?.message || e).slice(0, 200), ...(f2Explicit ? { mode: experienceModeInfo.mode, gate: evaluateExperienceGate(experienceModeInfo, { status: 'BLOCKED', reason: 'STORE_ACCESS_ERROR' }) } : {}) };
+       appendLog(p.log, { event: 'EXPERIENCE_STORE_HYDRATE_FAILED', ...experienceStoreReport });
+     }
+   }
+@@ -1034,12 +1041,25 @@
+       executor = mod.executeItem || mod.default;
+       if (typeof executor !== 'function') { console.log(JSON.stringify({ok:false,reason:'INVALID_EXECUTOR_MODULE_EXPORT'})); process.exit(2); }
+     }
++    // WS680 Phase A RECORD wiring: explicit mode requires an explicit
++    // store (F1 fail-closed). Absent mode/store the loop is untouched.
++    const expModeRaw = getArg(args,'--experience-mode',null);
++    const expMode = expModeRaw ? String(expModeRaw).toUpperCase() : null;
++    if (expMode !== null && !['OFF','RECORD','ADAPTIVE'].includes(expMode)) { console.log(JSON.stringify({ok:false,reason:'INVALID_EXPERIENCE_MODE'})); process.exit(2); }
++    const expStoreArg = getArg(args,'--experience-store',null);
++    const expDirArg = getArg(args,'--experience-store-dir',null);
++    const experienceStore = expStoreArg ? path.resolve(expStoreArg) : (expDirArg ? path.resolve(expDirArg,'experience-log.jsonl') : null);
++    if (expMode && expMode !== 'OFF' && !experienceStore) { console.log(JSON.stringify({ok:false,reason:'STORE_PATH_REQUIRED',mode:expMode})); process.exit(2); }
++    const expLimitRaw = getArg(args,'--experience-limit',null);
+     const r=await runBacklogLoop({
+       root, stateDir: sd, planPath,
+       maxCycles:getArg(args,'--max-cycles','')?Number(getArg(args,'--max-cycles')):0,
+       maxItemsPerCycle:Number(getArg(args,'--max-items-per-cycle','1')),
+       intervalMs:Number(getArg(args,'--interval-ms','1000')),
+       executor,
++      ...(expMode ? { experienceMode: expMode } : {}),
++      ...(experienceStore ? { experienceStore } : {}),
++      ...(expLimitRaw ? { experienceLimit: Number(expLimitRaw) } : {}),
+     });
+     console.log(JSON.stringify(r));
+     return;
+--- a/m0.5/project-control/autonomous-coding.mjs
++++ b/m0.5/project-control/autonomous-coding.mjs
+@@ -306,8 +306,15 @@
+   let maxRepairsEff = maxRepairs;
+   // WS678 controlled rollout: an explicit mode gates read/hints/write.
+   // No mode => LEGACY (WS675–677 semantics). Mode OFF => store untouched.
+-  const cycleModeInfo = experienceOpts?.store ? resolveExperienceMode(experienceOpts) : null;
+-  if (experienceOpts?.store && cycleModeInfo?.mode === 'OFF') {
++  const cycleModeInfo = (experienceOpts?.store || experienceOpts?.mode) ? resolveExperienceMode(experienceOpts) : null;
++  if (experienceOpts?.mode && cycleModeInfo && !experienceOpts.store && (cycleModeInfo.mode === 'RECORD' || cycleModeInfo.mode === 'ADAPTIVE' || cycleModeInfo.invalidMode)) {
++    // WS680 F1: explicit mode without a store fails closed, visibly —
++    // never a silent OFF. The cycle continues with experience disabled.
++    const f1Reason = cycleModeInfo.invalidMode ? 'INVALID_EXPERIENCE_MODE' : 'STORE_PATH_REQUIRED';
++    experienceGate = { mode: cycleModeInfo.mode, allowed: false, reason: f1Reason, read: false, write: false, hints: false, preference: false, authorization: { granted: false, decision: 'NOT_GRANTED' } };
++    experienceStore = { ok: false, reason: f1Reason, mode: cycleModeInfo.mode, gate: experienceGate, authorization: { granted: false, decision: 'NOT_GRANTED' } };
++    stage('experience-store', false, { reason: f1Reason, mode: cycleModeInfo.mode });
++  } else if (experienceOpts?.store && cycleModeInfo?.mode === 'OFF') {
+     // OFF: no read, no write — the store stays byte-identical. The gate is
+     // still evaluated (pure, no I/O) so the persist step below is provably
+     // blocked by `gate.write === false` rather than by an absent variable.
+@@ -362,7 +369,7 @@
+       if (cycleModeInfo && cycleModeInfo.mode !== 'LEGACY') {
+         experienceGate = evaluateExperienceGate(cycleModeInfo, { status: 'BLOCKED', reason: 'STORE_ACCESS_ERROR' });
+       }
+-      experienceStore = { ok: false, reason: 'STORE_LOAD_ERROR', error: String(e?.message || e).slice(0, 200) };
++      experienceStore = { ok: false, reason: 'STORE_LOAD_ERROR', error: String(e?.message || e).slice(0, 200), ...(cycleModeInfo?.mode && cycleModeInfo.mode !== 'LEGACY' ? { mode: cycleModeInfo.mode, gate: experienceGate } : {}) };
+       stage('experience-store', false, { error: experienceStore.error });
+     }
+   }
+@@ -824,7 +831,12 @@
+       const storeArg = get('--experience-store');
+       const dirArg = get('--experience-store-dir');
+       const store = storeArg ? path.resolve(storeArg) : (dirArg ? path.resolve(dirArg, 'experience-log.jsonl') : null);
+-      if (!store) return null;
++      if (!store) {
++        // WS680 F1: explicit RECORD/ADAPTIVE without a store fails closed
++        // loudly instead of silently running with experience OFF.
++        if (mode && String(mode).toUpperCase() !== 'OFF') { console.log(`AUTONOMOUS_CODING: BLOCKED --experience-store (or --experience-store-dir) required when --experience-mode is set`); process.exit(2); }
++        return null;
++      }
+       return {
+         store, limit: Number(get('--experience-limit') || 2000),
+         ...(mode ? { mode: String(mode).toUpperCase(), adaptive: String(mode).toUpperCase() === 'ADAPTIVE' && !argv.includes('--no-experience-adaptive') } : { adaptive: !argv.includes('--no-experience-adaptive') }),

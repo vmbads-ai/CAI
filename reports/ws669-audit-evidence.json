@@ -1,0 +1,54 @@
+{
+  "schema": "cai-ws669-independent-audit-v1",
+  "audit_scope": "WS669 model-generated patch evidence, recovered from local session transcript",
+  "session_id": "ses_d96ff282effeP2XHTEfinzTKBN",
+  "assistant_message_id": "msg_26901989f001DAKKA2g6zXFwHl",
+  "session_title": "autonomous-diff-only",
+  "model": {
+    "id": "meta/muse-ember-1.1:free",
+    "providerID": "openrouter",
+    "variant": "default"
+  },
+  "finish": "stop",
+  "cost": 0,
+  "tokens": {
+    "input": 506,
+    "output": 241,
+    "reasoning": 414,
+    "cache": {
+      "read": 17780,
+      "write": 0
+    }
+  },
+  "raw_model_response": "diff --git a/local-resource-policy.mjs b/local-resource-policy.mjs\nindex bbafcf6..58bc5a2 100644\n--- a/local-resource-policy.mjs\n+++ b/local-resource-policy.mjs\n@@ -37,6 +37,19 @@ export const POLICY = Object.freeze({\n   }),\n });\n \n+export function describePolicy() {\n+  return {\n+    defaultTimeoutMs: POLICY.defaultTimeoutMs,\n+    exceptionTimeoutMs: POLICY.exceptionTimeoutMs,\n+    tiers: Object.fromEntries(Object.entries(POLICY.tiers).map(([id, t]) => [id, {\n+      minServingContext: t.minServingContext,\n+      maxEstimateTokens: t.maxEstimateTokens,\n+      maxFiles: t.maxFiles,\n+      tasks: [...t.tasks],\n+    }])),\n+  };\n+}\n+\n function sha256Hex(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }\n \n // WS657 (Owner-approved enforcement): scaffold allowance and output",
+  "raw_model_response_sha256": "31f8d684d0f5465690538f4a8a7395150c0b0c2904d765828b87f2abec0c187a",
+  "raw_plus_newline_sha256": "35e52aa5e72836bf8c511210cc251bd4f5168678a859d6de3103c4c6c69c8d0f",
+  "evidence_diff_sha256": "35e52aa5e72836bf8c511210cc251bd4f5168678a859d6de3103c4c6c69c8d0f",
+  "raw_matches_evidence_diff_after_trailing_newline": true,
+  "evidence_status": "DONE_VERIFIED",
+  "evidence_final_diff_sha256": "35e52aa5e72836bf8c511210cc251bd4f5168678a859d6de3103c4c6c69c8d0f",
+  "checkpoint": [
+    {
+      "patch": "describe-policy",
+      "files": [
+        "local-resource-policy.mjs"
+      ],
+      "acceptance": "describePolicy() returns default/exception timeouts and per-tier {minServingContext,maxEstimateTokens,maxFiles,tasks} from POLICY",
+      "verified": true,
+      "error": null,
+      "diff_sha256": "35e52aa5e72836bf8c511210cc251bd4f5168678a859d6de3103c4c6c69c8d0f",
+      "checkpoint": {
+        "phase": "ws669-model-generated"
+      }
+    }
+  ],
+  "artifact_sha256": {
+    "reports/CAI-WORK-669-MODEL-PATCH-VALIDATION.md": "d6f4496551da381dedb3ac3ff52da44af94d7574711719253adaa6f4cb865b79",
+    "reports/model-patch-evidence.json": "eebba48a2f3b08e7eb474b56c85a359dddd172fd4e81ab2949a82a26d784fba3",
+    "m0.5/project-control/tests/ws669-model-patch.test.mjs": "fdc95ff52f3c14039a968b2d73405d9403a7ca8744d7c17213cdd97f7381ef52"
+  },
+  "origin_status_porcelain": "",
+  "origin_has_describePolicy": false,
+  "workspace_report_claims_attempts": 1,
+  "note": "Attempt count was not persisted as a numeric field in WS669 evidence; the transcript contains one generation and no repair prompt. Raw model text was not stored in WS669 artifacts at the time; it is recovered here read-only from the local session DB."
+}

@@ -1,0 +1,15 @@
+{
+  "workId": "WS693-REAL-TASK",
+  "at": "2026-12-13T06:53:08.721Z",
+  "ref": "openrouter/meta/muse-ember-1.1:free",
+  "hostingBasis": "reports/hosted-free-model-registry.json FREE_TIER_VERIFIED + WS673B clean passes",
+  "wallMs": 18318,
+  "runnerResult": {
+    "exitCode": 0,
+    "denied": false,
+    "code": null
+  },
+  "fixedFileContent": "export function add(a, b) { return a + b; }\n",
+  "testsPass": true,
+  "testTail": "✔ add (0.997803ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 88.879994\n"
+}

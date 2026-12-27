@@ -1,0 +1,68 @@
+{
+  "pins": [
+    {
+      "ref": "llama-local/gemma-3-1b-heretic-q4km",
+      "provider": "llama-local",
+      "model_id": "gemma-3-1b-heretic-q4km",
+      "model_version": "sha256-fcd05a80d8f61738",
+      "fingerprint": "aa7451e38a5c974e9cf4b177affa922b5b2428d0ebfa309b87be162af9eae9f7",
+      "cost_source": "local-provider-config:local-runtime"
+    },
+    {
+      "ref": "llama-local/gemma-3-1b-it-q4km",
+      "provider": "llama-local",
+      "model_id": "gemma-3-1b-it-q4km",
+      "model_version": "sha256-8ccc5cd1f1b36025",
+      "fingerprint": "4852714cd64ca4ae10ef263dfbce049239c0569cdbfb0aa9f9729b2bea2442a8",
+      "cost_source": "local-provider-config:local-runtime"
+    },
+    {
+      "ref": "llama-local/k2-horizon-1b",
+      "provider": "llama-local",
+      "model_id": "k2-horizon-1b",
+      "model_version": "sha256-78bff592aeba235c",
+      "fingerprint": "46c91bb6c709300dd99340a180e45e6f6dc9dc24fb651b9f7f858684bf35ab0d",
+      "cost_source": "local-provider-config:local-runtime"
+    },
+    {
+      "ref": "llama-local/llama3.2-1b-instruct-q4_0",
+      "provider": "llama-local",
+      "model_id": "llama3.2-1b-instruct-q4_0",
+      "model_version": "sha256-b98b382ad8598741",
+      "fingerprint": "9000f62706e3a104ab2ceb101b174bbc41ed566e1b77e8b7ec22800de0c74411",
+      "cost_source": "local-provider-config:local-runtime"
+    },
+    {
+      "ref": "llama-local/qwen2.5-0.5b-instruct-q4km",
+      "provider": "llama-local",
+      "model_id": "qwen2.5-0.5b-instruct-q4km",
+      "model_version": "sha256-74a4da8c9fdbcd15",
+      "fingerprint": "0197a78d2ab0d52195bcb629dc3987930510af3c5fc2269df648f93261549ca4",
+      "cost_source": "local-provider-config:local-runtime"
+    },
+    {
+      "ref": "llama-local/qwen2.5-0.5b-pollard-iq4xs",
+      "provider": "llama-local",
+      "model_id": "qwen2.5-0.5b-pollard-iq4xs",
+      "model_version": "sha256-bf38dd3d9912b108",
+      "fingerprint": "43b93220ee220d1fb6a5d709a790f9d6e5570ca20f556e25fb073e45a4ae0baf",
+      "cost_source": "local-provider-config:local-runtime"
+    },
+    {
+      "ref": "llama-local/qwen3-0.6b-q8_0",
+      "provider": "llama-local",
+      "model_id": "qwen3-0.6b-q8_0",
+      "model_version": "sha256-9465e63a22add535",
+      "fingerprint": "fb5895df89add241f934e4ab4345d92483030927eb2050888e35a94abafd0ce1",
+      "cost_source": "local-provider-config:local-runtime"
+    },
+    {
+      "ref": "llama-local/qwen3-1.7b",
+      "provider": "llama-local",
+      "model_id": "qwen3-1.7b",
+      "model_version": "sha256-3d0b790534fe4b79",
+      "fingerprint": "d70874a7425e7aba067530137aebac04f65a6b082a025e13de06e420d5c59078",
+      "cost_source": "local-provider-config:local-runtime"
+    }
+  ]
+}

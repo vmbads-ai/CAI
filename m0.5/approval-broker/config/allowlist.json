@@ -1,0 +1,105 @@
+{
+  "version": "mvp-2",
+  "actions": {
+    "mock.create_directory": {
+      "description": "Simulate creating a directory",
+      "params": {
+        "path": {
+          "type": "string",
+          "pattern": "^/var/lib/cai/workspaces/(?!.*\\.\\.)([a-zA-Z0-9._/-]+)$"
+        },
+        "mode": {
+          "type": "string",
+          "pattern": "^0[0-7]{3}$"
+        }
+      },
+      "required": [
+        "path",
+        "mode"
+      ],
+      "resourceScope": "workspace-only",
+      "executionClass": "MOCK"
+    },
+    "mock.install_package": {
+      "description": "Simulate installing a package",
+      "params": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9+.-]{1,64}$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9:._+-]{1,64}$"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "resourceScope": "package-name-only",
+      "executionClass": "MOCK"
+    },
+    "mock.restart_service": {
+      "description": "Simulate restarting a service",
+      "params": {
+        "service": {
+          "type": "string",
+          "pattern": "^cai-[a-z0-9-]{1,48}\\.service$"
+        }
+      },
+      "required": [
+        "service"
+      ],
+      "resourceScope": "cai-services-only",
+      "executionClass": "MOCK"
+    },
+    "dispatch.task": {
+      "description": "Authorize a controlled task dispatch (no execution; broker decides only)",
+      "executionClass": "CONTROLLED_DISPATCH",
+      "params": {
+        "task_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,120}$"
+        },
+        "worker_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,120}$"
+        },
+        "machine": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+        },
+        "capability_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "task_id"
+      ],
+      "resourceScope": "task-ledger"
+    },
+    "dispatch.plan_item": {
+      "description": "Authorize a backlog plan-item dispatch (no execution; broker decides only)",
+      "executionClass": "CONTROLLED_DISPATCH",
+      "params": {
+        "item_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,120}$"
+        },
+        "kind": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{0,64}$"
+        },
+        "capability": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{0,120}$"
+        }
+      },
+      "required": [
+        "item_id"
+      ],
+      "resourceScope": "backlog-plan"
+    }
+  }
+}

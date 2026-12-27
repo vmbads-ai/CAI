@@ -1,0 +1,26 @@
+{
+  "sprint": "R76",
+  "result": "PARTIAL",
+  "summary": "Hardening tests and modules implemented; R72 regression and R75 happy-path preserved. HMAC and reconciliation implemented as tested modules but not fully integrated into TVBox queue runtime. Real SSH-disconnect/worker-crash recovery not executed as live fault injection.",
+  "tests": {
+    "r76_hardening": {"pass": 17, "fail": 0, "skip": 0, "exit": 0, "evidence": "evidence/r76-hardening.log"},
+    "r72_regression": {"pass": 28, "fail": 0, "skip": 0, "exit": 0, "evidence": "evidence/r72-regression.log"},
+    "r75_preservation_e2e": {"result": "E2E_PASS", "exit": 0, "evidence": "evidence/r75-preservation.log"}
+  },
+  "acceptance": {
+    "negative_tests_run_and_correct": "PARTIAL",
+    "checksum_manifest_tampering_detected": "VERIFIED",
+    "path_traversal_out_of_scope_rejected": "VERIFIED",
+    "task_id_base_revision_mismatch_rejected": "VERIFIED",
+    "queue_sender_authentication": "PARTIAL",
+    "ssh_exit_255_reconciled": "VERIFIED_UNIT",
+    "duplicate_dispatch_no_duplicate_execution": "PARTIAL",
+    "incomplete_artifact_not_marked_completed": "VERIFIED_UNIT",
+    "recovery_no_data_corruption": "PARTIAL",
+    "r75_happy_path_still_pass": "VERIFIED",
+    "r72_regression_still_pass": "VERIFIED",
+    "no_provider_calls_or_cost": "VERIFIED",
+    "tvbox_clean_no_unexpected_process_task": "VERIFIED",
+    "evidence_complete": "VERIFIED"
+  }
+}

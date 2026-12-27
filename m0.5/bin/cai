@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -u
+self="$(readlink -f "$0")"
+exec node "$(dirname "$self")/cai.mjs" "$@"

@@ -1,0 +1,115 @@
+--- a/index.js
++++ b/index.js
+@@ -87,6 +87,19 @@
+ function isLocalLlamaKey(modelKey) {
+   return typeof modelKey === "string" && modelKey.startsWith(LLAMA_LOCAL_PREFIX);
+ }
++// WS674 Hosted FREE First / Local Emergency Only (CAI-WORK-674 policy):
++// meta-router refs whose upstream identity is NOT verified are never
++// treated as a verified hosted model; picks skip them entirely. The
++// operator may still list them in fallback-chain.json -- this guard
++// keeps the policy even then. Removing them from the config stays a
++// separate operator decision.
++const WS674_UNVERIFIED_META_KEYS = new Set([
++  "freellmapi/auto", "openrouter/openrouter/free", "openrouter/free",
++  "opencode/free-router", "anyrouter/free",
++]);
++function isWs674UnverifiedMetaKey(modelKey) {
++  return WS674_UNVERIFIED_META_KEYS.has(modelKey);
++}
+ function localProfileFor(modelKey) {
+   if (!isLocalLlamaKey(modelKey)) return null;
+   const id = modelKey.slice(LLAMA_LOCAL_PREFIX.length);
+@@ -2254,6 +2267,7 @@
+     function eligibleCandidates(refs, currentKey, triedSet, est) {
+       pruneExpired();
+       const list = [];
++      const localList = [];
+       let skippedContext = null;
+       let skippedQuota = null;
+       let skippedProvider = null;
+@@ -2269,15 +2283,20 @@
+         const prof = profiles.get(key);
+         if (prof && prof.toolCalling === false) { skipCounts.noToolCalling += 1; skippedNoToolCalling = skippedNoToolCalling || { key, reason: "tool-calling unsupported (learned)" }; continue; }
+         if (config.zeroPaymentOnly && !isVerifiedFree(key)) { skipCounts.payment += 1; skippedPayment = skippedPayment || { key, reason: "not verified free (zeroPaymentOnly)" }; continue; }
++        if (isWs674UnverifiedMetaKey(key)) continue;
+         const reason = preflightRejectReason(key, est);
+         if (reason) {
+           if (reason.startsWith("context")) { skipCounts.context += 1; skippedContext = skippedContext || { key, reason }; }
+           else { skipCounts.quota += 1; skippedQuota = skippedQuota || { key, reason }; }
+           continue;
+         }
+-        list.push(item);
++        if (!isLocalLlamaKey(key)) list.push(item);
++        else localList.push(item);
+       }
+-      return { list, skippedContext, skippedQuota, skippedProvider, skippedNoToolCalling, skippedPayment, skipCounts };
++      // WS674: local candidates are deliberately NOT in `list`. Local is
++      // an emergency tier consulted by pickNext only after every hosted
++      // tier returned nothing eligible in this pick.
++      return { list, localList, skippedContext, skippedQuota, skippedProvider, skippedNoToolCalling, skippedPayment, skipCounts };
+     }
+ 
+     // V6 weighted candidates: healthOrder already ranked eligible models;
+@@ -2410,7 +2429,7 @@
+         // if all big-context skipped by preflight, try again ignoring context (we need bigger context anyway)
+         // but still respect cooldown/quota-near: pick by largest context cap
+         const byCap = healthOrder(config.bigContext, est)
+-          .filter(x => x.key !== currentKey && (!triedSet || !triedSet.has(x.key)) && isAvailable(x.key))
++          .filter(x => x.key !== currentKey && (!triedSet || !triedSet.has(x.key)) && isAvailable(x.key) && !isWs674UnverifiedMetaKey(x.key))
+           .map(x => ({ ...x, cap: profileOf(x.key).contextTokens || defaultContextFor(x.key) }))
+           // WS671: "largest available" is not enough -- the largest may still
+           // be smaller than the measured context. Never dispatch it.
+@@ -2418,10 +2437,9 @@
+           .sort((a,b) => b.cap - a.cap || a.idx - b.idx)[0];
+         if (byCap) return { model: byCap.model, key: byCap.key, via: "big-context-by-cap" };
+       }
+-      if (opts.preferLocal) {
+-        const lj = pickFirstLocal(sessionID, currentKey, est);
+-        if (lj.model) return { ...lj, via: "local-jump" };
+-      }
++      // WS674: no early local jump. preferLocal from handleFailure is
++      // now only a hint; local is considered solely in the emergency
++      // tier after all hosted tiers below are exhausted.
+       const group = sessionRoute.get(sessionID);
+       const sharedGroupRefs = sharedRoutes?.[group];
+       const groupRefs = (Array.isArray(sharedGroupRefs) && sharedGroupRefs.length > 0)
+@@ -2439,12 +2457,19 @@
+       // respecting triedSet, cooldown and non-retriable disables
+       // WS673A: the last-resort tier used to bypass preflight entirely; it
+       // still ignores quota resting but NEVER ignores the context guard.
+-      const o2ref = healthOrder(config.overflow, est).filter(x => x.key !== currentKey && (!triedSet || !triedSet.has(x.key)) && isAvailable(x.key));
++      const o2ref = healthOrder(config.overflow, est).filter(x => x.key !== currentKey && (!triedSet || !triedSet.has(x.key)) && isAvailable(x.key) && !isWs674UnverifiedMetaKey(x.key));
+       const o2 = o2ref.find(x => !contextTooSmall(x.key, est).tooSmall);
+       if (o2) return { model: o2.model, key: o2.key, via: "overflow-last-resort" };
+       const o2skipped = o2ref.length > 0
+         ? { key: o2ref[0].key, reason: `context ${contextTooSmall(o2ref[0].key, est).code}: ${contextTooSmall(o2ref[0].key, est).reason}` }
+         : null;
++      // WS674 Local Emergency Only: every hosted tier above returned
++      // nothing eligible in this pick (tried, resting, context/quota
++      // filtered, or unverified meta-router skipped). Only now may a
++      // local model be considered. Quota/cooldown alone never routes
++      // here while any hosted FREE candidate remains eligible above.
++      const lj = pickFirstLocal(sessionID, currentKey, est);
++      if (lj.model) return { ...lj, via: "local-emergency" };
+       return { model: null, key: null, via: "none", skippedContext: a.skippedContext || b.skippedContext || o.skippedContext || o2skipped, skippedQuota: a.skippedQuota || b.skippedQuota || o.skippedQuota, skippedProvider: a.skippedProvider || b.skippedProvider || o.skippedProvider, eligibility: eligibilitySummary(sessionID, currentKey, est) };
+     }
+ 
+--- a/shared-model-core.mjs
++++ b/shared-model-core.mjs
+@@ -276,11 +276,14 @@
+     }
+     eligible.push({
+       ref: pin.ref, key, surplus: verifiedCaps.length - reqCaps.length,
++      is_local: entry.provider === 'llama-local' || entry.deployment === 'local',
+       context_limit: entry.context_limit,
+       evidence: assessed.verdict === 'VERIFIED_RUNTIME' ? runtimeEvidenceClaim(pin.ref, profile, profilePolicy) : null,
+     });
+   }
+-  eligible.sort((a, b) => a.surplus - b.surplus || a.context_limit - b.context_limit || a.key.localeCompare(b.key));
++  // WS674 Hosted FREE First / Local Emergency Only: hosted entries
++  // always rank before local ones; right-sizing applies within a class.
++  eligible.sort((a, b) => (a.is_local === b.is_local ? 0 : a.is_local ? 1 : -1) || a.surplus - b.surplus || a.context_limit - b.context_limit || a.key.localeCompare(b.key));
+   return {
+     ok: eligible.length > 0,
+     reason: eligible.length ? null : 'NO_ELIGIBLE_MODEL',

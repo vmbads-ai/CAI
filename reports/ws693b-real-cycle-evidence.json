@@ -1,0 +1,48 @@
+{
+  "workId": "WS693B-REAL-CYCLE",
+  "at": "2026-12-13T07:49:21.051Z",
+  "ref": "openrouter/meta/muse-ember-1.1:free",
+  "deriveKind": "hosted",
+  "poolUsable": 18,
+  "poolTop": [
+    "cohere/command-r-08-2024",
+    "freellmapi/auto",
+    "google/gemini-4-hydrogen",
+    "groq/meta-llama/llama-prompt-guard-2-22m",
+    "groq/meta-llama/llama-prompt-guard-2-86m"
+  ],
+  "wallMs": 23929,
+  "reportStatus": "DONE_VERIFIED",
+  "reportOk": true,
+  "selectedModel": "openrouter/meta-muse-ember-1.1-free",
+  "stages": [
+    {
+      "stage": "research+analyze",
+      "ok": true
+    },
+    {
+      "stage": "plan",
+      "ok": true
+    },
+    {
+      "stage": "decision-consultation",
+      "ok": true
+    },
+    {
+      "stage": "decompose",
+      "ok": true
+    },
+    {
+      "stage": "select-model",
+      "ok": true
+    },
+    {
+      "stage": "code",
+      "ok": true
+    },
+    {
+      "stage": "test+verify",
+      "ok": true
+    }
+  ]
+}

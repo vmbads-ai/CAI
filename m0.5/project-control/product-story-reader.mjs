@@ -1,0 +1,389 @@
+// WS954: Addon Doc truyen chu. Tai dung phan mem/thu vien mo co san:
+// - PDF: pdftotext (Poppler, GPL-2.0/3.0) neu may co san; khong co thi
+//   trich chu tho tu stream PDF bang zlib cua Node (khong them phu thuoc).
+// - EPUB/DOCX: dinh dang zip+XML chuan mo, giai nen bang zlib cua Node.
+// - PRC/MOBI: PalmDOC (dinh dang mo, giai nen LZ77 chuan PalmDOC).
+// - Link web: fetch cua Node, chan SSRF/IP rieng, trich noi dung chinh.
+// Khong cai them goi, khong phinh goi chinh; file rieng tu chi xu ly local.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+import dns from 'node:dns/promises';
+import net from 'node:net';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileP = promisify(execFile);
+export const READER_FORMATS = ['txt', 'md', 'epub', 'prc', 'mobi', 'pdf', 'docx', 'doc', 'html'];
+export const READER_COMPONENTS = {
+  pdf: 'pdftotext (Poppler, GPL) neu co san, du phong trich stream PDF bang zlib Node',
+  epub: 'zip+XML chuan EPUB, zlib Node',
+  docx: 'zip+XML chuan OOXML, zlib Node',
+  prc: 'PalmDOC/MOBI giai nen LZ77',
+  mobi: 'PalmDOC/MOBI giai nen LZ77',
+  doc: 'antiword/catdoc/LibreOffice neu may co san',
+  web: 'fetch Node + trich noi dung chinh, chan SSRF',
+  txt: 'doc truc tiep UTF-8/UTF-16',
+};
+const MAX_BYTES = 30 * 1024 * 1024;
+const MAX_TEXT = 4_000_000;
+
+const cleanText = (t) => String(t ?? '')
+  .replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT);
+const decodeEntities = (s) => String(s)
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+  .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
+  .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&apos;/gi, "'");
+export function htmlToText(html) {
+  let s = String(html ?? '');
+  const main = s.match(/<article[\s\S]*?<\/article>/i) || s.match(/<main[\s\S]*?<\/main>/i);
+  if (main) s = main[0];
+  s = s.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<nav[\s\S]*?<\/nav>/gi, ' ').replace(/<footer[\s\S]*?<\/footer>/gi, ' ')
+    .replace(/<header[\s\S]*?<\/header>/gi, ' ')
+    .replace(/<\/(p|div|h[1-6]|li|br|tr)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ');
+  return cleanText(decodeEntities(s).split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n'));
+}
+export function htmlTitle(html) {
+  const m = String(html ?? '').match(/<title[^>]*>([^<]+)<\/title>/i);
+  return m ? decodeEntities(m[1]).replace(/\s+/g, ' ').trim().slice(0, 160) : '';
+}
+
+// --- Zip reader toi thieu (store + deflate), chuan ZIP mo. ---
+export function unzipEntries(buf) {
+  const entries = new Map();
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('ZIP_KHONG_HOP_LE');
+  const count = buf.readUInt16LE(eocd + 10);
+  let off = buf.readUInt32LE(eocd + 16);
+  for (let n = 0; n < count && off + 46 <= buf.length; n++) {
+    if (buf.readUInt32LE(off) !== 0x02014b50) break;
+    const method = buf.readUInt16LE(off + 10);
+    const compSize = buf.readUInt32LE(off + 20);
+    const nameLen = buf.readUInt16LE(off + 28);
+    const extraLen = buf.readUInt16LE(off + 30);
+    const commentLen = buf.readUInt16LE(off + 32);
+    const localOff = buf.readUInt32LE(off + 42);
+    const name = buf.toString('utf8', off + 46, off + 46 + nameLen);
+    if (localOff + 30 <= buf.length && buf.readUInt32LE(localOff) === 0x04034b50) {
+      const lName = buf.readUInt16LE(localOff + 26);
+      const lExtra = buf.readUInt16LE(localOff + 28);
+      const start = localOff + 30 + lName + lExtra;
+      const comp = buf.subarray(start, start + compSize);
+      try {
+        entries.set(name, method === 0 ? Buffer.from(comp)
+          : method === 8 ? zlib.inflateRawSync(comp, { maxOutputLength: 64 * 1024 * 1024 }) : null);
+      } catch { entries.set(name, null); }
+    }
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+
+function extractEpub(buf) {
+  const zip = unzipEntries(buf);
+  let title = '';
+  const opfName = [...zip.keys()].find((k) => k.toLowerCase().endsWith('.opf'));
+  let order = [...zip.keys()].filter((k) => /\.x?html?$/i.test(k)).sort();
+  if (opfName && zip.get(opfName)) {
+    const opf = zip.get(opfName).toString('utf8');
+    const tm = opf.match(/<dc:title[^>]*>([^<]+)<\/dc:title>/i);
+    if (tm) title = decodeEntities(tm[1]).trim();
+    const manifest = new Map();
+    for (const m of opf.matchAll(/<item[^>]+id="([^"]+)"[^>]+href="([^"]+)"/gi)) manifest.set(m[1], m[2]);
+    for (const m of opf.matchAll(/<item[^>]+href="([^"]+)"[^>]+id="([^"]+)"/gi)) manifest.set(m[2], m[1]);
+    const spine = [...opf.matchAll(/<itemref[^>]+idref="([^"]+)"/gi)].map((m) => manifest.get(m[1])).filter(Boolean);
+    const dir = path.posix.dirname(opfName);
+    const resolved = spine.map((h) => {
+      const p = path.posix.normalize(path.posix.join(dir === '.' ? '' : dir, decodeURIComponent(h)));
+      return zip.has(p) ? p : [...zip.keys()].find((k) => k.endsWith('/' + p) || k === h);
+    }).filter(Boolean);
+    if (resolved.length) order = resolved;
+  }
+  const parts = order.map((k) => zip.get(k)).filter(Boolean).map((b) => htmlToText(b.toString('utf8'))).filter(Boolean);
+  return { title, text: cleanText(parts.join('\n\n')) };
+}
+
+function extractDocx(buf) {
+  const zip = unzipEntries(buf);
+  const doc = zip.get('word/document.xml');
+  if (!doc) throw new Error('DOCX_KHONG_CO_NOI_DUNG');
+  let xml = doc.toString('utf8');
+  xml = xml.replace(/<w:p[\s>][\s\S]*?<\/w:p>/g, (p) => {
+    const texts = [...p.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => decodeEntities(m[1])).join('');
+    return texts ? texts + '\n' : '';
+  });
+  return { title: '', text: cleanText(xml.replace(/<[^>]+>/g, '')) };
+}
+
+// PalmDOC LZ77 giai nen (chuan mo PalmDOC/MOBI).
+function palmdocDecompress(buf) {
+  const out = [];
+  let i = 0;
+  while (i < buf.length) {
+    const b = buf[i++];
+    if (b === 0) out.push(0);
+    else if (b >= 1 && b <= 8) { for (let k = 0; k < b && i < buf.length; k++) out.push(buf[i++]); }
+    else if (b <= 0x7f) out.push(b);
+    else if (b <= 0xbf) {
+      if (i >= buf.length) break;
+      const v = (b << 8) | buf[i++];
+      const dist = (v >> 3) & 0x7ff;
+      const len = (v & 7) + 3;
+      for (let k = 0; k < len; k++) out.push(out[out.length - dist]);
+    } else { out.push(0x20); out.push(b ^ 0x80); }
+  }
+  return Buffer.from(out);
+}
+function extractMobi(buf) {
+  if (buf.length < 78) throw new Error('PRC_KHONG_HOP_LE');
+  const nameLen = buf.readUInt8(0) ? 32 : 32;
+  const title = buf.toString('latin1', 0, nameLen).replace(/\0.*$/, '').trim();
+  const numRecords = buf.readUInt16BE(76);
+  const offsets = [];
+  for (let i = 0; i < numRecords; i++) offsets.push(buf.readUInt32BE(78 + i * 8));
+  if (!offsets.length) throw new Error('PRC_KHONG_HOP_LE');
+  const rec0 = buf.subarray(offsets[0], offsets[1] ?? buf.length);
+  const compression = rec0.readUInt16BE(0);
+  const textLength = rec0.readUInt32BE(4);
+  const recordCount = rec0.readUInt16BE(8);
+  const recordSize = rec0.readUInt16BE(10) || 4096;
+  let encoding = 'utf8';
+  if (rec0.length > 28 && rec0.toString('latin1', 16, 20) === 'MOBI') {
+    const enc = rec0.readUInt32BE(28);
+    if (enc === 1252) encoding = 'latin1';
+  }
+  const chunks = [];
+  for (let r = 1; r <= recordCount && r < offsets.length; r++) {
+    let rec = buf.subarray(offsets[r], offsets[r + 1] ?? buf.length);
+    // MOBI trailing entries: bo byte cuoi theo co; cat theo recordSize khi giai nen.
+    if (compression === 2) rec = palmdocDecompress(rec);
+    chunks.push(rec.subarray(0, recordSize));
+  }
+  let raw = Buffer.concat(chunks).subarray(0, textLength);
+  const text = raw.toString(encoding);
+  return { title, text: /<html|<p[\s>]/i.test(text) ? htmlToText(text) : cleanText(text) };
+}
+
+async function extractPdf(buf, tmpDir) {
+  // Uu tien pdftotext (Poppler) co san tren may.
+  try {
+    const tmp = path.join(tmpDir || '/tmp', `cai-story-${crypto.randomBytes(6).toString('hex')}.pdf`);
+    fs.mkdirSync(path.dirname(tmp), { recursive: true });
+    fs.writeFileSync(tmp, buf);
+    try {
+      const { stdout } = await execFileP('pdftotext', ['-layout', '-enc', 'UTF-8', tmp, '-'],
+        { maxBuffer: 32 * 1024 * 1024, timeout: 60000 });
+      const text = cleanText(stdout);
+      if (text.length > 40) return { title: '', text, component: 'pdftotext (Poppler)' };
+    } finally { try { fs.unlinkSync(tmp); } catch { /* xoa tam */ } }
+  } catch { /* du phong ben duoi */ }
+  // Du phong: trich chu trong stream FlateDecode (Tj/TJ).
+  const parts = [];
+  const s = buf.toString('latin1');
+  for (const m of s.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+    let data;
+    try { data = zlib.inflateSync(Buffer.from(m[1], 'latin1')); } catch { continue; }
+    const content = data.toString('latin1');
+    for (const t of content.matchAll(/\((?:\\.|[^()\\])*\)\s*Tj/g)) {
+      parts.push(t[0].slice(1, t[0].lastIndexOf(')')).replace(/\\([()\\])/g, '$1'));
+    }
+    for (const t of content.matchAll(/\[((?:\\.|[^[\]\\])*)\]\s*TJ/g)) {
+      for (const p of t[1].matchAll(/\((?:\\.|[^()\\])*\)/g)) parts.push(p[0].slice(1, -1).replace(/\\([()\\])/g, '$1'));
+    }
+  }
+  const text = cleanText(parts.join(' '));
+  if (text.length <= 40) {
+    return { title: '', text: '', component: 'pdftotext/zlib',
+      notice: 'PDF nay khong co chu trich duoc (co the la PDF anh/scan). CAI chua ho tro OCR cho PDF anh.' };
+  }
+  return { title: '', text, component: 'trich stream PDF bang zlib Node' };
+}
+
+async function extractDoc(buf, tmpDir) {
+  for (const [cmd, args] of [['antiword', []], ['catdoc', []]]) {
+    try {
+      const tmp = path.join(tmpDir || '/tmp', `cai-story-${crypto.randomBytes(6).toString('hex')}.doc`);
+      fs.mkdirSync(path.dirname(tmp), { recursive: true });
+      fs.writeFileSync(tmp, buf);
+      try {
+        const { stdout } = await execFileP(cmd, [...args, tmp], { maxBuffer: 32 * 1024 * 1024, timeout: 60000 });
+        const text = cleanText(stdout);
+        if (text.length > 40) return { title: '', text, component: cmd };
+      } finally { try { fs.unlinkSync(tmp); } catch { /* xoa tam */ } }
+    } catch { /* thu cong cu tiep */ }
+  }
+  return { title: '', text: '', component: 'antiword/catdoc',
+    notice: 'File .doc cu can antiword/catdoc/LibreOffice tren may; may chua co. Hay luu lai thanh .docx hoac .txt roi mo lai.' };
+}
+
+export function detectFormat(name, buf) {
+  const ext = path.extname(String(name ?? '')).toLowerCase().replace('.', '');
+  if (READER_FORMATS.includes(ext)) return ext;
+  if (buf?.subarray(0, 4).toString('latin1') === '%PDF') return 'pdf';
+  if (buf?.[0] === 0x50 && buf?.[1] === 0x4b) return 'epub';
+  return 'txt';
+}
+
+export async function extractStoryFile(name, buf, { tmpDir = null } = {}) {
+  if (!Buffer.isBuffer(buf) || !buf.length) return { ok: false, reason: 'FILE_RONG', notice: 'File rong, chua doc duoc.' };
+  if (buf.length > MAX_BYTES) return { ok: false, reason: 'FILE_QUA_LON', notice: 'File lon hon 30 MB, CAI chua mo duoc.' };
+  const format = detectFormat(name, buf);
+  try {
+    let r;
+    if (format === 'txt' || format === 'md') {
+      const enc = buf[0] === 0xff && buf[1] === 0xfe ? 'utf16le' : 'utf8';
+      r = { title: '', text: cleanText(buf.toString(enc).replace(/^﻿/, '')) };
+    } else if (format === 'html') {
+      const html = buf.toString('utf8');
+      r = { title: htmlTitle(html), text: htmlToText(html) };
+    } else if (format === 'epub') r = extractEpub(buf);
+    else if (format === 'docx') r = extractDocx(buf);
+    else if (format === 'prc' || format === 'mobi') r = extractMobi(buf);
+    else if (format === 'pdf') r = await extractPdf(buf, tmpDir);
+    else if (format === 'doc') r = await extractDoc(buf, tmpDir);
+    else r = { title: '', text: cleanText(buf.toString('utf8')) };
+    const title = r.title || path.basename(String(name ?? 'Truyen'), path.extname(String(name ?? '')));
+    if (!r.text) return { ok: false, format, title, reason: 'KHONG_CO_CHU', notice: r.notice || 'Khong trich duoc chu tu file nay.' };
+    return { ok: true, format, title, text: r.text, chars: r.text.length,
+      component: r.component || READER_COMPONENTS[format] || format,
+      notice: `Da mo ${format.toUpperCase()} bang ${r.component || READER_COMPONENTS[format] || format}: ${r.text.length} ky tu.` };
+  } catch (e) {
+    return { ok: false, format, reason: 'TRICH_LOI', notice: `Chua mo duoc file ${format.toUpperCase()} nay (${String(e?.message || e).slice(0, 80)}).` };
+  }
+}
+
+// --- Link web: chan SSRF/IP rieng, gioi han dung luong + chuyen huong. ---
+function isPrivateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127)
+      || a >= 224;
+  }
+  const s = String(ip).toLowerCase();
+  return s === '::1' || s.startsWith('fe80') || s.startsWith('fc') || s.startsWith('fd') || s.startsWith('::ffff:127.');
+}
+export async function assertPublicUrl(raw) {
+  let u;
+  try { u = new URL(String(raw ?? '')); } catch { return { ok: false, reason: 'LINK_KHONG_HOP_LE' }; }
+  if (!['http:', 'https:'].includes(u.protocol)) return { ok: false, reason: 'LINK_KHONG_HOP_LE' };
+  if (u.username || u.password) return { ok: false, reason: 'LINK_CO_MAT_KHAU' };
+  const host = u.hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return { ok: false, reason: 'LINK_NOI_BO' };
+  if (net.isIP(host)) {
+    if (isPrivateIp(host)) return { ok: false, reason: 'LINK_NOI_BO' };
+  } else {
+    const addrs = await dns.lookup(host, { all: true }).catch(() => []);
+    if (!addrs.length || addrs.some((a) => isPrivateIp(a.address))) return { ok: false, reason: 'LINK_NOI_BO' };
+  }
+  return { ok: true, url: u };
+}
+export async function extractStoryUrl(raw, { fetchImpl = fetch } = {}) {
+  let current = String(raw ?? '');
+  for (let hop = 0; hop <= 3; hop++) {
+    const checked = await assertPublicUrl(current);
+    if (!checked.ok) return { ok: false, reason: checked.reason, notice: 'Link nay tro vao mang noi bo hoac khong hop le, CAI khong tai.' };
+    let res;
+    try {
+      res = await fetchImpl(checked.url, { redirect: 'manual', signal: AbortSignal.timeout(20000),
+        headers: { 'user-agent': 'CAI-story-reader/1.0', accept: 'text/html,text/plain' } });
+    } catch { return { ok: false, reason: 'TAI_LOI', notice: 'Chua tai duoc link nay, kiem tra mang roi thu lai.' }; }
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const loc = res.headers.get('location');
+      if (!loc) break;
+      current = new URL(loc, checked.url).href;
+      continue;
+    }
+    if (!res.ok) return { ok: false, reason: 'TAI_LOI', notice: `Trang tra loi ${res.status}, chua doc duoc.` };
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > 5 * 1024 * 1024) return { ok: false, reason: 'TRANG_QUA_LON', notice: 'Trang lon hon 5 MB, CAI chua tai.' };
+    const html = buf.toString('utf8');
+    const text = htmlToText(html);
+    if (text.length < 80) return { ok: false, reason: 'KHONG_CO_CHU', notice: 'Trang nay it chu chinh, co the can dang nhap hoac chay JavaScript.' };
+    return { ok: true, format: 'web', title: htmlTitle(html) || checked.url.hostname,
+      text, chars: text.length, sourceUrl: checked.url.href, component: READER_COMPONENTS.web,
+      notice: `Da tai noi dung chinh tu link: ${text.length} ky tu.` };
+  }
+  return { ok: false, reason: 'CHUYEN_HUONG_QUA_NHIEU', notice: 'Link chuyen huong qua nhieu lan, CAI dung tai.' };
+}
+
+// --- Thu vien truyen local: danh sach + noi dung + danh dau chuong. ---
+function libFile(dir) { return path.join(dir, 'story-library.json'); }
+function textFile(dir, id) { return path.join(dir, 'story-texts', `${id}.txt`); }
+export function loadLibrary(dir) {
+  try { return JSON.parse(fs.readFileSync(libFile(dir), 'utf8')) ?? []; } catch { return []; }
+}
+function saveLibrary(dir, items) {
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = `${libFile(dir)}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(items, null, 1));
+  fs.renameSync(tmp, libFile(dir));
+}
+export function addToLibrary(dir, { title, format, text, sourceUrl = null, component = null }) {
+  const id = crypto.createHash('sha256').update(String(text)).digest('hex').slice(0, 16);
+  fs.mkdirSync(path.join(dir, 'story-texts'), { recursive: true });
+  fs.writeFileSync(textFile(dir, id), String(text));
+  const items = loadLibrary(dir).filter((x) => x.id !== id);
+  const item = { id, title: String(title || 'Truyen').slice(0, 160), format, chars: String(text).length,
+    sourceUrl, component, bookmarks: [], addedAt: new Date().toISOString() };
+  items.unshift(item);
+  saveLibrary(dir, items.slice(0, 200));
+  return item;
+}
+export function openFromLibrary(dir, id) {
+  const item = loadLibrary(dir).find((x) => x.id === id);
+  if (!item) return null;
+  try { return { ...item, text: fs.readFileSync(textFile(dir, id), 'utf8') }; } catch { return null; }
+}
+export function removeFromLibrary(dir, id) {
+  const items = loadLibrary(dir).filter((x) => x.id !== id);
+  saveLibrary(dir, items);
+  try { fs.unlinkSync(textFile(dir, id)); } catch { /* da xoa */ }
+  return { ok: true, items };
+}
+export function toggleBookmark(dir, id, bookmark) {
+  const items = loadLibrary(dir);
+  const item = items.find((x) => x.id === id);
+  if (!item) return { ok: false };
+  item.bookmarks = Array.isArray(item.bookmarks) ? item.bookmarks : [];
+  const key = `${bookmark.chapter}:${bookmark.segmentIndex}`;
+  const idx = item.bookmarks.findIndex((b) => `${b.chapter}:${b.segmentIndex}` === key);
+  if (idx >= 0) item.bookmarks.splice(idx, 1);
+  else item.bookmarks.push({ chapter: bookmark.chapter ?? 1, segmentIndex: bookmark.segmentIndex ?? 0,
+    label: String(bookmark.label ?? '').slice(0, 120), at: new Date().toISOString() });
+  saveLibrary(dir, items);
+  return { ok: true, bookmarks: item.bookmarks };
+}
+// Muc luc chuong + tim trong truyen tren segments da phan vai.
+export function chapterToc(segments) {
+  const toc = [];
+  const seen = new Set();
+  (segments ?? []).forEach((s, i) => {
+    if (s.kind === 'chapter' || !seen.has(s.chapter)) {
+      if (!seen.has(s.chapter)) {
+        seen.add(s.chapter);
+        toc.push({ chapter: s.chapter, segmentIndex: i,
+          label: s.kind === 'chapter' ? s.text.slice(0, 90) : `Chuong ${s.chapter}` });
+      }
+    }
+  });
+  return toc;
+}
+export function searchStory(segments, query, limit = 30) {
+  const q = String(query ?? '').trim().toLowerCase();
+  if (!q) return [];
+  const out = [];
+  (segments ?? []).forEach((s, i) => {
+    if (out.length < limit && s.text.toLowerCase().includes(q)) {
+      out.push({ segmentIndex: i, chapter: s.chapter, speaker: s.speaker, text: s.text.slice(0, 180) });
+    }
+  });
+  return out;
+}

@@ -1,0 +1,59 @@
+{
+  "schema": "cai-model-registry-proposal-ws673e-v1",
+  "status": "PROPOSAL_NOT_WIRED",
+  "note": "Isolated proposal fixture for CAI-WORK-673E. No production code loads this file. Canonical entry keeps today's cai-model-registry-v1 required fields; new fields are OPTIONAL additions so existing entries/validators stay compatible (validator must whitelist them before any registry adopts them). Fingerprint impact: modelEntryFingerprint must NOT silently change; new fields enter the fingerprint only under a new schema version.",
+  "state_vocabulary": {
+    "VERIFIED": "capability/cost/context backed by fresh evidence {path,sha256} or benchmark clean-pass record",
+    "LIMITED": "verified existence/identity but partial evidence (e.g. serving context below declared max, small-sample reliability, trial-key condition)",
+    "FAIL": "benchmarked with runs>0 and clean_passes=0 for that capability, or evidence hash mismatch",
+    "UNVERIFIED": "no evidence; never treated as verified",
+    "UNAVAILABLE": "status != AVAILABLE or artifact absent locally",
+    "CONTEXT_UNKNOWN": "context_limit missing or basis is a guess/default (no verified basis)",
+    "QUOTA_EXHAUSTED": "quota pool exhausted with reset/cooldown timestamp in the future (runtime/plugin-owned today; proposal records last-known verdict only)"
+  },
+  "new_optional_fields": {
+    "deployment": "hosted | local (legacy derivation: provider llama-local or cost_status FREE_VERIFIED_LOCAL => local)",
+    "upstream_model_id": "upstream identity, may contain '/' (canonical model_id stays slash-free serving id; solves MODEL_ID_RE blocker without relaxing it)",
+    "cost_basis": "free-local | free-tier-published-zero | free-trial-key (legacy cost_status FREE_TIER_VERIFIED/FREE_VERIFIED_LOCAL map to cost=FREE + cost_basis)",
+    "context_basis": "verified:<value> | serving:<value> | unknown (absent => CONTEXT_UNKNOWN in selector)",
+    "capabilities_detail": "per-capability {name, verified, evidence{path,sha256}, evidence_at, stale_after_days, clean_tasks[], runs, clean_passes} — supersedes hosted capability_evidence.verified_capabilities_from_benchmark",
+    "resource_requirements": "{ram_mb, rss_mb_observed, timeout_ms} optional; absent => resource policy tiers (local-resource-policy.mjs) remain the gate, selector must not invent RAM",
+    "quota": "{pool, verdict, until_iso} optional last-known snapshot; plugin runtime cooldown stays authoritative in-session"
+  },
+  "examples": [
+    {
+      "provider": "llama-local",
+      "model_id": "qwen2.5-coder-3b-instruct-q4km",
+      "model_version": "sha256-<full-or-truncated-artifact-digest>",
+      "status": "AVAILABLE",
+      "cost": "FREE",
+      "cost_basis": "free-local",
+      "deployment": "local",
+      "upstream_model_id": "qwen2.5-coder:3b (ollama) / Qwen2.5-Coder-3B-Instruct Q4_K_M",
+      "context_limit": 8192,
+      "context_basis": "serving:8192 (GGUF declared max 32768, WS673B/C measured at 8192)",
+      "capabilities": [
+        { "name": "read", "verified": false, "evidence": null, "note": "WS673C A-group 4/4 + B 4/4 + C 3/3 recorded as benchmark evidence in capabilities_detail before verified=true may be claimed with {path,sha256}" }
+      ],
+      "resource_requirements": { "ram_mb": null, "rss_mb_observed": 3809, "timeout_ms": 600000 },
+      "state": { "identity": "VERIFIED", "capabilities": "UNVERIFIED until WS673B/C evidence files are hashed into the registry", "context": "LIMITED" },
+      "example_only": true,
+      "note": "Qwen2.5-Coder-3B is the WS673B/C primary local recommendation but is ABSENT from both current registries (673E audit finding F7); this example shows the target shape, it does not add the model to any live registry."
+    },
+    {
+      "provider": "groq",
+      "model_id": "gpt-oss-120b",
+      "upstream_model_id": "openai/gpt-oss-120b",
+      "status": "UNKNOWN",
+      "cost": "FREE",
+      "cost_basis": "free-tier-published-zero",
+      "deployment": "hosted",
+      "context_limit": null,
+      "context_basis": "unknown",
+      "capabilities": [],
+      "state": { "identity": "VERIFIED", "capabilities": "UNVERIFIED", "context": "CONTEXT_UNKNOWN", "availability": "UNVERIFIED" },
+      "example_only": true,
+      "note": "Mirrors the current groq/* hosted entries: free-tier price evidenced, context not stated, tool_calling unverified."
+    }
+  ]
+}

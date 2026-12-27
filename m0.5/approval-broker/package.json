@@ -1,0 +1,9 @@
+{
+  "name": "cai-approval-broker-mvp",
+  "private": true,
+  "type": "module",
+  "version": "0.0.1-mvp",
+  "scripts": {
+    "test": "node tests/run-tests.js"
+  }
+}

@@ -1,0 +1,323 @@
+# CAI — Bản bàn giao cho AI làm tiếp (handoff snapshot)
+
+> Mục đích: khi AI hiện tại hết token/quota hoặc đổi phiên chat, AI khác đọc file
+> này là làm tiếp được ngay, không cần lịch sử chat. File này KHÔNG chứa key,
+> secret, token, cookie, mật khẩu hay dữ liệu riêng tư. Key provider chỉ nằm
+> local trên máy Owner, không bao giờ vào Git.
+>
+> Cập nhật định kỳ: mỗi mốc lớn, mỗi lượt tự vận hành theo giờ, và trước khi
+> dự kiến hết quota — chạy `node scripts/cai-handoff-snapshot.mjs` để làm mới
+> khối trạng thái động, sửa tay các mục còn lại nếu đổi, quét secret, commit và
+> push nhánh `cai/wsNNN-...` lên GitHub; gom PR theo quy tắc gom PR ở dưới.
+> Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
+
+<!-- CAI-HANDOFF-DYNAMIC:START -->
+- Ảnh chụp lúc: 2026-12-27 07:35 +07 (Asia/Ho_Chi_Minh)
+- Master: `0e96be6fa` (Merge pull request #160 from vmbads-ai/cai/ws959-repo-cleanup)
+- Nhánh `cai/*` trên origin (12 nhánh mới nhất):
+  - `cai/ws959-repo-cleanup 36c3f49e5`
+  - `cai/ws958-bundle-ready 8162a9b0f`
+  - `cai/ws955-bundle-ready 931835df8`
+  - `cai/ws957-cloudinary 72a26bd1f`
+  - `cai/ws956-tts-3engines 80804c554`
+  - `cai/ws954-story-reader 9a75a26de`
+  - `cai/ws953-story-cast eca4e7c3e`
+  - `cai/ws952-vieneu-tts ee5e0f84d`
+  - `cai/ws951-nominatim-place 5c5f9c14e`
+  - `cai/ws950-wikipedia-lookup 862d3be64`
+  - `cai/ws949-ai-horde-anonymous e1b35defe`
+  - `cai/ws948-pollinations-image 80a54f648`
+<!-- CAI-HANDOFF-DYNAMIC:END -->
+
+## 1. CAI là gì, phạm vi bản hiện tại
+
+- CAI là hệ điều phối AI local/offline phi thương mại của Owner (Ethan),
+  Node.js, repo GitHub private `vmbads-ai/CAI`, workspace trên máy Owner là
+  `linux-setup`. Mục tiêu: hệ tự vận hành, dùng được thật, không trả phí.
+- Bản hiện tại: **một máy, Linux trước**. Windows thật/macOS sạch, truyền dữ
+  liệu giữa các máy (D2), phê duyệt WebAuthn, nhiều máy/nhiều người/hosted là
+  bản sau — không tính vào bản này, không chặn Linux beta.
+- Giấy phép: PolyForm Noncommercial License 1.0.0 (free phi thương mại;
+  kinh doanh phải xin phép Owner bằng văn bản). Repo vẫn private, chưa
+  public/release/tag `stable` — các việc đó cần Owner quyết riêng.
+- Phần trăm (giữ tách riêng, không tự nâng khi chưa có người thử thật):
+  lõi đã làm 91–92%, lõi đã kiểm chứng 90–92%, lớp sản phẩm ~88% (85–90%).
+- Beta kín Linux 2 người: gói đóng băng trên master `7cd67104e` (PR #156)
+  đã gửi về phía hai cộng tác viên đầu tiên nhưng **chưa ai mở/cài, chưa bắt
+  đầu thử**; còn chờ biên nhận cuối của đúng gói. Mở rộng 5 người chỉ khi
+  0 lỗi P0. Đóng băng lại bằng `scripts/cai-beta-freeze.mjs` trên master mới
+  nhất trước khi mời đợt tiếp theo.
+
+## 2. Cách AI mới bắt đầu (đọc theo thứ tự)
+
+1. File này (`docs/CAI-HANDOFF.md`).
+2. `AGENTS.md` trong repo (chỉ thông tin dự án CAI).
+3. Evidence mới nhất trong `docs/WS*-EVIDENCE.md` (số WS lớn nhất).
+4. Đo lại trạng thái động trước khi báo cáo/làm: `git status`, `git log -5`,
+   nhánh chờ gom, PR mở, CI, monitor. Không tin số cũ trong file này.
+5. Chọn phần việc actionable ưu tiên cao nhất còn mở (mục 7), làm đến
+   evidence, xong tự lấy việc kế tiếp, không chờ lịch.
+
+## 3. Ủy quyền và giới hạn cứng
+
+- Owner cho AI tự quyết kỹ thuật/vận hành CAI và máy trong phạm vi an toàn:
+  nghiên cứu, sửa code/test/docs, commit, push/pull, tự chấp nhận và merge
+  mọi PR CAI khi cổng đạt (không hỏi Owner chấp nhận PR), tự cập nhật
+  dependency khi test đạt, tự lập lịch việc thường xuyên.
+- Chỉ hỏi Owner khi: tiền, pháp lý/chữ ký cá nhân, bí mật, riêng tư cá nhân,
+  OTP/xác thực chính chủ, release/force-push/public repo/tag stable, sửa
+  semantics Protected Trio/Governance. Gom việc cần Owner một lượt, hướng dẫn
+  từng bước đơn giản, ưu tiên script chạy một lần.
+- Cấm tuyệt đối: dịch vụ trả phí/top-up/subscription/PAYG/paid fallback;
+  lộ secret/privacy; xóa dữ liệu không khôi phục; `git add -A`; commit file
+  chưa phân loại; `git reset --hard`/`git clean` làm mất việc Owner; nới
+  assertion/sửa pin để che lỗi.
+- Protected Trio: `lock.js`, `wal.js`, `TASK-LEDGER.json` — không sửa
+  semantics khi chưa có quyền Owner riêng.
+- Trả lời Owner bằng tiếng Việt đơn giản, kết quả trước, giải thích thuật
+  ngữ ngay. Gọi đơn vị việc là "phần việc". Việc không làm được phải kèm
+  giải pháp + bước cụ thể, không chỉ thông báo.
+
+## 4. Quy tắc PR, CI, merge
+
+- **Gom PR**: việc nhỏ/cùng mảng gom một nhánh/PR, test/CI một lần rồi tự
+  merge. Chỉ PR ngay khi lỗi lớn (P0/an toàn/dữ liệu/secret/chi phí, chặn
+  việc khác, ảnh hưởng bản đang dùng) hoặc cập nhật lớn (mốc tính
+  năng/beta/đóng băng gói).
+- Merge: cập nhật nhánh với master mới nhất, chờ CI `test-mvp (18)` +
+  `test-mvp (26)` xanh đúng head, quét secret sạch, rồi merge ghim head SHA
+  (`gh pr merge --merge --match-head-commit <HEAD_SHA>` bằng `gh` đã đăng
+  nhập trên máy Owner). PR song song merge tuần tự, refresh master + CI lại.
+  PR lỗi tự sửa, không escalate việc chấp nhận.
+- Thêm file/test mới phải chạy `npm run cai:cascade`
+  (`scripts/cai-census-cascade.mjs`) để cập nhật chuỗi census/hash, rồi
+  `npm run test:mvp`. Ghi evidence `docs/WSNNN-EVIDENCE.md` mỗi phần việc.
+- Lịch tự vận hành khoảng 1 giờ/lần chỉ là chuông dự phòng: việc giao ngay
+  làm trước; xong mà rảnh thì lấy việc đầu hàng đợi; đang có việc chạy thì
+  chỉ kiểm tra ngắn, không khởi động trùng.
+
+## 5. Kiến trúc bất biến
+
+- Một Core Runtime; Task Intake → Authorization/Governance → Core Runtime →
+  OpenCode/worker. OpenCode/worker chỉ làm việc được giao, không tự điều
+  phối ngoài cổng CAI.
+- AUTO BATCH/PROJECT, Worker Supervisor, Lock Engine, Event Log,
+  Checkpoint/Recovery, Model Registry/Routing; tối đa 4 worker song song khi
+  độc lập; single-writer/file ownership, một đầu mối tích hợp.
+- Không dựng runtime/engine/coordinator/subsystem trùng. Trước module mới
+  qua cổng REUSE/EXTEND/NEW/DEFER. Tận dụng sẵn OpenCode/FreeLLMAPI/agy.
+- CEL là contract máy khóa authorization/input/output/acceptance; giữ lớp
+  suy luận rationale/trade-off/risks/unknowns.
+- Tối ưu từ số liệu dùng thật (token, thời gian, lỗi, retry, tài nguyên),
+  không benchmark riêng đốt quota. Packet giao việc tối thiểu: mục
+  tiêu/head/phạm vi/invariant/diff-hash/evidence/pass-fail/điều cấm.
+
+## 6. Provider/model và tiền
+
+- ZERO-PAYMENT: FREE > GIFTED > TRIAL > UNKNOWN (chỉ khi không có cơ chế
+  thanh toán/tự phát sinh phí và kiểm soát được rủi ro), PAID cấm tuyệt đối.
+- Chỉ model trong allowlist đã verify chi phí 0 USD mới được gọi; model trả
+  phí cùng key bị DENY trước mạng. Dữ liệu private/secret không gửi provider
+  ngoài. Trial/free hết hạn tự tắt và loại khỏi routing, không gia hạn.
+- Key nhập local trên máy Owner qua hộp nhập key tự hiện đúng provider
+  (`node tools/cai-key/cai-key-request.mjs <provider> --wait 900`), mỗi key
+  file env riêng quyền 600, không log/chat/Git. AI không đọc/in giá trị key.
+  Code nối provider thì vào bản người dùng (họ tự nhập key của họ); key của
+  Owner là dữ liệu riêng, không PR, không đi theo bản người dùng.
+- Provider cần xác nhận "không nạp tiền/không thẻ/PAYG tắt" của Owner mới
+  routing tự động (xác nhận local hạn 30 ngày); thiếu thì DENY trước mạng.
+- Bản người dùng cuối có sẵn API free không đăng ký/không key (OpenCode Zen
+  free, Kilo anonymous, OVHcloud anonymous, Tavily/Firecrawl keyless) và tự
+  theo dõi catalog free-provider: chỉ tự cập nhật metadata đã vet, tự tắt
+  provider bị gỡ/đổi sang thẻ/trả phí, provider mới chỉ là ứng viên chờ vet,
+  không tự bật, không chạy code của repo catalog.
+- Thuộc tính provider/model học từ dùng thật (tốc độ, thành công, 429, trần
+  prompt, chi phí quan sát) kèm nguồn/mẫu/độ tin cậy/ngày đo; chỉ xếp hạng
+  mềm, không bao giờ ghi đè cổng cứng chi phí/dữ liệu/điều khoản/allowlist.
+  Chia sẻ thuộc tính mặc định tắt, chỉ bản tổng hợp ẩn danh khi Owner bật.
+- ChatGPT/Gemini/Claude không còn là bên vận hành CAI; giữ evidence lịch sử,
+  không browser relay, không chờ packet của chúng.
+
+## 7. Hàng đợi việc còn mở (tại ảnh chụp)
+
+Đã merge gần nhất: PR #159 (gói gom WS942–WS957) và PR #160 (WS959
+dọn repo 2363 → 958 file, chỉ giữ cần thiết) — master `0e96be6fa`.
+GitHub Actions hết hạn mức miễn phí nên các PR gần đây merge sau kiểm
+tra thay thế trên máy Owner (bản sao sạch đúng head, Node 18/26
+test:mvp + test đích + quét secret). `gh` đã đăng nhập sẵn trên máy
+Owner (`~/.local/bin/gh`) nên tạo/merge PR không thẻ phê duyệt, merge
+ghim `--match-head-commit`. Đo lại PR/nhánh mở trước khi tin mục này.
+
+WS960 (2026-12-27): CAI nối repo danh mục công khai
+`vmbads-ai/cai-catalog` — người dùng tự cập nhật khi mở app + mỗi 6
+giờ, kiểm chữ ký Ed25519 khóa công khai ghim trong client
+(`cai-catalog-ededf8f334feb3af`, khóa riêng quyền 600 chỉ trên máy
+Owner ngoài repo), chống hạ cấp/hết hạn, cổng cứng ZERO-PAYMENT kiểm
+lại tại máy, candidate không tự bật, người dùng tắt luôn thắng, lỗi
+giữ bản tốt cuối. Catalog đã ký thật (version 1798331087, hết hạn
+2027-01-10): **phải ký lại trước hạn** và nối bộ thu thập/ký tự động;
+quá hạn client giữ bản cũ không tự bật thêm. Bằng chứng
+`docs/WS960-EVIDENCE.md`.
+
+Mở công khai repo CAI: **chờ Owner quyết phần lịch sử/email** — cây
+hiện tại sạch secret (quét toàn lịch sử không thấy secret thật),
+nhưng lịch sử commit còn email tác giả gmail và đường dẫn nhà cũ
+trong file lịch sử. Owner quyết: mở chấp nhận lịch sử, hoặc repo
+sạch/viết lại lịch sử. Chưa quyết thì CAI giữ private, không
+release/tag stable/invite. Nhánh `cai/ws921-unified-app` đã bị thay
+thế, **không merge**. Khay/cửa sổ/micro thật trong phiên GNOME vẫn
+cần bấm thử trên máy Owner.
+
+Chặn phát hành/limit đã biết trong gói gom:
+
+- VieNeu-TTS: provenance 33 giọng bản Rust chưa khớp upstream 23 giọng —
+  chặn phát hành/bundle mặc định/tuyên bố sạch cho tới khi có bảng
+  provenance hoặc allowlist giọng được phép; hiện chỉ gói tải riêng tùy
+  chọn, clone tắt mặc định, fallback giọng cũ.
+- Đọc truyện: PDF ảnh/scan cần OCR **chưa hỗ trợ** (báo rõ cho người
+  dùng, không đoán chữ); DOC cũ cần công cụ ngoài (antiword/catdoc)
+  chưa có trên máy Owner thì báo lưu lại docx/txt; PRC KF8 phức tạp có
+  thể chưa đọc hết.
+
+Việc lớn còn lại:
+
+- Người thật ngoài Owner thử beta kín 2 người + phản hồi; sửa theo phản hồi.
+  Hai cộng tác viên là người được mời đầu tiên theo Owner, nhưng beta chưa
+  mở: chỉ gửi gói khi có biên nhận cuối của đúng gói sẽ dùng, khói kiểm
+  tra tương đương bộ P0 49 mục (hoặc ghi rõ phần rút gọn và lý do), đủ
+  thông báo bên thứ ba trước khi phân phối rộng hơn, và bắt buộc keyring hệ
+  thống trước khi mở quá 2 người. Đóng băng lại ở master mới nhất trước mời.
+- Giọng người thật Bắc/Trung/Nam (tối thiểu 5 người/miền), mic/phòng ồn
+  thật; Owner ghi mẫu giọng 6 giây trong trang Bắt đầu. Push-to-talk mặc
+  định, wake opt-in tắt, không lưu/gửi audio trước kích hoạt.
+- Khay/phím tắt bấm thử trong phiên GNOME thật; sửa máy/driver/mất điện thật
+  (hiện mới diễn tập VM/sandbox); container rootless nếu Owner cấp quyền.
+- Xác nhận không nạp tiền còn thiếu: CodeRouter, Anubis, Routeway (thiếu
+  thì DENY trước mạng, an toàn). Anubis đo chat thật sau quota reset 07:00
+  giờ Việt Nam. Hy4 free đã DONE_VERIFIED live WS918 (2026-12-26
+  ~04:57 +07: đáp đúng 42, cost 0; evidence docs/WS910-EVIDENCE.md).
+- Đổi tên thư mục `linux-setup` thành `cai-system` (WS902) còn chờ phiên
+  đăng nhập của chính Owner vì tài khoản dịch vụ giới hạn không tự đổi tên
+  nhà của mình được: giữ symlink `linux-setup` chuyển tiếp, cập nhật cấu
+  hình truy cập/dịch vụ/OpenCode/registry, kiểm chứng CAI còn chạy, rồi mới
+  gỡ symlink cũ. Evidence lịch sử nhắc `linux-setup` giữ nguyên.
+- Quyết định Owner khi tới nơi: mời beta khi nào, mở công khai repo
+  (phần lịch sử/email ở trên), tag `stable`, release. Chưa quyết thì
+  không public/release/invite.
+
+## 8. Tài khoản hạ tầng ngoài GitHub (AWS và máy free)
+
+> Mục này chỉ ghi trạng thái quản trị để AI khác làm tiếp. Không ghi mật
+> khẩu, mã MFA/OTP, số thẻ, access key hay secret ở đây hay bất cứ đâu
+> trong Git. Đăng nhập luôn do Owner thực hiện trên trình duyệt của Owner
+> rồi bàn giao phiên, hoặc qua cơ chế truy cập đã được Owner phê duyệt;
+> không bao giờ xin mật khẩu/thẻ qua chat.
+
+### AWS (quản trị chính cho máy free mạnh hơn)
+
+- Trạng thái đo ngày 2026-12-26: tài khoản AWS của Owner đã đăng ký bằng
+  email chính của Owner (không ghi địa chỉ trong file này), thẻ debit của
+  chính Owner đã qua xác minh (chi tiết thẻ không ghi ở đâu), gói **Free
+  plan — không phải Paid plan**, số tiền phải trả **0,00 USD** tại lúc
+  kiểm tra. Credit: 100 USD ban đầu + 100 USD kiếm thêm từ hoạt động
+  Explore AWS = **200 USD**, chưa dùng tại lúc tạo máy.
+- Hạn: Free plan kết thúc **2027-06-26**; trang credit hiển thị hạn credit
+  2027-12-25 (muộn hơn ngày kết thúc plan — khi vận hành lấy mốc sớm hơn và
+  đo lại trong Billing/Free Tier console trước mọi quyết định).
+- **Máy phụ đã tạo và đang chạy**: 1 EC2 `t4g.micro`, Debian 12 ARM64,
+  đĩa 20 GB gp3, region Mumbai `ap-south-1` (Singapore không dùng được
+  trên Free plan), chi phí credit khoảng 9,6 USD/tháng, IPv4 công khai
+  `65.1.106.244`, SSH chỉ mở cho IP của Owner (My IP), key pair tên
+  `cai-aws-mumbai-key` đã tải về thư mục Downloads của Owner (file khóa
+  riêng tư không bao giờ vào Git/chat), cảnh báo ngân sách 15 USD/tháng
+  đã đặt. Vai trò: máy phụ/theo dõi cho CAI; không để secret hay code
+  riêng tư trên máy.
+- Việc còn dở trên máy phụ: cài đặt mức hệ điều hành (aux setup) qua SSH
+  từ máy Owner bằng script chạy một lần đã chuẩn bị trong tracked item
+  "Máy phụ AWS cho CAI" phía King. AI làm tiếp: kiểm tra máy còn chạy,
+  credit còn lại và amount due trong console trước, rồi mới SSH/cài tiếp;
+  IP nhà của Owner đổi thì cập nhật security group SSH My IP tương ứng.
+- Quy tắc tiền cứng: không nâng cấp Paid plan, không tạo tài nguyên ngoài
+  phần credit/Free Tier đã kiểm chứng, không để chạy vượt credit. Trước
+  khi tạo thêm tài nguyên: kiểm tra Billing + Free Tier usage và cảnh báo
+  ngân sách 15 USD/tháng còn hiệu lực, gắn thẻ tài nguyên rõ ràng, ghi
+  ngày phải dừng/xóa trước khi hết credit hoặc hết Free plan. Việc nào có
+  thể phát sinh tiền thật đều phải hỏi Owner trước (mục 3).
+- AI làm tiếp quản trị AWS thế nào: đọc mục này, đo lại trạng thái thật
+  trong console sau khi Owner đăng nhập/bàn giao phiên (plan, credit còn
+  lại, amount due, tài nguyên đang chạy, region), rồi mới đề xuất/thực
+  hiện bước tiếp theo trong giới hạn tiền ở trên. Không tin số cũ.
+
+### Oracle Cloud và KmerHosting (dự phòng, chưa dùng)
+
+- Oracle Cloud Always Free: đăng ký ngày 2026-12-26 thất bại sau bước xác
+  minh thẻ. Hỗ trợ Oracle xác nhận không nhận thẻ debit/ảo/trả trước, bắt
+  buộc thẻ tín dụng vật lý của ngân hàng truyền thống đứng tên chính chủ;
+  Owner hiện chưa có thẻ đủ điều kiện nên **tạm dừng**, không dùng thẻ
+  người khác/thẻ ảo để vòng qua.
+- KmerHosting Free VPS (1 CPU, 256 MB RAM, 3 GB đĩa, 0 USD, không thẻ):
+  tài khoản đã tạo, hết chỗ nên đã vào danh sách chờ, sẽ có email khi có
+  chỗ; Owner đã cho phép canh email khoảng 6 giờ/lần và đăng ký tiếp khi
+  có chỗ (chọn host Pháp, Debian/Ubuntu, chấp nhận quy tắc sử dụng). Máy
+  free bị tắt sau 30 ngày không dùng, xóa dữ liệu sau 60 ngày — chỉ hợp
+  làm máy theo dõi/cảnh báo nhẹ.
+- Freestyle sandbox free đã nối và kiểm chứng thật chi phí 0 (PR #152):
+  CAI dùng kiểm thử cách ly, hết quota tự dừng không tính tiền; cấm thêm
+  thẻ/nâng gói.
+
+## 9. Thông tin quan trọng qua chat (quyết định của Owner)
+
+- **Điều phối để giảm token**: AI chính (King) điều phối — giao việc sâu
+  cho hai cộng tác Edison/Sunny (chỉ gọi tên Muse, không gọi tên người trừ
+  khi Owner hỏi rõ), nhận kết quả ngắn và tổng hợp; AI chính giữ chia việc,
+  packet delta ngắn, cổng kiểm chứng, quyết định, gom PR/tự merge, báo mốc
+  lớn/blocker thật. Edison/Sunny được tự kết bạn và thảo luận trực tiếp với
+  nhau trong phạm vi đã lọc, tự nghĩ cách giải quyết, không hỏi Owner từng
+  bước; giới hạn cứng key/secret/dữ liệu riêng tư/sửa code trực tiếp/
+  merge/release/tài chính/y tế giữ nguyên.
+- Mở chat phụ thì luôn bật `/usage on` ngay trong chat phụ đó.
+- API/key Owner thêm tay là dữ liệu riêng: không PR key; chỉ code nối
+  provider mới vào bản người dùng để họ tự nhập key của họ. Người dùng
+  không nhập key thì CAI bỏ qua provider đó, không lỗi, không tốn quota.
+- Tận dụng quota free/trial có hạn cho việc thật trước khi hết hạn; hết
+  hạn tự tắt/loại, theo dõi khuyến mãi chính thức để mở lại khi có free
+  hợp lệ. API free không thẻ/không đăng ký thì đưa vào bản người dùng cuối.
+- Chương trình giới thiệu (referral) làm từ A–Z, Owner chỉ cần kết quả:
+  chỉ link chính thức, khai báo rõ link giới thiệu kèm link thường, không
+  spam/tài khoản giả/tự bấm; kênh công khai dùng tên/bút danh CAI, không
+  thông tin cá nhân nhạy cảm. Chi tiết link/số liệu nằm ngoài repo này
+  (workspace của King, thư mục referral-kit và blog công khai riêng),
+  không ghi vào bản bàn giao CAI.
+- Control Room là ảnh chụp tĩnh, không tự kéo dữ liệu trực tiếp từ máy
+  Owner/GitHub private khi mở; cập nhật gom theo mốc lớn để tiết kiệm token.
+- Việc ngoài CAI đã chốt hướng: app email Android miễn phí cho hàng trăm
+  tài khoản, yêu cầu chính là khôi phục được cả tài khoản lẫn trạng thái
+  đăng nhập khi đổi máy/cài lại; Spark Mail trên Linux chạy qua Wine đã cài
+  và mở được, đang chỉnh tỉ lệ hiển thị, không dùng nút cập nhật trong app.
+
+## 10. Máy và vận hành
+
+- Máy Owner: Arch Linux, workspace `linux-setup`, SSH user giới hạn
+  `muse-cai` qua Tailscale (không sudo toàn quyền; chỉ sudo hẹp sửa LAN và
+  cầu agy). VPN khác bật cùng lúc thường làm Tailscale không chạy.
+- Monitor local loopback `http://127.0.0.1:49380/` (systemd user service,
+  tự khởi động, giới hạn RAM/CPU). CAI Core không chạy liên tục khi rảnh.
+- TV box worker nhẹ (việc nhỏ, theo dõi khuyến mãi provider, đo giới thiệu
+  6 giờ/lần); không đọc `.secrets`, không Docker/OpenCode trên đó.
+- Cộng tác: Edison và Sunny (Muse của hai cộng tác viên) nhận việc sâu
+  trong phạm vi đã lọc (review/gate/beta, UX/Desk), AI chính điều phối, nhận
+  kết quả và tổng hợp để giảm token. Giới hạn cứng: không key/secret/dữ
+  liệu riêng tư, không sửa code trực tiếp, không merge/release cho cộng tác.
+- Skill/tool ngoài chỉ dùng khi thật cần và qua cổng xét mã chống đánh cắp
+  dữ liệu; không rõ an toàn thì không dùng, tự xây bản sạch.
+
+## 11. Cập nhật file này
+
+- Khi nào: mỗi mốc lớn (merge gom PR, đóng băng beta, đổi hàng đợi/blocker),
+  mỗi lượt tự vận hành theo giờ nếu trạng thái đổi, và ngay khi thấy sắp hết
+  quota/token.
+- Cách: `node scripts/cai-handoff-snapshot.mjs` (làm mới khối động + quét
+  secret), sửa tay mục 7–10 nếu đổi, commit + push nhánh chờ gom. Không ghi
+  key/secret/token/cookie/mật khẩu/email cá nhân/đường dẫn chứa secret.
+- Nếu file này mâu thuẫn với trạng thái đo thật mới nhất, trạng thái đo thật
+  thắng và phải sửa file ngay trong phần việc đó.

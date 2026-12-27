@@ -1,0 +1,34 @@
+{
+  "ref": "llama-local/k2-horizon-1b",
+  "provider": "llama-local",
+  "model_id": "k2-horizon-1b",
+  "alias": {
+    "config_key": "k2-horizon-1b",
+    "config_modelID": "k2-horizon-1b",
+    "runtime_model_id": "k2-horizon-1b",
+    "profile": "best"
+  },
+  "display_name": "K2-Horizon 1B best (local)",
+  "context_limit": 8192,
+  "output_limit": 768,
+  "tool_calling_declared": true,
+  "input_modalities": [
+    "text"
+  ],
+  "cost_status": "FREE",
+  "cost_source": "local-provider-config:local-runtime",
+  "version": "sha256-78bff592aeba235c",
+  "version_status": "VERIFIED_ARTIFACT_DIGEST",
+  "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+  "artifact": {
+    "path": "/home/user/.local/share/ollama-models/blobs/sha256-78bff592aeba235c767c93a0bda5870d5a4a8dca21c2a2d502930dd3078c79f2",
+    "sha256": "78bff592aeba235c767c93a0bda5870d5a4a8dca21c2a2d502930dd3078c79f2",
+    "bytes": 666184064,
+    "blob_name_digest": "78bff592aeba235c767c93a0bda5870d5a4a8dca21c2a2d502930dd3078c79f2",
+    "digest_matches_blob_name": true,
+    "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+  },
+  "checked_at": "2026-12-12T00:00:00.000Z",
+  "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+  "evidence_file": "evidence/llama-local-k2-horizon-1b.identity.json"
+}

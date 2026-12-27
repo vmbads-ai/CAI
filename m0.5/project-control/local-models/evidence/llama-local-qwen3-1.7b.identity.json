@@ -1,0 +1,34 @@
+{
+  "ref": "llama-local/qwen3-1.7b",
+  "provider": "llama-local",
+  "model_id": "qwen3-1.7b",
+  "alias": {
+    "config_key": "qwen3-1.7b",
+    "config_modelID": "qwen3:1.7b",
+    "runtime_model_id": "qwen3:1.7b",
+    "profile": "qwen3"
+  },
+  "display_name": "Qwen3 1.7B (local)",
+  "context_limit": 4096,
+  "output_limit": 768,
+  "tool_calling_declared": true,
+  "input_modalities": [
+    "text"
+  ],
+  "cost_status": "FREE",
+  "cost_source": "local-provider-config:local-runtime",
+  "version": "sha256-3d0b790534fe4b79",
+  "version_status": "VERIFIED_ARTIFACT_DIGEST",
+  "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+  "artifact": {
+    "path": "/home/user/.local/share/ollama-models/blobs/sha256-3d0b790534fe4b79525fc3692950408dca41171676ed7e21db57af5c65ef6ab6",
+    "sha256": "3d0b790534fe4b79525fc3692950408dca41171676ed7e21db57af5c65ef6ab6",
+    "bytes": 1359279776,
+    "blob_name_digest": "3d0b790534fe4b79525fc3692950408dca41171676ed7e21db57af5c65ef6ab6",
+    "digest_matches_blob_name": true,
+    "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+  },
+  "checked_at": "2026-12-12T00:00:00.000Z",
+  "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+  "evidence_file": "evidence/llama-local-qwen3-1.7b.identity.json"
+}

@@ -1,0 +1,570 @@
+{
+  "schema": "cai-ws671-hosted-free-recovery-candidates-v1",
+  "source_registry": {
+    "path": "reports/hosted-free-model-registry.json",
+    "verified_at": "2026-12-12",
+    "priority_order": [
+      "hosted FREE_TIER_VERIFIED concrete models with benchmark evidence",
+      "hosted FREE_TIER_VERIFIED without benchmark yet",
+      "freellmapi/auto (plugin-policy free tier, upstream identity UNKNOWN)",
+      "local FREE (llama-local) as LAST RESORT"
+    ]
+  },
+  "live_chain_source": "~/.config/opencode/plugins/model-fallback/fallback-chain.json",
+  "incident_context_tokens": 253134,
+  "requirements": [
+    "cost_status FREE verified",
+    "concrete identity",
+    "verified context limit",
+    "tool calling compatible",
+    "capability evidence preferred, not inferred from context size"
+  ],
+  "candidates": [
+    {
+      "ref": "openrouter/meta/muse-ember-1.1:free",
+      "provider": "openrouter",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": 1048576,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 4,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "PRIORITY_1",
+      "reason": "verified FREE + >=300k context + benchmark evidence + tool calling"
+    },
+    {
+      "ref": "openrouter/nvidia/nemotron-3.5-lightning:free",
+      "provider": "openrouter",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": 1000000,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 2,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "PRIORITY_1",
+      "reason": "verified FREE + >=300k context + benchmark evidence + tool calling"
+    },
+    {
+      "ref": "kilo/meta/muse-ember-1.1:free",
+      "provider": "kilo",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": 1048576,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": true,
+      "live_profile": {
+        "contextTokens": 128000,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": 2,
+        "healthScore": 0.896,
+        "failure": 12,
+        "success": 103
+      },
+      "failover_verdict": "PRIORITY_2",
+      "reason": "verified FREE + >=300k context + tool calling; no benchmark yet"
+    },
+    {
+      "ref": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "provider": "openrouter",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": 1000000,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "PRIORITY_2",
+      "reason": "verified FREE + >=300k context + tool calling; no benchmark yet"
+    },
+    {
+      "ref": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+      "provider": "openrouter",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": 1000000,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "PRIORITY_2",
+      "reason": "verified FREE + >=300k context + tool calling; no benchmark yet"
+    },
+    {
+      "ref": "openrouter/recursive/flint-v1.1:free",
+      "provider": "openrouter",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": 262144,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 1,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "PRIORITY_2",
+      "reason": "verified FREE + >=240k context + benchmark evidence; fits <240k sessions only"
+    },
+    {
+      "ref": "google/gemini-4-hydrogen",
+      "provider": "google",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": 1048576,
+      "tool_calling": "UNKNOWN from pricing page alone",
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "PRIORITY_3",
+      "reason": "verified FREE but context below 240k; not a big-context failover candidate"
+    },
+    {
+      "ref": "openrouter/google/gemma-4-26b-a4b-it:free",
+      "provider": "openrouter",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": 262144,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "PRIORITY_3",
+      "reason": "verified FREE + >=240k context; no benchmark yet"
+    },
+    {
+      "ref": "openrouter/google/gemma-4-31b-it:free",
+      "provider": "openrouter",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": 262144,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "PRIORITY_3",
+      "reason": "verified FREE + >=240k context; no benchmark yet"
+    },
+    {
+      "ref": "openrouter/liquid/lfm-3-1.7b:free",
+      "provider": "openrouter",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": 262144,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "PRIORITY_3",
+      "reason": "verified FREE + >=240k context; no benchmark yet"
+    },
+    {
+      "ref": "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "provider": "openrouter",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": 256000,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "PRIORITY_3",
+      "reason": "verified FREE + >=240k context; no benchmark yet"
+    },
+    {
+      "ref": "llama-local/gemma-3-1b-heretic-q4km",
+      "provider": "llama-local",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "context_limit": 8192,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": 8192,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": 0,
+        "healthScore": 0.5,
+        "failure": 0,
+        "success": 0
+      },
+      "failover_verdict": "LAST_RESORT_LOCAL",
+      "reason": "local FREE; only tiny contexts/tasks, never a 128k+ session"
+    },
+    {
+      "ref": "llama-local/gemma-3-1b-it-q4km",
+      "provider": "llama-local",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "context_limit": 8192,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": 8192,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": 0,
+        "healthScore": 0.5,
+        "failure": 0,
+        "success": 0
+      },
+      "failover_verdict": "LAST_RESORT_LOCAL",
+      "reason": "local FREE; only tiny contexts/tasks, never a 128k+ session"
+    },
+    {
+      "ref": "llama-local/k2-horizon-1b",
+      "provider": "llama-local",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "context_limit": 8192,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": true,
+      "live_profile": {
+        "contextTokens": 8192,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": 0,
+        "healthScore": 0,
+        "failure": 3,
+        "success": 0
+      },
+      "failover_verdict": "LAST_RESORT_LOCAL",
+      "reason": "local FREE; only tiny contexts/tasks, never a 128k+ session"
+    },
+    {
+      "ref": "llama-local/qwen2.5-0.5b-instruct-q4km",
+      "provider": "llama-local",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "context_limit": 8192,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": true,
+      "live_profile": {
+        "contextTokens": 2048,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": 0,
+        "healthScore": 0,
+        "failure": 2,
+        "success": 0
+      },
+      "failover_verdict": "LAST_RESORT_LOCAL",
+      "reason": "local FREE; only tiny contexts/tasks, never a 128k+ session"
+    },
+    {
+      "ref": "llama-local/qwen2.5-0.5b-pollard-iq4xs",
+      "provider": "llama-local",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "context_limit": 8192,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": true,
+      "live_profile": {
+        "contextTokens": 2048,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": 1,
+        "healthScore": 0.333,
+        "failure": 4,
+        "success": 2
+      },
+      "failover_verdict": "LAST_RESORT_LOCAL",
+      "reason": "local FREE; only tiny contexts/tasks, never a 128k+ session"
+    },
+    {
+      "ref": "llama-local/llama3.2-1b-instruct-q4_0",
+      "provider": "llama-local",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "context_limit": 6144,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": true,
+      "live_profile": {
+        "contextTokens": 6144,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": 0,
+        "healthScore": 0,
+        "failure": 1,
+        "success": 0
+      },
+      "failover_verdict": "LAST_RESORT_LOCAL",
+      "reason": "local FREE; only tiny contexts/tasks, never a 128k+ session"
+    },
+    {
+      "ref": "llama-local/qwen3-0.6b-q8_0",
+      "provider": "llama-local",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "context_limit": 4096,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": 4096,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": 0,
+        "healthScore": 0.5,
+        "failure": 0,
+        "success": 0
+      },
+      "failover_verdict": "LAST_RESORT_LOCAL",
+      "reason": "local FREE; only tiny contexts/tasks, never a 128k+ session"
+    },
+    {
+      "ref": "llama-local/qwen3-1.7b",
+      "provider": "llama-local",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "context_limit": 4096,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": 4096,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": 0,
+        "healthScore": 0.5,
+        "failure": 0,
+        "success": 0
+      },
+      "failover_verdict": "LAST_RESORT_LOCAL",
+      "reason": "local FREE; only tiny contexts/tasks, never a 128k+ session"
+    },
+    {
+      "ref": "freellmapi/auto",
+      "provider": "freellmapi",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": 64000,
+      "tool_calling": "UNKNOWN (63/115 routes reported lacks tool-calling in WS647 evidence)",
+      "identity_status": "META_ROUTER_UNKNOWN_UPSTREAM",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": true,
+      "live_profile": {
+        "contextTokens": 2048,
+        "quotaCallsCap": 2,
+        "quotaTokensCap": 6,
+        "calls": 0,
+        "healthScore": 0,
+        "failure": 2,
+        "success": 0
+      },
+      "failover_verdict": "EXCLUDED_IDENTITY_UNKNOWN",
+      "reason": "upstream identity unknown"
+    },
+    {
+      "ref": "cohere/command-r-08-2024",
+      "provider": "cohere",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": null,
+      "tool_calling": "UNKNOWN (not verified in this batch)",
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "EXCLUDED_CONTEXT_UNKNOWN",
+      "reason": "no verified context limit; cannot prove fit"
+    },
+    {
+      "ref": "groq/meta-llama/llama-prompt-guard-2-22m",
+      "provider": "groq",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": null,
+      "tool_calling": "UNKNOWN (not verified in this batch)",
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "EXCLUDED_CONTEXT_UNKNOWN",
+      "reason": "no verified context limit; cannot prove fit"
+    },
+    {
+      "ref": "groq/meta-llama/llama-prompt-guard-2-86m",
+      "provider": "groq",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": null,
+      "tool_calling": "UNKNOWN (not verified in this batch)",
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "EXCLUDED_CONTEXT_UNKNOWN",
+      "reason": "no verified context limit; cannot prove fit"
+    },
+    {
+      "ref": "groq/openai/gpt-oss-120b",
+      "provider": "groq",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": null,
+      "tool_calling": "UNKNOWN (not verified in this batch)",
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "EXCLUDED_CONTEXT_UNKNOWN",
+      "reason": "no verified context limit; cannot prove fit"
+    },
+    {
+      "ref": "groq/openai/gpt-oss-20b",
+      "provider": "groq",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": null,
+      "tool_calling": "UNKNOWN (not verified in this batch)",
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "EXCLUDED_CONTEXT_UNKNOWN",
+      "reason": "no verified context limit; cannot prove fit"
+    },
+    {
+      "ref": "groq/qwen/qwen3.8-27b",
+      "provider": "groq",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "context_limit": null,
+      "tool_calling": "UNKNOWN (not verified in this batch)",
+      "identity_status": "CONCRETE_MODEL",
+      "benchmark_clean_tasks": 0,
+      "in_live_plugin_chain": false,
+      "live_profile": {
+        "contextTokens": null,
+        "quotaCallsCap": null,
+        "quotaTokensCap": null,
+        "calls": null,
+        "healthScore": null,
+        "failure": null,
+        "success": null
+      },
+      "failover_verdict": "EXCLUDED_CONTEXT_UNKNOWN",
+      "reason": "no verified context limit; cannot prove fit"
+    }
+  ]
+}

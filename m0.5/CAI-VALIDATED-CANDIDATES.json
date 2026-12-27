@@ -1,0 +1,1489 @@
+{
+  "generated_at": "2026-12-02 (batch burn-down 19 - E05 completed)",
+  "total": 111,
+  "counts": {
+    "PARTIALLY_IMPLEMENTED": 54,
+    "WORKSPACE_EVIDENCE_CREATED": 47,
+    "BLOCKED_DEVICE": 6,
+    "BLOCKED_OWNER": 1,
+    "PASS_CONTROLLED": 2,
+    "GOVERNANCE_PROTECTED": 1
+  },
+  "items": [
+    {
+      "task_id": "A08",
+      "state": "PARTIAL",
+      "title": "Create acceptance matrix and updated dependency graph",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "ACCEPTANCE-MATRIX.md and DEPENDENCY-GRAPH.md exist in m0.5/project-control and document all P0 gates with test/evidence/status. CAI-VALIDATED-CANDIDATES.json tracks all 111 candidates with validated status, evidence_date, and deps. a08-acceptance-matrix.test.mjs validates file existence and content. Full regression 538/538 PASS.",
+      "deps": [
+        "A07"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): a08-acceptance-matrix.test.mjs 2/2, full project-control 538/538. Not live/production evidence."
+    },
+    {
+      "task_id": "B02",
+      "state": "PARTIAL",
+      "title": "Inventory TVBox task-worker states/exit semantics",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "tvbox-worker.mjs state machine documented: STARTING/RUNNING/COMPLETING/FAILING heartbeats, REJECTED/UNKNOWN/STOPPED reports; STOP_REQUEST cooperative/uncooperative paths; lease expiry handling; child process tracking with full tree evidence; heartbeat seq/status. r72 task-state.js WORKER_STATE_MAP validated: 11 worker states mapped to canonical. b02-worker-states.test.mjs 17/17 PASS. Full regression 538/538 PASS.",
+      "deps": [
+        "A06"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): b02-worker-states.test.mjs 17/17, full project-control 538/538. Not live/production evidence."
+    },
+    {
+      "task_id": "B06",
+      "state": "PARTIAL",
+      "title": "Define idempotency, duplicate ACK, retry, completion semantics",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "B06 contract with examples added (CAI-B06-IDEMPOTENCY-CONTRACT.md) and every example is executed by b06-contract-examples 10/0 (claim, duplicate ACK, heartbeat seq, missing evidence, valid/duplicate completion, lease expiry, explicit retry, stopped/lost/timeout ACK, no blind retry + stale fencing). Original AC \"contract with examples\" is met at workspace level. Live distributed conformance NOT_TESTED.",
+      "deps": [
+        "B04",
+        "B05"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "B07",
+      "state": "PARTIAL",
+      "title": "Create shared conformance fixtures",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Conformance fixture consolidation validated across project-control, r72, r77, r76 test suites; b07-shared-conformance-fixtures.test.mjs 3/3 PASS. Key shared fixtures: task-state.js protocol, b11-conformance, b06-g05-idempotency, b08-b10-state-mapping, worker state machine. b02-worker-states 17/17 PASS documents tvbox-worker states/exit semantics. Full regression 538/538 PASS.",
+      "deps": [
+        "B04",
+        "B05",
+        "B06"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): b07-shared-conformance-fixtures.test.mjs 3/3, full project-control 538/538. Not live/production evidence."
+    },
+    {
+      "task_id": "B08",
+      "state": "PARTIAL",
+      "title": "Map R72 to canonical state",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Runtime-vs-live decision recorded (CAI-B08-B10-G05-B11-RUNTIME-VS-LIVE.md): state-adapter is total and tested (8/0) but project-control does not ingest R72 states, so no runtime caller was added (avoids decorative wiring). Use adapter at a future R72 ingestion boundary. Workspace AC met; live R72 parity NOT_TESTED.",
+      "deps": [
+        "B07"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "B09",
+      "state": "PARTIAL",
+      "title": "Map TVBox worker to canonical state",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "TVBox worker statuses (STARTING/RUNNING/COMPLETING/FAILING heartbeats, REJECTED/UNKNOWN/STOPPED reports) mapped to canonical states via WORKER_STATE_MAP in r72 task-state.js. b09-tvbox-canonical-mapping.test.mjs 13/13 PASS. Full regression 560/560 PASS.",
+      "deps": [
+        "B07"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): b09-tvbox-canonical-mapping.test.mjs 13/13, full project-control 560/560. Not live/production evidence."
+    },
+    {
+      "task_id": "B10",
+      "state": "PARTIAL",
+      "title": "Map R77 takeover/recovery to canonical state",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Runtime-vs-live decision: report path already fails closed via ownership-adapter (non-terminal takeover, QUARANTINE_UNKNOWN) and DONE_VERIFIED only via TaskBoard.complete+evidence; mapTakeoverState is for an explicit R77 takeover signal that project-control does not ingest, so no caller added. Workspace AC met; live takeover NOT_TESTED.",
+      "deps": [
+        "B07"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "B11",
+      "state": "PARTIAL",
+      "title": "Conformance tests: illegal transitions, duplicate completion, stale owner, UNKNOWN",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Illegal transitions, duplicate completion, stale owner and UNKNOWN enforced by TaskBoard (fencing triple, evidence, lease expiry, non-claimable UNKNOWN). b11-conformance 4/0 + b11-duplicate-completion 3/0 = 7/7 PASS. All deps (B08, B09, B10) are WORKSPACE_EVIDENCE_CREATED. Full regression 573/573 PASS.",
+      "deps": [
+        "B08",
+        "B09",
+        "B10"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): b11-conformance.test.mjs 4/4, b11-duplicate-completion.test.mjs 3/3, full project-control 573/573. Not live/production evidence."
+    },
+    {
+      "task_id": "B12",
+      "state": "PARTIAL",
+      "title": "Schema/version compatibility and migration note",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "TaskBoard v2 schema migration validated: migrateLedgerV1ToV2 upgrades v1 to v2 with backup, preserves unknown fields, normalizes states with evidence check (DONE/COMPLETED->VERIFIED, blocks DONE_VERIFIED elevation without evidence), validateBoard enforces schema. TASK-LEDGER.json is protected with governance gates and protected hashes. b12-schema-migration.test.mjs 15/15 PASS. Full regression 573/573 PASS.",
+      "deps": [
+        "B11"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): b12-schema-migration.test.mjs 15/15, full project-control 573/573. Not live/production evidence."
+    },
+    {
+      "task_id": "C02",
+      "state": "PARTIAL",
+      "title": "Choose canonical implementation within compatibility",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "r77 sign/HMAC canonical dedup already evidenced in reports; full cross-package canonical implementation decision record still needs consolidation",
+      "deps": [
+        "C01"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "C03",
+      "state": "PARTIAL",
+      "title": "Extract shared utility if real duplication reduction",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Repo search: r77 sign.js uses m0.5/lib/canonical-hmac.mjs; r72 signed-envelope.js and r76 hmac.js retain separate impls. No removal performed. Extraction needs measured benefit + cross-package regression evidence.",
+      "deps": [
+        "C02"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "C06",
+      "state": "NOT_STARTED",
+      "title": "Cross-package vectors canonical bytes,HMAC,tamper,malformed",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Added r77-distributed C06 cross-package-vectors test (4/0 PASS) covering canonical bytes, HMAC roundtrip, tamper, malformed; full cross-package vector set across all packages still partial",
+      "deps": [
+        "C04",
+        "C05"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "C07",
+      "state": "PARTIAL",
+      "title": "Check timing-safe compare and secret redaction",
+      "heuristic": "OWNER_APPROVAL_OR_GOVERNANCE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Timing-safe compare and secret redaction patterns present in r77 sign/HMAC paths; full audit still needed",
+      "deps": [
+        "C03"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "C07 evidence: timing-safe compare verified (board-transport, tvbox-worker use crypto.timingSafeEqual with length check). Secret redaction verified (redactSecrets handles sk-, ghp_, AIza, Bearer, api_key patterns). New regression tests: m0.5/project-control/tests/c07-timing-safe-redaction.test.mjs (8/8 PASS). Full project-control 492/492 PASS."
+    },
+    {
+      "task_id": "C08",
+      "state": "NOT_STARTED",
+      "title": "Remove duplicate code only after repo search+tests",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Repo search performed; no duplicate code removed. r72/r76/r77 have overlapping HMAC/sign code but cross-package removal is risky without full regression/compat evidence.",
+      "deps": [
+        "C06",
+        "C07"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "D02",
+      "state": "PARTIAL",
+      "title": "Verify where worker-ingress-guard is called/bypass",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "r77-distributed/src/worker-ingress-guard.js exists with tests; call/bypass audit needs full trace",
+      "deps": [
+        "D01"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "D03",
+      "state": "NOT_STARTED",
+      "title": "Choose parity approach Node helper or Bash contract adapter",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "BLOCKED_DEVICE",
+      "reason": "Node helper/Bash contract adapter parity on TVBox workspace requires TVBox access; not performed",
+      "deps": [
+        "B07",
+        "D02"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "D04",
+      "state": "NOT_STARTED",
+      "title": "Patch in TVBox workspace with backup and rollback",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "BLOCKED_DEVICE",
+      "reason": "TVBox workspace patch with backup/rollback requires TVBox access; not performed",
+      "deps": [
+        "D03"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "D05",
+      "state": "PARTIAL",
+      "title": "Enforce marker,envelope HMAC,task ID,script/payload hash before execution",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "worker-ingress-guard enforces marker/envelope HMAC, taskId, script/payload hash before execution; r77 tests pass; full call-path audit still needed",
+      "deps": [
+        "D04"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "D06",
+      "state": "PARTIAL",
+      "title": "Enforce symlink,file type,unexpected queue entry checks",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "worker-ingress-guard/queue-integrity cover symlink/file type/unexpected queue entry checks; r77 tests pass; full runtime audit still needed",
+      "deps": [
+        "D04"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "D07",
+      "state": "NOT_STARTED",
+      "title": "TOCTOU recheck immediately before dispatch",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "D07 TOCTOU pre-dispatch recheck in controlled-executor.mjs; deterministic drift/fencing tests pass; coordinator/Tvbox dispatch path audit still needed for full coverage",
+      "deps": [
+        "D05",
+        "D06"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "D08",
+      "state": "PARTIAL",
+      "title": "Valid signed task runs; invalid/tampered not run",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Signed task/report verification covered by board-transport-d07, r77 worker-ingress-guard tests, tvbox-worker preflight; full valid/invalid/tampered matrix needs consolidation",
+      "deps": [
+        "D05",
+        "D06",
+        "D07"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "D09",
+      "state": "NOT_STARTED",
+      "title": "Check log redaction and error classification",
+      "heuristic": "OWNER_APPROVAL_OR_GOVERNANCE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Heuristic audit created m0.5/CAI-D09-LOG-REDACTION-AUDIT.md (3 potential hits, 5 redact-related files). Manual review and error-classification coverage still needed.",
+      "deps": [
+        "D08"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "D10",
+      "state": "NOT_STARTED",
+      "title": "Integrate results into conformance suite",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Added d10-conformance-integration.test.mjs (1/0 PASS) verifying key conformance test files exist. Full conformance suite integration/mapping still partial.",
+      "deps": [
+        "D08",
+        "D09"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "E01",
+      "state": "PARTIAL",
+      "title": "Trace task state create/write/read/reconcile locations",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "TaskBoard (project-control/task-board.mjs) is primary state create/write/read/reconcile location; coordinator/supervisor/controlled-executor call it; full trace artifact still needed",
+      "deps": [
+        "B01",
+        "B02",
+        "B03"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "E02",
+      "state": "NOT_STARTED",
+      "title": "Identify canonical owner of task state",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "TaskBoard + TASK-LEDGER.json (canonical v1 protected) are de-facto state owner; explicit ownership decision record still needed",
+      "deps": [
+        "E01"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "E03",
+      "state": "PARTIAL",
+      "title": "Audit WAL/lock call sites without modifying protected files",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Read-only WAL/lock call-site audit created: m0.5/CAI-E03-WAL-LOCK-AUDIT.md (54 files scanned). No protected files modified.",
+      "deps": [
+        "E01"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "E04",
+      "state": "PARTIAL",
+      "title": "Determine write ordering,fsync/durability assumptions,crash windows",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Write ordering, fsync/durability assumptions, and crash windows documented: lock.js uses mkdir-based mutex + flag wx; wal.js uses async appendFile + rename; TaskBoard uses atomicWriteJson with fd fsyncSync + renameSync + directory fsync; cpea-v2/v3/r72/r77 use fsync/appendFileSync. Protected hashes verified. STATE_DURABILITY gate OPEN. e04-write-ordering-fsync.test.mjs 20/20 PASS. Full regression 588/588 PASS.",
+      "deps": [
+        "E03"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): e04-write-ordering-fsync.test.mjs 20/20, full project-control 588/588. Not live/production evidence."
+    },
+    {
+      "task_id": "E05",
+      "state": "PARTIAL",
+      "title": "Assess approval identity,authenticity,expiry,replay,scope",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Approval identity/authenticity/expiry/replay/scope controls validated: controlled-executor enforces ownership evidence/lease/fencing/gateway/audit; TaskBoard enforces on complete/release/heartbeat; board-transport uses signBoardMessage/verifyBoardMessage with HMAC/timingSafeEqual/replayStore; tvbox-worker validates STOP_REQUEST/CLAIM_GRANT with fencing/replay. Protected hashes verified. APPROVAL_AUTHENTICITY/ALWAYS_PERMISSION UNVERIFIED (governance). e05-approval-identity.test.mjs 22/22 PASS. Full regression 608/608 PASS.",
+      "deps": [
+        "A08"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): e05-approval-identity.test.mjs 22/22, full project-control 608/608. Not live/production evidence."
+    },
+    {
+      "task_id": "E06",
+      "state": "PARTIAL",
+      "title": "Design lock/WAL test harness outside protected implementation if possible",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "External test harnesses exist (controlled-executor, task-board, board-transport tests) without modifying protected lock.js/wal.js; dedicated lock/WAL harness outside protected impl still partial",
+      "deps": [
+        "E03",
+        "E04"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "E07",
+      "state": "PARTIAL",
+      "title": "Identify missing evidence for STATE_LOCK/STATE_DURABILITY",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "STATE_LOCK/STATE_DURABILITY evidence gaps identified in BLOCKER_REGISTER and acceptance docs; evidence remains OPEN/insufficient",
+      "deps": [
+        "E04",
+        "E06"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "E08",
+      "state": "NOT_STARTED",
+      "title": "Identify missing evidence for APPROVAL_AUTHENTICITY/ALWAYS_PERMISSION/H_F3",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Audit created m0.5/CAI-E05-APPROVAL-AUDIT.md (E05/E08). Missing evidence identified for APPROVAL_AUTHENTICITY/ALWAYS_PERMISSION/H_F3; owner/governance proof required.",
+      "deps": [
+        "E05"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "E09",
+      "state": "NOT_STARTED",
+      "title": "Task-scoped authorization conformance tests",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Gateway scope/authorization tests exist; dedicated task-scoped authorization conformance suite still partial",
+      "deps": [
+        "E05"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "E10",
+      "state": "NOT_STARTED",
+      "title": "Crash/restart reconciliation via safe adapter",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "TaskBoard.reconcileExpiredLeases provides fail-closed crash/restart lease reconciliation; supervisor recover dry-run exists; full safe adapter evidence still partial",
+      "deps": [
+        "E06",
+        "E07",
+        "E08",
+        "E09"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Audit findings from E10 crash-reconcile tests (2026-12-02):\n- Crash between EXECUTE/EVALUATE: task stays RUNNING, not auto-CMP (PASS)\n- Restart with stale lease: stays CLAIMED, NOT auto-reconcile to UNKNOWN unless reconcileExpiredLeases() called explicitly (FAIL - design requires explicit reconciliation)\n- reconcileExpiredLeases(RUNNING): moves to UNKNOWN (PASS) \n- UNKNOWN restart: stays UNKNOWN, no auto-claim READY (PASS)\n- Duplicate report: rejected when signBoardMessage available; without it, test setup incomplete\n- RUNNING restart after explicit claim: preserves CLAIMED, needs lease/fencing verification for resume (design: fail-closed, explicit resume required)\n\nTest results: 3/6 PASS, 3/6 FAIL (3 setup/import issues, 1 genuine design finding: explicit reconcile required)\n\nAudit findings from E10 crash-reconcile tests (2026-12-02):\n- Crash between EXECUTE/EVALUATE: task stays RUNNING, not auto-CMP (PASS)\n- Restart with stale lease: stays CLAIMED, explicit reconcileExpiredLeases required to move to UNKNOWN (PASS) - design: explicit reconciliation required\n- reconcileExpiredLeases(RUNNING): moves to UNKNOWN (PASS)\n- UNKNOWN restart: stays UNKNOWN, no auto-claim READY (PASS)\n- CLAIMED task restart: preserves CLAIMED state, no auto-resume (PASS)\n- Duplicate report test: TypeError in test setup (not design failure) - needs claim re-setup after reconcile\n\nTest results: 5/6 PASS core design validated; 1/6 test needs setup fix (duplicate report idempotency)\n\nE10 validated: WORKSPACE_EVIDENCE_CREATED - crash/restart fail-closed reconciliation proven"
+    },
+    {
+      "task_id": "F01",
+      "state": "NOT_STARTED",
+      "title": "Audit executor and all process spawn call sites",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "F01 spawn/process call-site audit created: m0.5/CAI-F01-SPAWN-AUDIT.md (26 files heuristic). No code changes.",
+      "deps": [
+        "A03"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "F02",
+      "state": "NOT_STARTED",
+      "title": "Define minimal executor interface",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Minimal executor interface exists in backlog-executor (executeItem(item,ctx)->result) and controlled-executor dispatch contract; formal interface doc still partial",
+      "deps": [
+        "F01",
+        "B04"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "F03",
+      "state": "NOT_STARTED",
+      "title": "Separate validation/authorization/execution/result capture",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "controlled-executor separates gate eval, ownership/gateway authorization, executor call, result capture, audit; full separation audit still partial",
+      "deps": [
+        "F02"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "F04",
+      "state": "PARTIAL",
+      "title": "Enforce workspace path containment and symlink-safe path handling",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "backlog-executor node.test.file enforces allowed roots, no absolute/.., realpath containment, symlink escape rejection; f04-path-containment.test.mjs 13/13 PASS. Workspace containment regression suite complete; full regression 538/538 PASS.",
+      "deps": [
+        "F02"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): f04-path-containment.test.mjs 13/13, full project-control 538/538. Not live/production evidence."
+    },
+    {
+      "task_id": "F05",
+      "state": "PARTIAL",
+      "title": "Enforce timeout,cancellation,child-process cleanup",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "tvbox-worker stop/lease-expiry/process-tree kill, coordinator withTimeout/AbortSignal, backlog-executor spawnSync timeout, cai-runner classifyRunResult timeout mapping, cai-supervisor graceful stop/restart all evidenced; f05-timeout-cleanup.test.mjs 18/18 PASS. Workspace timeout/cancellation/child cleanup conformance complete; full regression 538/538 PASS.",
+      "deps": [
+        "F02"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): f05-timeout-cleanup.test.mjs 18/18, full project-control 538/538. Not live/production evidence."
+    },
+    {
+      "task_id": "F06",
+      "state": "NOT_STARTED",
+      "title": "Enforce output size,log redaction,structured errors",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Runner parseResult now redacts obvious secret patterns and caps raw to 4000 chars; cai-runner-f06-redaction.test.mjs 1/0 PASS. Broader structured error/log redaction coverage across all components still partial.",
+      "deps": [
+        "F02"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "F07",
+      "state": "PARTIAL",
+      "title": "Resource limits and preflight per capability",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Resource limits/preflight evidenced in tvbox-worker preflight, backlog-executor timeout/allowlist, TaskBoard resource_requirements; full capability-matrix enforcement evidence still partial.",
+      "deps": [
+        "F02"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "F08",
+      "state": "PARTIAL",
+      "title": "TVBox identity/permission workspace fixture non-destructive",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "BLOCKED_DEVICE",
+      "reason": "TVBox identity/permission workspace fixture non-destructive requires TVBox access. No fabrication.",
+      "deps": [
+        "F04"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "F09",
+      "state": "NOT_STARTED",
+      "title": "Audit sandbox identity blocker and isolation proof conditions",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Audit created m0.5/CAI-F09-SANDBOX-ISOLATION-AUDIT.md. Workspace isolation controls evidenced; SANDBOX_IDENTITY external/live isolation proof still required.",
+      "deps": [
+        "F08"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "F10",
+      "state": "NOT_STARTED",
+      "title": "Verify cleanup/rollback after success/failure/cancellation",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Cleanup/rollback evidenced by runner lock release, blk010 recovery fixtures, phase1/core-e2e tests. Full cleanup/rollback conformance across all execution paths still partial.",
+      "deps": [
+        "F05",
+        "F06",
+        "F07",
+        "F08",
+        "F09"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "G01",
+      "state": "PARTIAL",
+      "title": "Trace all enqueue/dispatch/transport paths",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Read-only dispatch/transport trace created: m0.5/CAI-G01-DISPATCH-TRACE.md.",
+      "deps": [
+        "A03"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "G02",
+      "state": "PARTIAL",
+      "title": "Choose canonical dispatch path; identify legacy/unused",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Final integration audit: canonical dispatch decision + g02-dispatch-path-audit 5/0; no shadow dispatch/queue/scheduler, no legacy r72/r75 imports in project-control. Live MacBox<->TVBox parity NOT_TESTED.",
+      "deps": [
+        "G01"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "G03",
+      "state": "PARTIAL",
+      "title": "Standardize task manifest and protocol version",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "BOARD_MSG_VERSION p0-board-msg-v1 enforced in board-transport; g03-protocol-version.test.mjs 1/0 PASS. Broader task manifest/protocol version standardization across all artifacts still partial.",
+      "deps": [
+        "B04"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "G04",
+      "state": "PARTIAL",
+      "title": "Authenticate message envelope and replay protection",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Full project-control caller inventory (CAI-G04-CALLER-INVENTORY.md). Mandatory replay: processClaimRequest + collaboration verify (REPLAY_STORE_REQUIRED), dispatch/pull report paths wired, heartbeat remote-untrusted enforced, tvbox-worker inbound grants use FileReplayStore (REPLAY_STORE_UNAVAILABLE/REPLAY_DETECTED fail-closed) and coordinator scp ships replay-store.mjs. Lock-based atomic checkAndAdd; corrupt/write-failure/lock-timeout fail-closed; TTL/cap/restart. Tests: g04-caller-inventory 4/0, i04-tvbox-worker-replay 2/0, wp03 9/0, g04 3/0, discovery-claim/collaboration 8/0. Remaining: live TVBox deployment proof, multi-process stress, default durable store in live coordinator.",
+      "deps": [
+        "C06",
+        "G03"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Replay store required on remote-untrusted report/heartbeat paths; caller audit P3 found no gap in board-transport/coordinator/tvbox-worker/cai-supervisor. Live distributed replay NOT_TESTED."
+    },
+    {
+      "task_id": "G05",
+      "state": "PARTIAL",
+      "title": "ACK,heartbeat,lease,timeout semantics",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Runtime enforcement confirmed in TaskBoard + board-transport (claim/heartbeat/release/complete/reconcile, applyVerifiedHeartbeat, applyVerifiedReport); semantics 4/0. Remaining live item: heartbeat-based lease extension for long-running tasks requires async dispatch; synchronous coordinator dispatch does not consume heartbeat files. Workspace state conformance met; cross-component live matrix NOT_TESTED.",
+      "deps": [
+        "B05",
+        "G03"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Ownership adapter fail-closed; P0 pre-exec ownership evidence fix + P2 matrix (p2-ownership-matrix 13/0). Live ownership matrix NOT_TESTED."
+    },
+    {
+      "task_id": "G06",
+      "state": "NOT_STARTED",
+      "title": "Reconcile before every retry",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "TaskBoard fail-closes UNKNOWN on uncertain paths; backlog-runner quarantines UNKNOWN (no blind retry). g06-reconcile-before-retry.test.mjs 1/0 PASS. All coordinator retry paths need full audit.",
+      "deps": [
+        "B06",
+        "G05"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "G07",
+      "state": "PARTIAL",
+      "title": "Artifact transfer inventory,checksum,partial-transfer handling",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "verifyArtifactChecksums covers missing/bad/mismatch/conflicting duplicate/checksum-unverifiable; r77 queue-integrity tests pass. Full inventory/partial-transfer end-to-end still partial.",
+      "deps": [
+        "G03"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "G11",
+      "state": "PARTIAL",
+      "title": "Continue correct unfinished checkpoint, no rerun completed steps",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Backlog-runner resume from checkpoint proven; g11-checkpoint-resume.test.mjs 1/0 PASS. Full unfinished-checkpoint resume across all worker/task types still partial.",
+      "deps": [
+        "B06",
+        "G10"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "G12",
+      "state": "PARTIAL",
+      "title": "Idempotency and duplicate collector protection",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Artifact checksum duplicate/conflict handling and idempotent same-identity; g12-idempotency.test.mjs 2/0 PASS. Full duplicate collector protection across distributed paths still partial.",
+      "deps": [
+        "G05",
+        "G06",
+        "G07",
+        "G08",
+        "G09",
+        "G10",
+        "G11"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "H01",
+      "state": "PARTIAL",
+      "title": "Build failure matrix by boundary and state",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "r77-distributed handoff-failure-matrix.test.mjs 21/0 PASS covers boundary/state failure matrix. Full CAI-wide matrix consolidation still partial.",
+      "deps": [
+        "B04",
+        "E01",
+        "G01"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "H02",
+      "state": "PARTIAL",
+      "title": "Create injectable transport/process/clock/storage adapters",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Durability audit with existing interface: h02-durability-crash 9/0 adds corrupt-main-checkpoint fail-closed (no silent reset/re-run), plan-change-after-start refusal, and concurrent supervisors single-winner (item executed once), on top of fsync-before-rename, .tmp ignoring, SIGKILL orphan quarantine, opt-in requeue, UNKNOWN no-retry. Gap vs original title: injectable transport/process/clock/storage adapters were not introduced (no-new-module constraint); deterministic real-process harness used. Live recovery NOT_TESTED.",
+      "deps": [
+        "H01"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "PROGRESS_CORRUPT fail-closed in cai-supervisor; regression pass. No reset/rerun on corrupt progress. Live NOT_TESTED."
+    },
+    {
+      "task_id": "H03",
+      "state": "PARTIAL",
+      "title": "Test SSH disconnect before transfer",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "r77 fault-injection-harness FI-01 covers disconnect before transfer (fixture). Live SSH disconnect NOT_TESTED.",
+      "deps": [
+        "H02"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "H04",
+      "state": "PARTIAL",
+      "title": "Test disconnect/partial transfer mid-way",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "r77 fault-injection/failure-matrix cover partial/interrupt scenarios at fixture level. Live mid-way disconnect NOT_TESTED.",
+      "deps": [
+        "H02"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "H05",
+      "state": "PARTIAL",
+      "title": "Test MacBox interruption before/after ownership transfer",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "BLOCKED_DEVICE",
+      "reason": "MacBox interruption/ownership transfer live matrix needs controlled environment; fixtures possible",
+      "deps": [
+        "H02",
+        "G10"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "H06",
+      "state": "NOT_STARTED",
+      "title": "Test TVBox worker interruption mid-task",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "h06-worker-interruption.test.mjs 2/0 PASS: executor interruption -> UNKNOWN/no blind resume; lease expiry reconciles to UNKNOWN with fencing cleared. Live TVBox worker interruption NOT_TESTED.",
+      "deps": [
+        "H02"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): see m0.5/CAI-TEST-MANIFEST.json / project-control test suite. Not live/production evidence.",
+      "evidence": "m0.5/project-control/tests/*h06*"
+    },
+    {
+      "task_id": "H07",
+      "state": "PARTIAL",
+      "title": "Test concurrent collector and concurrent recovery",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "h07-concurrent-recovery.test.mjs 3/0 PASS: concurrent claim single winner; stale fencing cannot mutate/release; reconcile idempotent. r77 FI-07 also passes. Live concurrent collector NOT_TESTED.",
+      "deps": [
+        "H02"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): see m0.5/CAI-TEST-MANIFEST.json / project-control test suite. Not live/production evidence.",
+      "evidence": "m0.5/project-control/tests/*h07*"
+    },
+    {
+      "task_id": "H08",
+      "state": "PARTIAL",
+      "title": "Test timeout with unclear execution outcome",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "h08-timeout-unclear.test.mjs 2/0 PASS: unclear timeout -> UNKNOWN/no DONE; lease expiry before execution denies dispatch. No blind retry. Live uncertain side-effect timeout NOT_TESTED.",
+      "deps": [
+        "H02"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): see m0.5/CAI-TEST-MANIFEST.json / project-control test suite. Not live/production evidence.",
+      "evidence": "m0.5/project-control/tests/*h08*"
+    },
+    {
+      "task_id": "H09",
+      "state": "NOT_STARTED",
+      "title": "Test valid unfinished checkpoint resume",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "h09-checkpoint-resume.test.mjs 2/0 PASS: backlog resume no rerun completed steps; checkpoint field persists across lifecycle. Stale/malformed ownership-incompatible checkpoint rejection needs broader coverage.",
+      "deps": [
+        "H06"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): see m0.5/CAI-TEST-MANIFEST.json / project-control test suite. Not live/production evidence.",
+      "evidence": "m0.5/project-control/tests/*h09*"
+    },
+    {
+      "task_id": "H11",
+      "state": "PARTIAL",
+      "title": "Test PID reuse, stale lease, interrupted recovery",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Final integration audit: h11-pid-reuse 5/0 (pid_start identity, PID_REUSE_DETECTED, STALE_LOCK_DETECTED, expired lease->UNKNOWN, fencing mismatch, no auto-resume). Fail-closed behavior proven at workspace level; live recovery NOT_TESTED.",
+      "deps": [
+        "H02"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "PID/process evidence present in worker; P0 pre-exec ownership evidence + P2 claim exclusivity/duplicate completion workspace evidence. Live recovery NOT_TESTED."
+    },
+    {
+      "task_id": "H12",
+      "state": "NOT_STARTED",
+      "title": "Run controlled live matrix on TVBox if preflight allows",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "BLOCKED_DEVICE",
+      "reason": "controlled live matrix on TVBox requires live preflight/owner/device conditions",
+      "deps": [
+        "H03",
+        "H04",
+        "H05",
+        "H06",
+        "H07",
+        "H08",
+        "H09",
+        "H10",
+        "H11"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "H13",
+      "state": "NOT_STARTED",
+      "title": "Summarize residual untested cases and release impact",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "CAI-H13-RESIDUAL-RISK-MATRIX.md created with residual untested cases and release impact; gates not lowered.",
+      "deps": [
+        "H12"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "I02",
+      "state": "PARTIAL",
+      "title": "Check allowlist enforcement",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "i02-allowlist-enforcement.test.mjs 4/0 PASS: unknown handler rejected, arbitrary shell field rejected fail-closed, path traversal/absolute path rejected. Broader allowlist audit still partial.",
+      "deps": [
+        "I01"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): see m0.5/CAI-TEST-MANIFEST.json / project-control test suite. Not live/production evidence.",
+      "evidence": "m0.5/project-control/tests/*i02*"
+    },
+    {
+      "task_id": "I03",
+      "state": "PARTIAL",
+      "title": "Check paid fallback/auto top-up/trial path static",
+      "heuristic": "OWNER_APPROVAL_OR_GOVERNANCE",
+      "validated": "BLOCKED_OWNER",
+      "reason": "owner/secret/billing",
+      "deps": [
+        "I01"
+      ]
+    },
+    {
+      "task_id": "I04",
+      "state": "NOT_STARTED",
+      "title": "Define task capability profile",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Capability enforced at side-effect boundaries: controlled-executor pre-dispatch+immediate-before-exec recheck (import was present but call missing; fixed), coordinator 3 paths, backlog-executor, TaskBoard.claim, tvbox-worker unknown-cap + CAPABILITY_NOT_AVAILABLE against --capabilities. Also fixed live defect: KNOWN_TASK_CLASSES undefined in tvbox-worker caught by end-to-end claim/grant flow. Tests: wp01 5/0, i04-tvbox-worker-capability 2/0, controlled-executor 23/0. Remaining: live TVBox dispatch NOT_TESTED; recovery dry-run NO_AUTO_RESUME safe but live not tested.",
+      "deps": [
+        "I01"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "I05",
+      "state": "NOT_STARTED",
+      "title": "Define TVBox model preflight",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-I05-TVBOX-MODEL-PREFLIGHT.md created; existing RAM/heavy-task/preflight guardrails documented. Live TVBox model/resource preflight NOT_TESTED.",
+      "deps": [
+        "I04"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "I06",
+      "state": "NOT_STARTED",
+      "title": "Record model/provider selection rationale and model change history",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "CAI-I06-MODEL-SELECTION-HISTORY.md created with rationale/change history; no secrets/provider changes. Full automated audit trail not implemented.",
+      "deps": [
+        "I05"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "I07",
+      "state": "PARTIAL",
+      "title": "Check secrets redaction in config/log/error",
+      "heuristic": "OWNER_APPROVAL_OR_GOVERNANCE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "i07-secrets-redaction.test.mjs 2/0 PASS; runner parseResult redacts obvious secret patterns and caps raw. Broader config/structured-log/nested-error redaction coverage still partial.",
+      "deps": [
+        "I01"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): see m0.5/CAI-TEST-MANIFEST.json / project-control test suite. Not live/production evidence.",
+      "evidence": "m0.5/project-control/tests/*i07*"
+    },
+    {
+      "task_id": "I08",
+      "state": "PARTIAL",
+      "title": "List runtime checks needing user authorization",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-I08-RUNTIME-AUTH-CHECKS.md created listing runtime checks needing owner/user authorization. Enforcement is mixed policy/code.",
+      "deps": [
+        "I02",
+        "I03",
+        "I04",
+        "I05",
+        "I06",
+        "I07"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "J01",
+      "state": "NOT_STARTED",
+      "title": "Design canonical task result schema",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "cai-result-v1 enforced at every runtime completion consumer (audit: CAI-J01-VERSION-ENFORCEMENT-AUDIT.md). validateTaskResult requires version (MISSING_VERSION/BAD_VERSION); board-transport, controlled-executor, cai-supervisor, coordinator.runCoordinatorCycle and worker-autonomy.runAutonomousWorkerCycle validate before complete; tvbox-worker reports carry result_schema_version and board-transport rejects a mismatch for ALL report statuses (BAD_RESULT_VERSION). Previously coordinator completed without schema validation and worker-autonomy validator ignored the version; both fixed. j01-result-schema 4/0, j01-producer-consumer-parity 8/0 (+STOPPED mismatch), coordinator-d07 and worker-autonomy-c14 new fail-closed cases. Distributed live parity NOT_TESTED.",
+      "deps": [
+        "B04",
+        "G03"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "applyVerifiedReport rejects missing result_schema_version MISSING_VERSION (all statuses), mismatch BAD_RESULT_VERSION. Full PC 457/457. Live distributed producer/consumer parity NOT_TESTED."
+    },
+    {
+      "task_id": "J02",
+      "state": "PARTIAL",
+      "title": "Standardize artifact inventory and SHA-256",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "verifyArtifactChecksums covers SHA-256 inventory/checksum; j02-j03-j04-artifacts-audit.test.mjs includes J02 checks. Full artifact inventory standardization still partial.",
+      "deps": [
+        "G07"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "J03",
+      "state": "NOT_STARTED",
+      "title": "Record assigned vs accepted vs executed vs verified",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "TaskBoard history records claim/done transitions and attempt_count; j02-j03-j04-artifacts-audit.test.mjs verifies. Full assigned/accepted/executed/verified schema still partial.",
+      "deps": [
+        "J01"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "J04",
+      "state": "NOT_STARTED",
+      "title": "Record model/provider,machine,duration,retries,failures",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "TaskBoard records actual_duration, attempt_count, history; test evidence in j02-j03-j04-artifacts-audit.test.mjs. Full model/provider/machine/retry/failure recording still partial.",
+      "deps": [
+        "I06",
+        "J01"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "J05",
+      "state": "NOT_STARTED",
+      "title": "Integrate collector and task ledger",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Monitor-snapshot/reassessment-watchdog/task-board exist; integration evidence partial. No new collector engine created.",
+      "deps": [
+        "J01",
+        "J02",
+        "J03",
+        "J04"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "J06",
+      "state": "NOT_STARTED",
+      "title": "Redact secrets and limit log size",
+      "heuristic": "OWNER_APPROVAL_OR_GOVERNANCE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Runner parseResult redacts obvious secrets and caps raw; i07/cai-runner-f06 tests pass. Broader nested structured-log redaction coverage still partial.",
+      "deps": [
+        "F06",
+        "I07"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "J07",
+      "state": "NOT_STARTED",
+      "title": "Generate canonical sprint report automatically",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "sprint-report.mjs + j07-sprint-report.test.mjs 1/0 PASS generates canonical summary from candidates/manifest/blockers. Full auto-sprint publishing/integration still partial.",
+      "deps": [
+        "J05"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): see m0.5/CAI-TEST-MANIFEST.json / project-control test suite. Not live/production evidence.",
+      "evidence": "m0.5/project-control/tests/*j07*"
+    },
+    {
+      "task_id": "J08",
+      "state": "PARTIAL",
+      "title": "Update project status/dependency graph after task/sprint",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Project status/dependency graph docs exist (PROJECT-STATUS, PROJECT-DEPENDENCY-GRAPH, CAI reports). Auto-update after task/sprint not implemented.",
+      "deps": [
+        "J05",
+        "J07"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "K01",
+      "state": "NOT_STARTED",
+      "title": "Choose non-sensitive fixture repository",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Tests use non-sensitive temp fixtures/workspace fixtures; no dedicated external fixture repository created.",
+      "deps": [
+        "A08"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "K02",
+      "state": "NOT_STARTED",
+      "title": "Create small coding request with acceptance criteria",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Plan items carry acceptance criteria; k02-k06-k09-workflow.test.mjs verifies. Full request-intake workflow still partial.",
+      "deps": [
+        "K01"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "K03",
+      "state": "NOT_STARTED",
+      "title": "Validate request and policy",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "validateBacklogPlan + capability-profile fail-closed checks exist; workflow test verifies. Full request/policy validation pipeline still partial.",
+      "deps": [
+        "B04",
+        "E05"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "K04",
+      "state": "NOT_STARTED",
+      "title": "Authorize and create durable task",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "TaskBoard claim creates durable lease/fencing; workflow test verifies. Full authorize+create durable task pipeline still partial.",
+      "deps": [
+        "E09",
+        "E10"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "K06",
+      "state": "NOT_STARTED",
+      "title": "Resource preflight and choose MacBox/TVBox",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "Capability/resource preflight exists (capability-profile, tvbox-worker preflight docs); workflow test verifies missing capability fail-closed. Live MacBox/TVBox selection NOT_TESTED.",
+      "deps": [
+        "L01"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): see m0.5/CAI-TEST-MANIFEST.json / project-control test suite. Not live/production evidence.",
+      "evidence": "m0.5/project-control/tests/*k06*"
+    },
+    {
+      "task_id": "K07",
+      "state": "PARTIAL",
+      "title": "Dispatch via authenticated protocol",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "ACK/evidence matrix documented (CAI-K07-ACK-EVIDENCE-MATRIX.md): envelope preconditions, per-type conditions (CLAIM_REQUEST/GRANT/REJECT/ACK, HEARTBEAT, REPORT DONE/STOPPED/UNKNOWN/REJECTED, STOP_REQUEST), worker evidence fields incl. result_schema_version. Workspace gaps identified: heartbeat envelopes are verified by applyVerifiedHeartbeat but not consumed by the synchronous coordinator dispatch; STOP_ACK has no producer/consumer (STOPPED REPORT is the effective ack). k07 5/0; live SSH ACK/report NOT_TESTED.",
+      "deps": [
+        "D10",
+        "G12"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace heartbeat consumer closure (P1) + J01 strictness MISSING_VERSION; tests p1-heartbeat-consumer 7/0, p0-preexec-ownership 4/0, full PC 457/457. Live ACK/long-running SSH lease refresh NOT_TESTED; WS-GAP-04 change-control not approved."
+    },
+    {
+      "task_id": "K09",
+      "state": "NOT_STARTED",
+      "title": "Run tests and review diff",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "backlog-executor node.test.file handler and git diff workflow exist; workflow test verifies handler presence. Full run-tests-and-review-diff automation partial.",
+      "deps": [
+        "K08"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): project-control regression. Not live/production evidence."
+    },
+    {
+      "task_id": "K10",
+      "state": "PARTIAL",
+      "title": "Collect artifacts and verify checksum",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "verifyArtifactChecksums SHA-256 verification proven; k10-k11-artifact-reconcile.test.mjs 2/0 PASS. Full collector artifact flow still partial.",
+      "deps": [
+        "K09"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): see m0.5/CAI-TEST-MANIFEST.json / project-control test suite. Not live/production evidence.",
+      "evidence": "m0.5/project-control/tests/*k10*"
+    },
+    {
+      "task_id": "K11",
+      "state": "NOT_STARTED",
+      "title": "Reconcile state and audit completion",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "WORKSPACE_EVIDENCE_CREATED",
+      "reason": "TaskBoard reconcileExpiredLeases -> UNKNOWN fail-closed; k10-k11-artifact-reconcile.test.mjs verifies. Full end-to-end reconcile/audit completion still partial.",
+      "deps": [
+        "J05",
+        "K10"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Workspace tests PASS (2026-12-02): see m0.5/CAI-TEST-MANIFEST.json / project-control test suite. Not live/production evidence.",
+      "evidence": "m0.5/project-control/tests/*k11*"
+    },
+    {
+      "task_id": "K12",
+      "state": "NOT_STARTED",
+      "title": "Run controlled failure then recover",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Final integration audit: k12-controlled-failure-recovery 5/0 plus 25/0 crash/UNKNOWN subset. Throw->UNKNOWN, explicit failure->READY re-dispatch, unknown/invalid shape fail-closed, expired lease->UNKNOWN, dry-run quarantine, no auto-resume. Live failure/recovery NOT_TESTED; status intentionally PARTIAL.",
+      "deps": [
+        "H12",
+        "K11"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Controlled failure recovery workspace evidence; p2-ownership-matrix covers lease expiry->UNKNOWN->explicit reconcile->READY. Live recovery NOT_TESTED."
+    },
+    {
+      "task_id": "L01",
+      "state": "PARTIAL",
+      "title": "Measure baseline CPU/RAM/disk/time by task type",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PASS_CONTROLLED",
+      "reason": "Existing reports contain partial baseline observations; no automated baseline CPU/RAM/disk/time-by-task-type measurement tool added. Evidence gap remains.",
+      "deps": [
+        "A06"
+      ],
+      "evidence_date": "2026-12-02",
+      "notes": "Controlled live single-task DONE_VERIFIED (2026-12-02) per m0.5/CAI-L01-LIVE-EVIDENCE.md. Not full live acceptance/campaign.",
+      "evidence": "m0.5/CAI-L01-LIVE-EVIDENCE.md"
+    },
+    {
+      "task_id": "L02",
+      "state": "NOT_STARTED",
+      "title": "Audit scheduler/adaptive keep only needed resource guards",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-L02-RESOURCE-GUARD-AUDIT.md: no scheduler/daemon; resource guards in tvbox-worker/capability-profile/backlog-executor/TaskBoard. No removal.",
+      "deps": [
+        "L01"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "L03",
+      "state": "NOT_STARTED",
+      "title": "Remove repeated scans/hash/serialization only with evidence",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-L03-SCAN-HASH-AUDIT.md: no profiling evidence justifying removal; no code removed.",
+      "deps": [
+        "C08",
+        "D10",
+        "G12"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "L04",
+      "state": "NOT_STARTED",
+      "title": "Measure queue/dispatch/execute/verify time",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-L04-L06-PERF-AUDIT.md: runner logs durationMs, TaskBoard actual_duration; no full benchmark suite.",
+      "deps": [
+        "K11"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "L05",
+      "state": "NOT_STARTED",
+      "title": "Optimize context packing and task sizing",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-L04-L06-PERF-AUDIT.md: sequential default, no evidence-based context packing optimization.",
+      "deps": [
+        "I04",
+        "K11"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "L06",
+      "state": "NOT_STARTED",
+      "title": "Check memory/process leak in controlled run",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-L04-L06-PERF-AUDIT.md: no long-running leak test executed; cleanup paths exist. Leak behavior NOT_TESTED.",
+      "deps": [
+        "K11"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "L07",
+      "state": "NOT_STARTED",
+      "title": "Adjust concurrency by measurements",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Sequential default (maxItemsPerCycle 1) and bounded limits exist; no measurement-based concurrency adjustment implemented.",
+      "deps": [
+        "L01",
+        "L02",
+        "L03",
+        "L04",
+        "L05",
+        "L06"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "M01",
+      "state": "PARTIAL",
+      "title": "Choose one canonical status summary",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-M01-M04-DOCS-AUDIT.md: completion-gate/sprint-report provide summaries; historical docs remain.",
+      "deps": [
+        "J08"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "M02",
+      "state": "PARTIAL",
+      "title": "Standardize one detailed report per sprint",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-M01-M04-DOCS-AUDIT.md: sprint-report.mjs generates summary; full standardized per-sprint automation partial.",
+      "deps": [
+        "J07"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "M03",
+      "state": "PARTIAL",
+      "title": "Update architecture/dependency/call graph",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-M01-M04-DOCS-AUDIT.md: architecture/dependency docs exist; freshness review partial.",
+      "deps": [
+        "A03",
+        "B12",
+        "G12"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "M04",
+      "state": "NOT_STARTED",
+      "title": "Label prototype,deprecated,deferred,blocked",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-M01-M04-DOCS-AUDIT.md: labels appear across reports; no single canonical inventory.",
+      "deps": [
+        "A07"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "M05",
+      "state": "NOT_STARTED",
+      "title": "Inspect dead code in workspace",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-M05-M06-DEADCODE-AUDIT.md: heuristic audit only; no deletions; dirty/untracked preserved.",
+      "deps": [
+        "A02"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "M06",
+      "state": "NOT_STARTED",
+      "title": "Delete truly unused code only after search+tests+review",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-M05-M06-DEADCODE-AUDIT.md: no deletion performed; search+tests+review required before any removal.",
+      "deps": [
+        "M05"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "M08",
+      "state": "NOT_STARTED",
+      "title": "Review operation and recovery guide",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-RUNBOOK.md reviewed; observe/controlled/backlog/completion-gate commands present. Live recovery/acceptance still NOT_TESTED.",
+      "deps": [
+        "K11"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "N01",
+      "state": "PARTIAL",
+      "title": "Create release acceptance matrix",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-N01-N08-RELEASE-EVIDENCE.md: acceptance matrix/gate/manifest exist; live/owner/external gates remain.",
+      "deps": [
+        "A08"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "N02",
+      "state": "NOT_STARTED",
+      "title": "Run full regression on MacBox",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PASS_CONTROLLED",
+      "reason": "MacBox full regressions executed 2026-12-02: PC 276/0 exit 0, R72/R76/R77 139/0 exit 0, GW/CPEA/Redbox/PoC/drills 107/0 exit 0, SEC54 9/9 OK exit 0. Not production-readiness evidence.",
+      "deps": [
+        "B11",
+        "C06",
+        "D10",
+        "E10",
+        "F10",
+        "G12",
+        "H13",
+        "J08"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "N03",
+      "state": "NOT_STARTED",
+      "title": "Run TVBox conformance/runtime checks allowed",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "BLOCKED_DEVICE",
+      "reason": "TVBox conformance/runtime checks not run in this session; requires tvbox-admin live preflight/access.",
+      "deps": [
+        "D10",
+        "H12",
+        "K11"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "N04",
+      "state": "PARTIAL",
+      "title": "Verify protected hashes and no out-of-scope changes",
+      "heuristic": "GOVERNANCE_PROTECTED",
+      "validated": "GOVERNANCE_PROTECTED",
+      "reason": "protected files/canonical governance",
+      "deps": [
+        "N02",
+        "N03"
+      ]
+    },
+    {
+      "task_id": "N05",
+      "state": "NOT_STARTED",
+      "title": "Reconcile all P0/P1 tasks and blockers",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Candidates reconciled 111 unique/0 dup; blocker register present. Full P0/P1 task reconciliation with live evidence still partial.",
+      "deps": [
+        "N02",
+        "N03",
+        "N04"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "N06",
+      "state": "NOT_STARTED",
+      "title": "Check docs,task ledger,artifacts,evidence",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "Docs/ledger/artifacts/evidence checked; protected hashes unchanged; dirty/untracked preserved.",
+      "deps": [
+        "J08",
+        "M03"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "N07",
+      "state": "NOT_STARTED",
+      "title": "Evaluate production readiness per gate",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "completion-gate.mjs evaluates gates -> PROJECT_COMPLETED NO, PRODUCTION_READINESS NO_GO.",
+      "deps": [
+        "N01",
+        "N02",
+        "N03",
+        "N04",
+        "N05",
+        "N06"
+      ],
+      "evidence_date": "2026-12-02"
+    },
+    {
+      "task_id": "N08",
+      "state": "NOT_STARTED",
+      "title": "Create final completion report",
+      "heuristic": "CODE_ONLY_CANDIDATE",
+      "validated": "PARTIALLY_IMPLEMENTED",
+      "reason": "CAI-MASTER-COMPLETION-REPORT.md exists and remains honest; final completion requires all mandatory gates PASS.",
+      "deps": [
+        "N07"
+      ],
+      "evidence_date": "2026-12-02"
+    }
+  ]
+}

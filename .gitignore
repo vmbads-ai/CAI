@@ -1,0 +1,151 @@
+.playwright-mcp/
+
+# LiteLLM Proxy - sensitive config
+.env
+config.yaml
+
+# Virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+m0.5/r77-distributed/secrets/
+
+# CAI backlog runtime evidence (node.test.file logs) — never commit
+.cai-backlog-evidence/
+
+# Node modules (reinstall from package-lock.json if needed)
+node_modules/
+
+# Local backup copies created alongside sources — never commit
+*.bak-*
+
+# Test fixture leftovers under the workspace root (cleaned after runs; never commit)
+.ws44-test-evidence-*/
+.ws46-tmp-*/
+.ws47-state-*/
+.ws49-state-*/
+.ws559-state-*/
+.ws565-fixture-*/
+.ws566-fixture-*/
+.ws567-fixture-*/
+.ws569-fixture-*/
+.ws570-fixture-*/
+.ws571-smoke-*/
+.ws584-copy-*/
+.ws586-smoke-*/
+.ws588-smoke-*/
+
+# Large local model weights and archives (multi-GB, not source)
+*.gguf
+*.zip
+*.tar.gz
+
+# Protected operational state — never commit, exact repo paths only (WS610)
+# Canonical ledger + its backups/checkpoint beside it
+/m0.5/project-control/TASK-LEDGER.json
+/m0.5/project-control/TASK-LEDGER.json.bak*
+/m0.5/project-control/TASK-LEDGER.json.checkpoint.json
+# Protected broker lock/wal (live in approval-broker/src; project-control
+# variants guarded as well so a stray copy can never be staged either)
+/m0.5/approval-broker/src/lock.js
+/m0.5/approval-broker/src/lock.js.bak*
+/m0.5/approval-broker/src/wal.js
+/m0.5/approval-broker/src/wal.js.bak*
+/m0.5/project-control/lock.js
+/m0.5/project-control/lock.js.bak*
+/m0.5/project-control/wal.js
+/m0.5/project-control/wal.js.bak*
+# Operational ledger copies under dryrun workspaces and snapshot/sprint areas
+/m0.5/project-control/dryrun-*/TASK-LEDGER.*
+/m0.5/project-control/migration-dry-run/TASK-LEDGER.*
+/m0.5/project-control/snapshots/TASK-LEDGER.*
+/m0.5/sprints/*/TASK-LEDGER.json
+/m0.5/sprints/*/TASK-LEDGER.json.bak*
+# Protected lock/wal copies inside extracted historical trees (r64-r70)
+# (path mirrors the canonical approval-broker/src layout by construction)
+/m0.5/r64/**/approval-broker/src/lock.js
+/m0.5/r64/**/approval-broker/src/wal.js
+/m0.5/r65/**/approval-broker/src/lock.js
+/m0.5/r65/**/approval-broker/src/wal.js
+/m0.5/r66/**/approval-broker/src/lock.js
+/m0.5/r66/**/approval-broker/src/wal.js
+/m0.5/r69/**/approval-broker/src/lock.js
+/m0.5/r69/**/approval-broker/src/wal.js
+/m0.5/r70/**/approval-broker/src/lock.js
+/m0.5/r70/**/approval-broker/src/wal.js
+
+# WS733/734: experiment/runtime trees — never commit (Owner-approved 2026-12-15)
+/m0.5/r47-isolated-profile/
+/m0.5/r48-local/
+/m0.5/r49/
+/m0.5/r50/
+/m0.5/r51/
+/m0.5/r52/
+/m0.5/r53/
+/m0.5/r54/
+/m0.5/r55/
+/m0.5/r56/
+/m0.5/r57/
+/m0.5/r58/
+/m0.5/r59/
+/m0.5/r60/
+/m0.5/r61/
+/m0.5/r62/
+/m0.5/r63/
+/m0.5/r64/
+/m0.5/r65/
+/m0.5/r66/
+/m0.5/r67/
+/m0.5/r69/
+/m0.5/r70/
+/m0.5/r71/
+/m0.5/r72-distributed/
+/m0.5/r73-distributed/
+/m0.5/r74-distributed/
+/m0.5/r75-distributed/
+/m0.5/r76-distributed/
+/m0.5/r77-distributed/
+/cai-work-436-benchmark/logs/
+
+# CAI runtime state/reports/archives — local evidence, never commit
+/m0.5/project-control/supervisor-state/
+/m0.5/project-control/archives/
+/m0.5/project-control/reports/
+/m0.5/reports/
+
+# Local OpenCode provider config (env-referenced keys, machine-local)
+/opencode.json
+
+# WS774 vendor-model-fallback: tracked source/config only; runtime state,
+# logs, learned profiles and backups stay local (never commit).
+/vendor-model-fallback/*.bak
+/vendor-model-fallback/model-fallback.log
+/vendor-model-fallback/status.json
+/vendor-model-fallback/model-profiles.json
+
+# WS780 agy bridge runtime/staging — local only, never commit (source: tools/agy-bridge/)
+/.cai-agy/
+/.cai-agy-bridge/
+
+# May ao kiem thu Linux sach (WS826), khong commit anh dia
+.cai-vm/
+
+# WS846 beta kin: chan lo secret khi moi nguoi thu (chi .env.example mau duoc track)
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+.npmrc
+.netrc
+# WS901: so/cach ly vong doi file trong repo, khong commit
+/.cai-repo-lifecycle/
+
+# WS919 Obscura binary local (khong commit)
+/.local-tools/

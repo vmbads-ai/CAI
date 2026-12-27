@@ -1,0 +1,34 @@
+{
+  "ref": "llama-local/llama3.2-1b-instruct-q4_0",
+  "provider": "llama-local",
+  "model_id": "llama3.2-1b-instruct-q4_0",
+  "alias": {
+    "config_key": "llama3.2-1b-instruct-q4_0",
+    "config_modelID": "llama3.2:1b-instruct-q4_0",
+    "runtime_model_id": "llama3.2:1b-instruct-q4_0",
+    "profile": "fast"
+  },
+  "display_name": "Llama 3.2 1B Q4_0 fast (local)",
+  "context_limit": 6144,
+  "output_limit": 1024,
+  "tool_calling_declared": true,
+  "input_modalities": [
+    "text"
+  ],
+  "cost_status": "FREE",
+  "cost_source": "local-provider-config:local-runtime",
+  "version": "sha256-b98b382ad8598741",
+  "version_status": "VERIFIED_ARTIFACT_DIGEST",
+  "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+  "artifact": {
+    "path": "/home/user/.local/share/ollama-models/blobs/sha256-b98b382ad8598741921dd8fe72c0dbf59af0f93c1916ce848939d710dfdba81d",
+    "sha256": "b98b382ad8598741921dd8fe72c0dbf59af0f93c1916ce848939d710dfdba81d",
+    "bytes": 770928448,
+    "blob_name_digest": "b98b382ad8598741921dd8fe72c0dbf59af0f93c1916ce848939d710dfdba81d",
+    "digest_matches_blob_name": true,
+    "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+  },
+  "checked_at": "2026-12-12T00:00:00.000Z",
+  "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+  "evidence_file": "evidence/llama-local-llama3.2-1b-instruct-q4_0.identity.json"
+}

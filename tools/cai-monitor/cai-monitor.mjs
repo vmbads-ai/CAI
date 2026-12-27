@@ -1,0 +1,1643 @@
+#!/usr/bin/env node
+// CAI local monitor (WS783): loopback-only, read-only, no secrets.
+import http from 'node:http';
+import net from 'node:net';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { firstRunSteps, consentScreen, COMMON_TASKS, evaluateVoiceCorpus } from '../../m0.5/project-control/product-onboarding.mjs';
+// WS849: lazy-import module san pham nang. Do that: import tinh 16 module
+// ton ~178ms CPU (node tran ~50ms, onboarding chi ~5ms nen giu tinh cho
+// renderStartHtml dong bo); duoi CPUQuota 10% (100ms CPU/giay) boot-toi-
+// listen 3,4-5,8s. Nay chi nap module khi route tuong ung duoc goi lan
+// dau (single-flight qua promise cache), listen khong cho module nao.
+const lazyModule = (spec) => { let pending = null; return () => pending ??= import(spec); };
+const loadTrust = lazyModule('../../m0.5/project-control/product-trust.mjs');
+const loadDrill = lazyModule('../../m0.5/project-control/product-drill.mjs');
+const loadSample = lazyModule('../../m0.5/project-control/product-sample-task.mjs');
+const loadLauncher = lazyModule('../../m0.5/project-control/product-launcher.mjs');
+const loadDesktop = lazyModule('../../m0.5/project-control/product-desktop-summon.mjs');
+const loadBetaAudit = lazyModule('../../m0.5/project-control/product-beta-audit.mjs');
+const loadLinuxBeta = lazyModule('../../m0.5/project-control/product-linux-beta.mjs');
+const loadFreeTask = lazyModule('../../m0.5/project-control/product-free-task.mjs');
+const loadResilience = lazyModule('../../m0.5/project-control/product-resilience.mjs');
+const loadRealWork = lazyModule('../../m0.5/project-control/product-real-work.mjs');
+const loadKb = lazyModule('../../m0.5/project-control/product-kb-access.mjs');
+const loadPersonality = lazyModule('../../m0.5/project-control/product-personality.mjs');
+const loadVoice = lazyModule('../../m0.5/project-control/product-voice-native.mjs');
+const loadVieneu = lazyModule('../../m0.5/project-control/product-vieneu-tts.mjs');
+const loadTts = lazyModule('../../m0.5/project-control/product-tts-engines.mjs');
+const loadStory = lazyModule('../../m0.5/project-control/product-story-cast.mjs');
+const loadReader = lazyModule('../../m0.5/project-control/product-story-reader.mjs');
+const loadDispatch = lazyModule('../../m0.5/project-control/local-task-dispatch.mjs');
+const loadMachine = lazyModule('../../m0.5/project-control/product-machine-operator.mjs');
+const loadKeyEntry = lazyModule('../../m0.5/project-control/product-key-entry.mjs');
+const loadFreeProviders = lazyModule('../../m0.5/project-control/product-free-providers.mjs');
+const loadNoReg = lazyModule('../../m0.5/project-control/product-noreg-providers.mjs');
+const loadProviderAttributes = lazyModule('../../m0.5/project-control/product-provider-attributes.mjs');
+const loadLessons = lazyModule('../../m0.5/project-control/product-lessons-vault.mjs');
+const loadServiceCatalog = lazyModule('../../m0.5/project-control/product-service-catalog.mjs');
+import os from 'node:os';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
+
+export const STATUS_STATES = ['idle', 'running', 'blocked', 'done', 'off'];
+export const STATE_LIGHT = { idle: 'green', running: 'yellow', blocked: 'red', done: 'green', off: 'gray' };
+
+export function redact(text) {
+  // WS855: dong bo mau secret (canary/AKIA/AIza/hf/glpat/JWT/mat-khau-la).
+  return String(text ?? '')
+    .replace(/(api[_-]?key|token|secret|password|authorization)\s*[:=]\s*\S+/gi, '$1=[redacted]')
+    .replace(/((?:password|mat[_ ]?khau|mật khẩu)\s+(?:la|là|is)\s+)\S+/gi, '$1[redacted]')
+    .replace(/\b(?:sk|ghp|github_pat|xox[baprs])[-_][A-Za-z0-9_-]{8,}\b/g, '[redacted]')
+    .replace(/\bCANARY[-_][A-Za-z0-9_-]+\b/gi, '[redacted]')
+    .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, '[redacted]')
+    .replace(/\bAIza[A-Za-z0-9_-]{20,}\b/g, '[redacted]')
+    .replace(/\b(?:hf|glpat|npm|pypi)[-_][A-Za-z0-9_-]{16,}\b/gi, '[redacted]')
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
+    .slice(0, 200);
+}
+
+// WS855 (P0/P1 do that): truoc day chi 2 route kiem Origin, Host khong
+// kiem o dau -> trang web la POST simple-request (text/plain, khong
+// preflight) goi duoc free-task/organize/history-delete/personality/
+// forget-speaker (CSRF), va DNS rebinding (ten mien la tro ve 127.0.0.1)
+// doc/ghi duoc moi API vi trinh duyet coi la cung nguon. Nay mot cong
+// chung: Host phai la loopback (chan rebinding moi route ke ca GET doc
+// lich su), Origin neu co phai loopback, Sec-Fetch-Site neu co phai
+// same-origin/none (chan ca GET cross-site kich probe/prune). Client
+// khong phai trinh duyet tren may (curl/test, khong Origin/Sec-Fetch)
+// van dung duoc nhu cu mien Host loopback.
+const LOOPBACK_HOST_RE = /^(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?$/i;
+const LOOPBACK_ORIGIN_RE = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?$/i;
+export function monitorRequestGate(req) {
+  const host = String(req.headers?.host ?? '');
+  if (!LOOPBACK_HOST_RE.test(host)) return { ok: false, reason: 'HOST_NOT_LOOPBACK' };
+  const origin = String(req.headers?.origin ?? '');
+  if (origin && !LOOPBACK_ORIGIN_RE.test(origin)) return { ok: false, reason: 'ORIGIN_NOT_LOOPBACK' };
+  const site = String(req.headers?.['sec-fetch-site'] ?? '').toLowerCase();
+  if (site && site !== 'same-origin' && site !== 'none') return { ok: false, reason: 'CROSS_SITE' };
+  return { ok: true };
+}
+
+// WS794: writer nguyen tu cho .cai-agy/monitor-status.json (EXTEND monitor,
+// khong module moi). Chi ghi truong da biet, redact, heartbeat tu dong;
+// thu muc khong ghi duoc (ACL) -> bao loi ro, khong gia thanh cong.
+export function writeMonitorStatus(root, status = {}, deps = {}) {
+  const state = STATUS_STATES.includes(status.state) ? status.state : null;
+  if (!state) return { ok: false, reason: 'STATE_INVALID' };
+  const now = deps.now ?? new Date();
+  const clean = {
+    state,
+    task: redact(status.task ?? ''),
+    model: redact(status.model ?? ''),
+    percent: typeof status.percent === 'number' ? Math.min(100, Math.max(0, status.percent)) : null,
+    heartbeat_at: now.toISOString(),
+    blocker: redact(status.blocker ?? ''),
+    last_error: redact(status.last_error ?? ''),
+    ci: redact(status.ci ?? ''),
+    // WS855: trace/task id truoc day luu nguyen van (canary lot vao file).
+    trace_id: typeof status.trace_id === 'string' ? redact(status.trace_id).slice(0, 128) : null,
+    task_id: typeof status.task_id === 'string' ? redact(status.task_id).slice(0, 128) : null,
+  };
+  const dir = path.join(root, '.cai-agy');
+  const file = path.join(dir, 'monitor-status.json');
+  const tmp = path.join(dir, `.monitor-status.${process.pid}.${crypto.randomUUID().slice(0, 8)}.tmp`);
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    try { fs.chmodSync(dir, 0o700); } catch { /* fs khong ho tro quyen */ }
+    fs.writeFileSync(tmp, JSON.stringify(clean) + '\n', { mode: 0o600 });
+    fs.renameSync(tmp, file);
+    return { ok: true, file, status: clean };
+  } catch (e) {
+    try { fs.rmSync(tmp, { force: true }); } catch { /* ignore */ }
+    return { ok: false, reason: e.code === 'EACCES' || e.code === 'EPERM' ? 'ACL_NOT_WRITABLE' : String(e.code || 'WRITE_FAILED') };
+  }
+}
+
+export function deriveState({ taskStatus, heartbeatAgeSec, servicesOk }) {
+  if (taskStatus === 'blocked') return 'blocked';
+  if (taskStatus === 'running' && heartbeatAgeSec != null && heartbeatAgeSec <= 120) return 'running';
+  if (taskStatus === 'done' && heartbeatAgeSec != null && heartbeatAgeSec <= 3600) return 'done';
+  if (!servicesOk) return 'off';
+  return 'idle';
+}
+
+function run(cmd, args, timeout = 4000) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { timeout }, (err, stdout) => resolve(err ? null : String(stdout).trim()));
+  });
+}
+// WS838: nhu run nhung giu stdout khi lenh tra ma loi (systemctl is-active
+// nhieu dich vu: mot dich vu tat thi ma loi nhung dong trang thai van dung).
+function runOut(cmd, args, timeout = 4000) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { timeout }, (err, stdout) => resolve(stdout ? String(stdout).trim() : null));
+  });
+}
+function httpOk(url, timeout = 3000) {
+  return new Promise((resolve) => {
+    const req = http.get(url, { timeout }, (res) => { res.resume(); resolve(res.statusCode >= 200 && res.statusCode < 500); });
+    req.on('timeout', () => { req.destroy(); resolve(false); });
+    req.on('error', () => resolve(false));
+  });
+}
+function tcpOk(port, timeout = 2000) {
+  return new Promise((resolve) => {
+    const sock = net.connect({ host: '127.0.0.1', port });
+    sock.setTimeout(timeout);
+    sock.once('connect', () => { sock.destroy(); resolve(true); });
+    sock.once('timeout', () => { sock.destroy(); resolve(false); });
+    sock.once('error', () => resolve(false));
+  });
+}
+
+// WS838: cache probe dat (git status tren repo lon + dich vu) 30s.
+// Goc cham: git status nguoi + gioi han CPU 10% cua monitor cham timeout
+// 4s (dirty=null). Heartbeat/task/trial-prune van doc tuoi moi lan;
+// ket qua ghi ro probes_cached + tuoi de khong gia la so moi nhat.
+// Test tiem deps thi khong dung cache (tat dinh).
+const statusProbeCache = new Map();
+// WS848: mot luot probe tai mot thoi diem cho moi root (single-flight).
+// Do that duoi CPUQuota 10%: prewarm luc khoi dong + request dau tien
+// cung probe trung nhau -> git status cham timeout 6s, dirty=null,
+// /api/status nguoi 7,37s. Nay request dau tien dung chung luot probe
+// cua prewarm thay vi spawn them bo tien trinh tranh quota CPU.
+const statusProbeInFlight = new Map();
+// WS848: cache probe ben qua restart (.cai-agy/status-probes.json, da
+// gitignore). Monitor restart thi tra ngay so do lan truoc kem tuoi that
+// (probes_age_ms) + lam moi o nen, thay vi bat cho probe nguoi duoi quota.
+// head/branch/task/CI van doc tuoi tu file moi lan; chi dirty/dich vu la
+// so do co ghi tuoi, dung semantics stale-while-revalidate cua WS838.
+export function probeCacheFileFor(root) {
+  return path.join(root, '.cai-agy', 'status-probes.json');
+}
+function loadPersistedProbes(file) {
+  try {
+    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!j || typeof j.at !== 'number' || !Array.isArray(j.values)
+      || j.values.length !== 8 || typeof j.values[2] !== 'number') return null;
+    return { at: j.at, values: j.values, refreshing: false, persisted: true };
+  } catch { return null; }
+}
+function savePersistedProbes(file, at, values) {
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    const tmp = file + '.' + process.pid + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify({ at, values }), { mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } catch { /* cache ben la toi uu, loi ghi khong duoc lam hong status */ }
+}
+// WS838: doc head/branch tu file .git thay vi spawn git hai lan.
+// Duoi quota CPU 10% moi spawn ton ~20-40ms CPU cua tien trinh con +
+// node, cong don khien git status cham timeout. Doc file la chinh xac
+// nhu rev-parse cho checkout thuong (ke ca worktree .git la file);
+// khong doc duoc thi tra null de caller fallback spawn git nhu cu.
+export function readGitHeadBranch(root) {
+  try {
+    let gitDir = path.join(root, '.git');
+    const st = fs.statSync(gitDir);
+    if (st.isFile()) {
+      const m = /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(gitDir, 'utf8'));
+      if (!m) return null;
+      gitDir = path.resolve(root, m[1].trim());
+    }
+    const headRaw = fs.readFileSync(path.join(gitDir, 'HEAD'), 'utf8').trim();
+    const ref = /^ref:\s*(refs\/heads\/.+)$/.exec(headRaw)?.[1] ?? null;
+    if (!ref) {
+      return /^[0-9a-f]{40}$/.test(headRaw)
+        ? { head: headRaw.slice(0, 8), branch: 'HEAD' } : null;
+    }
+    const branch = ref.replace('refs/heads/', '');
+    // Worktree: ref chung nam o commondir.
+    let commonDir = gitDir;
+    try {
+      const cd = fs.readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim();
+      commonDir = path.resolve(gitDir, cd);
+    } catch { /* checkout thuong */ }
+    let sha = null;
+    try { sha = fs.readFileSync(path.join(commonDir, ref), 'utf8').trim(); } catch { /* packed */ }
+    if (!sha) {
+      const packed = fs.readFileSync(path.join(commonDir, 'packed-refs'), 'utf8');
+      for (const line of packed.split('\n')) {
+        const [h, r] = line.trim().split(/\s+/);
+        if (r === ref) { sha = h; break; }
+      }
+    }
+    return sha && /^[0-9a-f]{40}$/.test(sha) ? { head: sha.slice(0, 8), branch } : null;
+  } catch { return null; }
+}
+
+const trialPruneState = new Map();
+function takeTrialPruneResult(root) {
+  const st = trialPruneState.get(root);
+  if (!st || !st.result.length) return [];
+  const out = st.result; st.result = []; return out;
+}
+function scheduleTrialPrune(root, delayMs, nowMs) {
+  let st = trialPruneState.get(root);
+  if (!st) { st = { pending: false, result: [] }; trialPruneState.set(root, st); }
+  if (st.pending) return;
+  st.pending = true;
+  const timer = setTimeout(() => {
+    loadDispatch()
+      .then((m) => { st.result = m.pruneExpiredTrialConfigFile(path.join(root, 'opencode.json'), nowMs).removed ?? []; })
+      .catch(() => { /* prune loi thi lan collect sau thu lai */ })
+      .finally(() => { st.pending = false; });
+  }, Math.max(0, delayMs));
+  timer.unref?.();
+}
+
+export async function collectStatus(root, deps = {}) {
+  const injected0 = ['head','branch','dirty','docker','tailscale','sshd','freellmapi','opencode']
+    .some((k) => deps[k] !== undefined);
+  if (!injected0 && !deps._refresh && (deps.probeCacheTtlMs ?? 120000) > 0) {
+    const flying = statusProbeInFlight.get(root);
+    if (flying) return flying;
+    const p = collectStatusInner(root, deps)
+      .finally(() => { if (statusProbeInFlight.get(root) === p) statusProbeInFlight.delete(root); });
+    statusProbeInFlight.set(root, p);
+    return p;
+  }
+  return collectStatusInner(root, deps);
+}
+
+async function collectStatusInner(root, deps = {}) {
+  const now = deps.now ?? new Date();
+  const readJson = deps.readJson ?? ((p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } });
+  const task = readJson(path.join(root, '.cai-agy', 'monitor-status.json')) ?? {};
+  let trialPruned = [];
+  if (deps.trialPrune) {
+    try { trialPruned = deps.trialPrune(path.join(root, 'opencode.json'), now.getTime()).removed ?? []; } catch { trialPruned = []; }
+  } else {
+    // WS849: prune trial can local-task-dispatch (161KB) — nap lazy o nen
+    // sau request dau, khong chan boot/status. Ket qua bao o lan status
+    // ke tiep (trial_pruned), van prune dinh ky moi lan collect nhu cu.
+    trialPruned = takeTrialPruneResult(root);
+    scheduleTrialPrune(root, deps.trialPruneDelayMs ?? 2000, now.getTime());
+  }
+  const heartbeat = task.heartbeat_at ? new Date(task.heartbeat_at) : null;
+  const heartbeatAgeSec = heartbeat && !Number.isNaN(heartbeat.getTime())
+    ? Math.max(0, Math.round((now - heartbeat) / 1000)) : null;
+  const injected = ['head','branch','dirty','docker','tailscale','sshd','freellmapi','opencode'].some((k) => deps[k] !== undefined);
+  const ttl = deps.probeCacheTtlMs ?? 120000;
+  const probeFile = deps.probeCacheFile === undefined ? probeCacheFileFor(root) : deps.probeCacheFile;
+  let probes = null; let probesCached = false; let probesAgeMs = 0;
+  if (!injected && ttl > 0) {
+    let hit = statusProbeCache.get(root);
+    if (!hit && probeFile) {
+      hit = loadPersistedProbes(probeFile);
+      if (hit) statusProbeCache.set(root, hit);
+    }
+    if (hit) {
+      // WS838 stale-while-revalidate: do that spawn git tu node duoi quota
+      // CPU 10% ton ~4,9s, nen khong bat nguoi dung cho probe. Cache cu
+      // tra ngay kem tuoi that, lam moi o nen (mot luot tai mot thoi diem).
+      probes = hit.values; probesCached = true; probesAgeMs = now.getTime() - hit.at;
+      // WS848: head/branch doc tuoi tu file .git (re, khong spawn) de so
+      // do cache khong bao head cu sau khi vua commit/pull; chi dirty va
+      // dich vu la so do co ghi tuoi.
+      const gf = readGitHeadBranch(root);
+      if (gf) probes = [gf.head, gf.branch, ...probes.slice(2)];
+      if ((probesAgeMs >= ttl || hit.persisted) && !hit.refreshing) {
+        hit.refreshing = true;
+        const doRefresh = () => collectStatus(root, { ...deps, now: new Date(), probeCacheTtlMs: 0, _refresh: true })
+          .catch(() => {}).finally(() => { hit.refreshing = false; });
+        // WS848: cache ben sau restart thi hoan lam moi 5s de request dau
+        // tien khong tranh quota CPU voi probe nen (do that: 490ms -> muc
+        // tieu <500ms nguoi sau khoi dong co du dia). Tuoi cache van ghi
+        // trung thuc trong luc cho.
+        if (hit.persisted) setTimeout(doRefresh, deps.persistedRefreshDelayMs ?? 5000);
+        else doRefresh();
+      }
+    }
+  }
+  if (!probes) {
+    // WS838: probe TUAN TU, khong song song. Do that duoi gioi han CPU
+    // 10% cua monitor: 8 tien trinh con tranh nhau quota khien git
+    // status (16ms thuong, 352ms duoi quota khi chay mot minh) cham
+    // timeout 1,8s dirty=null. Tuan tu + gop 3 systemctl thanh 1 lenh
+    // thi tong duoi 1s va dirty dem dung. Cache 120s o tren van giu.
+    // WS848: probe mang (cho mang, gan nhu khong ton CPU) chay chong len
+    // probe CPU tuan tu ben duoi, thay vi cong don thoi gian cho.
+    const freellmapiP = deps.freellmapi ?? httpOk('http://127.0.0.1:3001/');
+    const opencodeP = deps.opencode ?? tcpOk(49374);
+    const gitFiles = (deps.head === undefined && deps.branch === undefined)
+      ? readGitHeadBranch(root) : null;
+    const head = gitFiles?.head ?? await (deps.head ?? run('git', ['-C', root, 'rev-parse', '--short', 'HEAD']));
+    const branch = gitFiles?.branch ?? await (deps.branch ?? run('git', ['-C', root, 'rev-parse', '--abbrev-ref', 'HEAD']));
+    const dirtyRaw = deps.dirty !== undefined ? null
+      : await run('git', ['-C', root, 'status', '--porcelain'], 6000);
+    const dirty = deps.dirty !== undefined ? await deps.dirty
+      : (dirtyRaw == null ? null : dirtyRaw === '' ? 0 : dirtyRaw.split('\n').length);
+    let docker; let tailscale; let sshd;
+    if (deps.docker === undefined && deps.tailscale === undefined && deps.sshd === undefined) {
+      // WS848 fix: runOut giu stdout khi mot dich vu tat (ma loi) — truoc
+      // day run() tra null lam ca ba dich vu bao down du hai cai dang up.
+      const lines = String(await runOut('systemctl', ['is-active', 'docker', 'tailscaled', 'sshd']) ?? '').split('\n');
+      [docker, tailscale, sshd] = [lines[0] ?? null, lines[1] ?? null, lines[2] ?? null];
+    } else {
+      docker = await (deps.docker ?? run('systemctl', ['is-active', 'docker']));
+      tailscale = await (deps.tailscale ?? run('systemctl', ['is-active', 'tailscaled']));
+      sshd = await (deps.sshd ?? run('systemctl', ['is-active', 'sshd']));
+    }
+    const freellmapi = await freellmapiP;
+    const opencode = await opencodeP;
+    probes = [head, branch, dirty, docker, tailscale, sshd, freellmapi, opencode];
+    // WS838 fix: dirty=null (git status qua han khi tranh CPU voi prewarm)
+    // thi khong cache, de lan sau do lai thay vi giu "chua biet" 120s.
+    if (!injected && (ttl > 0 || deps._refresh) && probes[2] !== null) {
+      statusProbeCache.set(root, { at: now.getTime(), values: probes, refreshing: false });
+      if (probeFile) savePersistedProbes(probeFile, now.getTime(), probes);
+    }
+  }
+  const [head, branch, dirty, docker, tailscale, sshd, freellmapi, opencode] = probes;
+  let agyCalls = null; let agyLast = null;
+  try {
+    const lines = fs.readFileSync(path.join(root, '.cai-agy', 'telemetry.jsonl'), 'utf8').trim().split('\n').filter(Boolean);
+    agyCalls = lines.length;
+    const last = JSON.parse(lines[lines.length - 1]);
+    agyLast = last.ts ?? last.time ?? last.at ?? null;
+  } catch { /* quota aggregate unknown */ }
+  const services = {
+    freellmapi: freellmapi === true ? 'up' : 'down',
+    opencode: opencode === true ? 'up' : 'down',
+    docker: docker === 'active' ? 'up' : 'down',
+    tailscale: tailscale === 'active' ? 'up' : 'down',
+    ssh: sshd === 'active' ? 'up' : 'down',
+  };
+  const servicesOk = services.freellmapi === 'up' && services.docker === 'up' && services.tailscale === 'up';
+  const state = deriveState({ taskStatus: task.state, heartbeatAgeSec, servicesOk });
+  return {
+    measured_at: now.toISOString(), state, light: STATE_LIGHT[state],
+    task: redact(task.task ?? 'Không có task đang chạy'),
+    model: redact(task.model ?? '—'),
+    percent: typeof task.percent === 'number' ? Math.min(100, Math.max(0, task.percent)) : null,
+    heartbeat_at: heartbeat ? heartbeat.toISOString() : null,
+    heartbeat_age_sec: heartbeatAgeSec,
+    blocker: redact(task.blocker ?? ''), last_error: redact(task.last_error ?? ''),
+    trace_id: typeof task.trace_id === 'string' ? task.trace_id.slice(0, 128) : null,
+    task_id: typeof task.task_id === 'string' ? task.task_id.slice(0, 128) : null,
+    git: { head: head ?? 'unknown', branch: branch ?? 'unknown', dirty_files: dirty },
+    ci: redact(task.ci ?? 'unknown (xem Control Room/GitHub)'),
+    quota: { agy_bridge_calls: agyCalls, agy_last_call: agyLast, note: 'tổng hợp, không prompt/key' },
+    trial_pruned: trialPruned,
+    probes_cached: probesCached, probes_age_ms: probesAgeMs,
+    services,
+  };
+}
+
+export function renderHtml() {
+  return '<!doctype html><html lang="vi"><head><meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width,initial-scale=1"><title>CAI Monitor</title>'
+    + '<style>body{font-family:system-ui;margin:1rem;background:#111;color:#eee}.card{background:#1c1c1c;border-radius:12px;padding:1rem;margin:.6rem 0}'
+    + '.dot{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-2px;margin-right:.5rem}'
+    + '.green{background:#2ecc71}.yellow{background:#f1c40f}.red{background:#e74c3c}.gray{background:#888}'
+    + '.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem}small{color:#aaa}'
+    + 'a{color:#8ecbff}:focus-visible{outline:4px solid #f1c40f;outline-offset:2px}body{overflow-wrap:break-word}img{max-width:100%}</style></head>'
+    + '<body><main><h1>CAI Monitor</h1><p><a href="/bat-dau">Mở trang Bắt đầu của CAI</a></p>'
+    + '<div class="card" id="main" role="status" aria-live="polite">Đang đo…</div><div class="grid" id="svc" aria-live="polite"></div>'
+    + '<p role="status"><small>Chỉ loopback/Tailscale · không key/secret · tự cập nhật 30 giây · mặt xem chính: CAI Control Room</small></p></main>'
+    + '<script>async function tick(){try{const s=await(await fetch("/api/status")).json();'
+    + 'document.getElementById("main").innerHTML="<span class=\\"dot "+s.light+"\\"></span><b>"+s.state+"</b> — "+s.task'
+    + '+"<br>Model: "+s.model+" · Tiến độ: "+(s.percent??"—")+"%<br>Heartbeat: "+(s.heartbeat_at??"chưa có")'
+    + '+(s.heartbeat_age_sec!=null?" ("+s.heartbeat_age_sec+" giây trước)":"")'
+    + '+"<br>Blocker: "+(s.blocker||"không có")+"<br>Lỗi cuối: "+(s.last_error||"không có")'
+    + '+"<br>Git: "+s.git.branch+" "+s.git.head+" · bẩn "+(s.git.dirty_files??"?")+" file · CI: "+s.ci'
+    + '+"<br>Quota tổng hợp: agy bridge "+(s.quota.agy_bridge_calls??"?")+" lượt"'
+    + '+"<br><small>Đo lúc "+s.measured_at+(s.probes_cached?" · số đo máy cách đây "+Math.round(s.probes_age_ms/1000)+" giây, đang làm mới nền":" · số đo máy mới")+"</small>";'
+    + 'document.getElementById("svc").innerHTML=Object.entries(s.services).map(([k,v])=>'
+    + '"<div class=\\"card\\"><span class=\\"dot "+(v==="up"?"green":"gray")+"\\"></span>"+k+": "+v+"</div>").join("");'
+    + '}catch(e){document.getElementById("main").textContent="Không đo được: "+e}}'
+    + 'tick();setInterval(tick,30000);</script></body></html>';
+}
+
+
+// WS810 (HY-5/HY-6/HY-12): trang bat dau cho nguoi moi, chi loopback.
+// WS861 (Ethan 2026-12-25, thay quy dinh cu khong o nhap key): o nhap key
+// an, chi hien khi CAI co yeu cau dang cho; key gui thang vao may qua
+// loopback, luu env 600, khong log/hien lai. Du phong khi agent hop thoai
+// (tools/cai-key) chua cai/chua chay.
+// Micro bam-moi-nghe (Web Speech API cua trinh duyet/he dieu hanh), hien chu nghe duoc,
+// doc lai khi bat; khong nghe len thuong truc.
+export function renderStartHtml(platform = process.platform) {
+  const steps = firstRunSteps(['win32','darwin','linux'].includes(platform) ? platform : 'linux');
+  const consent = consentScreen('simple');
+  const esc = (t) => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const stepHtml = steps.map((s) => `<section class="card step" data-step="${s.step}"><h2>Bước ${s.step}/${s.total}: ${esc(s.title)}</h2>`
+    + `<p><b>Việc này để làm gì:</b> ${esc(s.purpose)}</p><p><b>Bạn cần làm:</b> ${esc(s.action)}</p>`
+    + `<p><b>Xong bạn sẽ thấy:</b> ${esc(s.expected)}</p><p><b>Nếu bị lỗi:</b> ${esc(s.ifError)}</p>`
+    + `</section>`).join('');
+  const tasks = COMMON_TASKS.map((t) => `<button class="task" type="button">${esc(t)}</button>`).join('');
+  return '<!doctype html><html lang="vi"><head><meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width,initial-scale=1"><title>CAI — Bắt đầu</title>'
+    + '<style>*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:#f7f7f5;color:#1a1d1c;font-size:1.1rem;line-height:1.55;overflow-wrap:break-word}'
+    + 'main{max-width:680px;margin:0 auto;padding:2.2rem 1rem 3rem}h1{font-size:1.05rem;letter-spacing:.35em;text-align:center;color:#0a7a5c;margin:0 0 1.6rem;font-weight:800}'
+    + '.hero{text-align:center;margin:0 0 1.4rem}.hero b{display:block;font-size:1.9rem;font-weight:650;letter-spacing:-.01em;margin-bottom:.35rem}.hero small{color:#6b7280;font-size:.98rem}'
+    + '.card{background:#fff;border:1px solid #e5e7e4;border-radius:18px;padding:1.1rem 1.2rem;margin:.8rem 0}h2{font-size:1.15rem;margin:.1rem 0 .6rem}'
+    + 'button{font-size:1rem;padding:.65rem 1.05rem;margin:.25rem;border-radius:999px;border:1px solid #d8dcd9;background:#fff;color:#1a1d1c;cursor:pointer;min-height:44px;max-width:100%}button:hover{background:#f0f4f1}button:disabled{opacity:.45;cursor:default}'
+    + 'input,select,textarea{font-size:1.05rem;min-height:44px;max-width:100%;border:1px solid #d8dcd9;border-radius:12px;padding:.55rem .7rem;background:#fff;color:inherit}pre{white-space:pre-wrap;overflow-wrap:anywhere}'
+    + '#giao-viec{border:1px solid #e0e6e2;border-radius:26px;box-shadow:0 10px 34px rgba(16,60,45,.10);padding:1rem 1.1rem .9rem}#giao-viec h2,#giao-viec label[for=freePrompt]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}'
+    + '#giao-viec>p:first-of-type{margin:.1rem .2rem .6rem;color:#6b7280;font-size:.92rem}#freePrompt{border:0!important;outline:none;resize:vertical;font-size:1.18rem!important;padding:.45rem .2rem;background:transparent;width:100%}'
+    + '#mic,#optionsToggle{border-radius:999px;background:#f0f4f1;border-color:transparent;font-size:.98rem;padding:.6rem .95rem;white-space:nowrap}#mic:hover,#optionsToggle:hover{background:#e2efe8}'
+    + '#freeRun{background:#0a7a5c;color:#fff;font-weight:700;border:0;padding:.75rem 1.5rem;font-size:1.05rem}#freeRun:hover{background:#08664c}'
+    + '.listening{background:#c0392b!important;color:#fff!important}:focus-visible{outline:3px solid #0a7a5c;outline-offset:2px}body.light *{transition:none!important;animation:none!important;scroll-behavior:auto!important}'
+    + 'details.card>summary{cursor:pointer;font-size:1.05rem;font-weight:600;padding:.35rem;list-style:none;color:#374151}details.card>summary::-webkit-details-marker{display:none}details.card>summary::before{content:"\\25B6  ";color:#0a7a5c;font-size:.85em}details.card[open]>summary::before{content:"\\25BC  "}details.card>summary small{font-weight:400;color:#6b7280}'
+    + '#bi-ket{border:0;box-shadow:none;background:transparent;text-align:center}#stuck{color:#6b7280;border-color:transparent;background:transparent;text-decoration:underline}'
+    + 'main{max-width:none;margin:0;padding:0;display:grid;grid-template-columns:216px minmax(0,1fr);min-height:100vh}'+ '#appNav{align-self:start;background:#07332a;color:#e8f5ef;padding:1.1rem .8rem;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:.3rem}'+ '#appNav h1{color:#2ee6a8;text-align:left;margin:.2rem .6rem .1rem;font-size:1.3rem}'+ '#appNav .brandSub{color:#9fc7b8;font-size:.85rem;margin:0 .6rem 1rem}'+ '#appNav button{display:flex;gap:.6rem;align-items:center;width:100%;text-align:left;background:transparent;border:0;color:#e8f5ef;border-radius:12px;padding:.7rem .8rem;margin:0;font-size:1rem}'+ '#appNav button:hover{background:rgba(255,255,255,.08)}#appNav button.active{background:#0a7a5c;color:#fff;font-weight:700}'+ '#appNav .navFoot{margin-top:auto;color:#9fc7b8;font-size:.82rem;padding:.6rem}'+ '.screen{max-width:760px;width:100%;margin:0 auto;padding:2rem 1.1rem 3rem}.screen[hidden]{display:none}'+ '#screen-giao-viec .screenHead{display:none}#floatingSummon{display:none}.screenHead{margin:0 0 1rem}.screenHead h2{font-size:1.7rem;margin:0}.screenHead p{color:#6b7280;margin:.3rem 0 0}'+ '.screen .card{margin:.7rem 0}.screen label{display:block;margin:.55rem 0}.screen #giao-viec label{display:none}'+ '.stepNav{display:flex;gap:.5rem;align-items:center;justify-content:space-between;margin:.6rem 0}.stepNav span{color:#6b7280}'+ '@media(max-width:700px){main{grid-template-columns:1fr}#appNav{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;flex-direction:row;overflow-x:auto;padding:.45rem;z-index:20}#appNav h1,#appNav .brandSub,#appNav .navFoot{display:none}#appNav button{width:auto;white-space:nowrap;padding:.55rem .7rem}.screen{padding:1.2rem .8rem 6rem}.hero b{font-size:1.55rem}}'
+    + 'body{background:linear-gradient(180deg,#eaf2ee 0,#f7f9f8 240px);font-size:1.05rem}#appNav{background:rgba(255,255,255,.82);backdrop-filter:blur(14px);border-right:1px solid #e3eae6;color:#22312b}#appNav h1{color:#0a7a5c;letter-spacing:.28em}#appNav .brandSub,#appNav .navFoot{color:#7a8a82}#appNav button{color:#33413b;border-radius:14px;transition:background .15s}#appNav button:hover{background:#e8f2ec}#appNav button.active{background:#0a7a5c;color:#fff;box-shadow:0 6px 16px rgba(10,122,92,.28)}.hero{margin-top:.2rem}.screen{padding-top:1.4rem}#bi-ket h2,#bi-ket p{display:none}textarea,input,select{font-family:inherit}.hero b{font-size:2.15rem;letter-spacing:-.02em}.hero small{color:#7a8a82}.card{border:1px solid rgba(20,60,45,.06);border-radius:22px;box-shadow:0 8px 28px rgba(16,60,45,.06);padding:1.15rem 1.25rem}h2{font-size:1.08rem;letter-spacing:-.01em}button{border-color:transparent;background:#eef3f0;transition:background .15s,transform .1s}button:hover{background:#e2efe8}button:active{transform:scale(.98)}#giao-viec{border-radius:28px;box-shadow:0 16px 44px rgba(16,60,45,.13);padding:1rem 1.1rem .85rem}.promptRow{display:flex;gap:.6rem;align-items:flex-end}#freePrompt{flex:1;font-size:1.22rem!important;line-height:1.45}#freeRun{flex:0 0 auto;width:52px;height:52px;min-height:52px;border-radius:50%;padding:0;margin:0 0 .2rem;background:linear-gradient(135deg,#0da678,#0a7a5c);color:#fff;font-size:1.35rem;line-height:1;box-shadow:0 8px 20px rgba(10,122,92,.35)}#freeRun:hover{background:linear-gradient(135deg,#0b9269,#08664c)}#mic,#talk,#hold,#optionsToggle{background:#eef3f0;border-color:transparent;font-size:.97rem;padding:.55rem .9rem}#lamp{color:#7a8a82;font-size:.92rem;margin-left:.3rem}#heard{color:#33413b;margin:.45rem .2rem}@media(max-width:700px){#appNav{background:rgba(255,255,255,.94);border-top:1px solid #e3eae6;border-right:0}#appNav button{color:#33413b}.hero b{font-size:1.7rem}}'
+    + '#lamp{display:inline-flex;align-items:center;margin-left:.35rem;vertical-align:middle}.micIcon{display:inline-flex;gap:3px;align-items:center;height:18px}.micIcon i{display:block;width:4px;border-radius:2px;background:#c3cdc7;height:6px}.micIcon i:nth-child(2){height:12px}#lamp.on .micIcon i,#lamp.rec .micIcon i,#lamp.busy .micIcon i{animation:micEq .7s ease-in-out infinite alternate}#lamp.on .micIcon i{background:#0a7a5c}#lamp.rec .micIcon i{background:#d64545}#lamp.busy .micIcon i{background:#e0a32e}.micIcon i:nth-child(2){animation-delay:.15s}.micIcon i:nth-child(3){animation-delay:.3s}@keyframes micEq{from{height:5px}to{height:17px}}body.light .micIcon i{animation:none!important}'
+    + ':root{color-scheme:light dark}@media(prefers-color-scheme:dark){body{background:linear-gradient(180deg,#0e1713 0,#121a16 240px);color:#e8efec}#appNav{background:rgba(18,26,22,.85);border-right-color:#26332c;color:#dbe7e0}#appNav h1{color:#2ee6a8}#appNav .brandSub,#appNav .navFoot{color:#8aa398}#appNav button{color:#cfe0d7}#appNav button:hover{background:#1e2b24}#appNav button.active{background:#0a7a5c;color:#fff}.hero small,small{color:#8aa398}.card{background:#1a231e;border-color:rgba(255,255,255,.06);box-shadow:0 8px 28px rgba(0,0,0,.35)}#giao-viec{box-shadow:0 16px 44px rgba(0,0,0,.45);border-color:rgba(255,255,255,.07)}button{background:#26322c;color:#e8efec}button:hover{background:#2f3f36}#mic,#talk,#hold,#optionsToggle{background:#26322c}textarea,input,select{background:#121a16;color:#e8efec;border-color:#33413b}#freePrompt{background:transparent}#freePrompt::placeholder{color:#7d9186}a{color:#4ade9e}pre{background:#121a16;color:#dbe7e0}#heard{color:#dbe7e0}#lamp{color:#8aa398}.micIcon i{background:#46554d}}'
+    + '.modeRow{display:flex;gap:.2rem;margin:0 0 .8rem;flex-wrap:wrap;border-bottom:2px solid #e3eae6;padding-bottom:0}.modeBtn{font-size:.95rem;padding:.5rem .9rem;background:transparent;color:#5b6b62;border-radius:12px 12px 0 0;box-shadow:none}.modeBtn.active{background:#0a7a5c;color:#fff;box-shadow:0 6px 16px rgba(10,122,92,.28)}@media(prefers-color-scheme:dark){.modeBtn{background:#26322c;color:#e8efec}.modeBtn.active{background:#0a7a5c;color:#fff}}'
+    + ':root{--accent:#0a7a5c}#appNav button.active{background:var(--accent)}.modeBtn.active{background:transparent!important;color:var(--accent);font-weight:700;box-shadow:inset 0 -3px 0 var(--accent)}#freeRun{background:linear-gradient(135deg,var(--accent),var(--accent))}.mascot{display:flex;justify-content:center;margin:0;flex:0 0 auto;height:124px}.mascot svg{display:block;width:120px;height:120px;flex:0 0 auto;animation:mascotFloat 3.2s ease-in-out infinite}.mascot .eye{transform-origin:center;animation:mascotBlink 4.6s infinite}.mascot .arm{transform-origin:78px 58px;animation:mascotWave 2.8s ease-in-out infinite}.mascot .antenna{transform-origin:50px 22px;animation:mascotSway 3.2s ease-in-out infinite}body.mascot-off .mascot{display:none}body.mascot-listen .mascot svg{animation:mascotBounce .55s ease-in-out infinite alternate}@keyframes mascotFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}@keyframes mascotBounce{from{transform:translateY(0) scale(1)}to{transform:translateY(-10px) scale(1.04)}}@keyframes mascotBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}@keyframes mascotWave{0%,100%{transform:rotate(0)}50%{transform:rotate(-26deg)}}@keyframes mascotSway{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}body.light .mascot svg,body.light .mascot .eye,body.light .mascot .arm,body.light .mascot .antenna{animation:none!important}html[data-theme=dark] body{background:linear-gradient(180deg,#0e1713 0,#121a16 240px);color:#e8efec}html[data-theme=dark] #appNav{background:rgba(18,26,22,.85);color:#dbe7e0}html[data-theme=dark] #appNav button{color:#cfe0d7}html[data-theme=dark] .card{background:#1a231e;border-color:rgba(255,255,255,.06)}html[data-theme=dark] button{background:#26322c;color:#e8efec}html[data-theme=dark] textarea,html[data-theme=dark] input,html[data-theme=dark] select{background:#121a16;color:#e8efec;border-color:#33413b}html[data-theme=dark] #freePrompt{background:transparent}html[data-theme=light] body{background:linear-gradient(180deg,#eaf2ee 0,#f7f9f8 240px);color:#1a1d1c}html[data-theme=light] .card{background:#fff}html[data-theme=light] button{background:#eef3f0;color:#1a1d1c}.swatch{width:38px;height:38px;border-radius:50%;padding:0;border:3px solid transparent}.swatch.active{border-color:#33413b}'
+    + '.attachRow{display:flex;gap:.4rem;flex-wrap:wrap;margin:.45rem 0 0}.attachChip{display:inline-flex;align-items:center;gap:.35rem;background:#eef3f0;border-radius:999px;padding:.25rem .4rem .25rem .7rem;font-size:.9rem}.attachChip img{width:26px;height:26px;object-fit:cover;border-radius:50%}.attachChip button{padding:.1rem .45rem;font-size:.85rem}@media(prefers-color-scheme:dark){.attachChip{background:#26322c}}'
+    + '#modeMore{font-size:.92rem;padding:.38rem .6rem;border-radius:999px;border:1px solid #d8e2dc;background:#eef3f0}@media(prefers-color-scheme:dark){#modeMore{background:#26322c;color:#e8efec;border-color:#33413b}}details.sampleBox summary{cursor:pointer;font-weight:700;font-size:1.05rem;padding:.2rem 0}'
+    + '.chatRow{display:flex;margin:.35rem 0}.chatRow.me{justify-content:flex-end}.chatBubble{max-width:78%;padding:.55rem .8rem;border-radius:16px;background:#fff;border:1px solid #e3eae6;white-space:pre-wrap;word-break:break-word}.chatRow.me .chatBubble{background:var(--accent);color:#fff;border-color:transparent}#resultBox{background:#f4f8f6;border:1px solid #e3eae6;border-radius:18px;padding:.8rem 1rem;margin:0 0 .8rem;min-height:280px;max-height:62vh;overflow:auto;resize:vertical}#resultBox:empty::before{content:"Kết quả và câu trả lời của CAI hiện ở đây.";color:#7c8a81}@media(prefers-color-scheme:dark){#resultBox{background:#141d18;border-color:#26322c}}html[data-theme=dark] #resultBox{background:#141d18;border-color:#26322c}html[data-theme=light] #resultBox{background:#f4f8f6;border-color:#e3eae6}'
+    + '#mic{width:52px;height:52px;border-radius:50%;font-size:1.25rem;padding:0;flex:0 0 auto}#mic.listening{background:var(--accent);color:#fff}'
+    + '@media(max-width:560px){.hero b{font-size:1.55rem}main{padding-top:1.4rem}}'
+    + '</style></head><body><main>'
+    + '<h1>CAI</h1><p class="hero"><b id="heroTitle">Bạn cần CAI giúp gì?</b></p>'
+    + `<section class="card" id="bat-dau"><h2>${esc(consent.title)}</h2>` + consent.lines.map((l)=>`<p>${esc(l)}</p>`).join('')
+    + '<button type="button" id="agree">Đồng ý</button><button type="button" id="viewOnly">Chỉ xem, không sửa</button><button type="button" id="revokeConsent">Bỏ quyền đã cho</button><p id="consentMsg" role="status">Đang xem quyền hiện tại của bạn…</p>'
+    + '<p><small>Đổi ý lúc nào cũng được: bấm Bỏ quyền đã cho hoặc Chỉ xem, không sửa ngay tại mục này, hiệu lực ngay. Bản beta kín chưa có nút bật mức Nâng cao.</small></p></section>'
+    + '<section class="card" id="keyEntry" hidden><h2>CAI cần mã kết nối</h2>'
+    + '<p id="keyEntryText" role="status">CAI đang cần key. Bạn dán mỗi key vào đúng ô của nó rồi bấm Lưu một lần. Ô chưa có key thì để trống. Key chỉ lưu trên máy này, không gửi đi đâu, CAI không hiện lại key.</p>'
+    + '<div id="keyInputs"></div>'
+    + ' <button type="button" id="keySave">Lưu các mã</button> <button type="button" id="keyCancel">Bỏ qua</button>'
+    + '<p id="keyEntryMsg" role="status"></p></section>'
+    + '<section class="card" id="dich-vu-mien-phi"><h2>Dịch vụ AI miễn phí</h2>'
+    + '<p id="svcCatalogStatus" role="status">Danh mục dịch vụ: đang kiểm tra…</p>'
+    + '<p><small>CAI tự kiểm tra danh sách dịch vụ miễn phí khi mở và mỗi 6 giờ. Dịch vụ mới chỉ tự bật khi đã kiểm chứng không cần thẻ, không tự trừ tiền. Bạn tắt dịch vụ nào thì CAI không tự bật lại. Mất mạng thì CAI giữ danh sách cũ, không sao cả.</small></p>'
+    + '<div id="svcCatalogList"></div>'
+    + '<script>(function(){var box=document.getElementById("svcCatalogList"),st=document.getElementById("svcCatalogStatus");if(!box||!st)return;var labels={"on":"Đang bật","off-by-user":"Đã tắt bởi bạn","listed-only":"Chỉ để xem","denied":"Đã chặn vì không an toàn","blocked-hard-gate":"Đã chặn vì có thể tốn tiền"};function draw(r){st.textContent=r.notice||"";box.textContent="";(r.services||[]).forEach(function(sv){var row=document.createElement("p");var txt=document.createElement("span");txt.textContent=sv.name+" — "+(labels[sv.state]||sv.state)+" ";row.appendChild(txt);if(sv.state==="on"||sv.state==="off-by-user"){var b=document.createElement("button");b.type="button";b.textContent=sv.state==="on"?"Tắt dịch vụ này":"Bật lại";b.setAttribute("aria-label",(sv.state==="on"?"Tắt dịch vụ ":"Bật lại dịch vụ ")+sv.name);b.onclick=function(){fetch("/api/service-catalog",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"toggle",id:sv.id,disabled:sv.state==="on"})}).then(function(x){return x.json();}).then(function(r2){if(r2.status)draw(r2.status);}).catch(function(){});};row.appendChild(b);}box.appendChild(row);});}fetch("/api/service-catalog").then(function(x){return x.json();}).then(draw).catch(function(){st.textContent="Danh mục dịch vụ: chưa xem được, CAI vẫn dùng các dịch vụ có sẵn trong máy.";});})();</script></section>'
+    + '<section class="card" id="ca-nhan-hoa"><h2>Cá nhân hóa giao diện</h2>'    + '<p><small>Chỉnh theo ý bạn, CAI nhớ trên máy này.</small></p>'    + '<p>Màu sáng tối<br><button type="button" data-theme-choice="system">Theo hệ thống</button> <button type="button" data-theme-choice="light">Sáng</button> <button type="button" data-theme-choice="dark">Tối</button></p>'    + '<p>Màu chủ đạo<br><button type="button" class="swatch" data-accent="#0a7a5c" style="background:#0a7a5c" aria-label="Màu xanh"></button> <button type="button" class="swatch" data-accent="#6d5bd0" style="background:#6d5bd0" aria-label="Màu tím"></button> <button type="button" class="swatch" data-accent="#e07b2a" style="background:#e07b2a" aria-label="Màu cam"></button> <button type="button" class="swatch" data-accent="#d6537a" style="background:#d6537a" aria-label="Màu hồng"></button> <button type="button" class="swatch" data-accent="#2a7ae0" style="background:#2a7ae0" aria-label="Màu dương"></button></p>'    + '<p><label><input type="checkbox" id="mascotOn" aria-label="Hiện linh vật CAI" checked> Hiện linh vật CAI</label></p></section>'
+    + '<section class="card" id="giong-cai-dat"><h2>Giọng đọc và cách nói chuyện</h2>'
+    + '<p><small>Chỉ mở khi bạn muốn đổi giọng miền, giọng nam/nữ, tốc độ, gọi Ê CAI hay cách CAI nói chuyện. Bình thường không cần đụng vào.</small></p>'
+    + '<label>Giọng miền: <select id=voiceRegion aria-label="Giọng đọc miền Bắc Trung Nam"><option value=bac>Bắc</option><option value=trung>Trung</option><option value=nam>Nam</option></select></label> <label>Giọng nam/nữ: <select id=voiceGender aria-label="Giọng nam hoặc nữ"><option value=female>Nữ</option><option value=male>Nam</option></select></label> <label>Tốc độ <input id=voiceRate aria-label="Tốc độ giọng đọc" type=range min=0.7 max=1.5 step=0.1 value=1></label> <button type=button id=voicePreview>Nghe thử</button> <button type="button" id="ttsTest">Đo giọng trực tuyến và trên máy</button> <span id="ttsTestResult" role="status"></span> <label>Giọng đọc trên máy: <select id=voiceEngine aria-label="Chọn giọng tự nhiên hoặc giọng đúng miền"><option value=auto>Tự nhiên gần nhất</option><option value=espeak-ng>Đúng miền/giới (giọng máy)</option></select></label> <span id=voiceNative role=status></span> <label>Bộ đọc ngoại tuyến: <select id=ttsEngine aria-label="Chọn bộ đọc ngoại tuyến"><option value=vivut selected>Nhanh nhẹ (ViVút) — mặc định</option><option value=donglao>Cân bằng (DongLao)</option><option value=vieneu>Giọng ba miền (VieNeu)</option></select></label> <span id=ttsEngineNote role=status>ViVút nhanh nhẹ nhất, chưa có giọng Trung (vai Trung dùng giọng dự phòng), tiếng Anh đọc gần âm tiếng Việt.</span> <span id=vieneuNow role=status>Giọng đang dùng: giọng cũ</span> <button type=button id=vieneuChange>Đổi giọng</button> <span id=vieneuPack role=status></span> <button type=button id=vieneuDownload hidden>Tải giọng đọc (khoảng 260 MB, xong dùng ngoại tuyến)</button> <button type=button id=vieneuLater hidden>Để sau</button> <button type=button id=vieneuDelete hidden>Xóa gói giọng</button><div id=vieneuPanel hidden><p><small>Giọng gợi ý cân bằng Bắc, Trung, Nam. Nghe thử cùng một câu mẫu.</small></p><label>Lọc miền: <select id=vieneuRegion aria-label="Lọc giọng theo miền"><option value="">Tất cả miền</option><option value=bac>Bắc</option><option value=trung>Trung</option><option value=nam>Nam</option></select></label> <label>Lọc giới tính: <select id=vieneuGender aria-label="Lọc giọng theo giới tính"><option value="">Nữ và Nam</option><option value=female>Nữ</option><option value=male>Nam</option></select></label> <label>Tìm tên: <input id=vieneuSearch aria-label="Tìm tên giọng" type=search></label><div id=vieneuCards></div><label><input type=checkbox id=vieneuRotate aria-label="Đổi giọng mỗi đoạn"> Đổi giọng mỗi đoạn (không mặc định; lỗi, xin quyền và hướng dẫn quan trọng luôn dùng giọng chính)</label> <label>Giọng thứ hai: <select id=vieneuVoice2 aria-label="Giọng luân phiên thứ hai"></select></label> <label>Giọng thứ ba: <select id=vieneuVoice3 aria-label="Giọng luân phiên thứ ba"><option value="">Không dùng giọng thứ ba</option></select></label> <button type=button id=vieneuSingle>Chỉ dùng một giọng</button></div><div id=vieneuReadBar hidden><button type=button id=vieneuPause>Tạm dừng</button> <button type=button id=vieneuResume>Đọc tiếp</button> <button type=button id=vieneuStop style="font-size:1.1rem;padding:.5rem 1rem">Dừng đọc</button> <label>Tốc độ: <select id=vieneuSpeed aria-label="Tốc độ đọc"><option value=0.8>Chậm</option><option value=1 selected>Vừa</option><option value=1.3>Nhanh</option><option value=1.5>1.5x</option><option value=2>2x</option><option value=2.5>2.5x</option><option value=3>3x</option></select></label> <span id=vieneuReading role=status></span></div><div id=storyCast><h3>Đọc truyện phân vai</h3><p><small>Dán truyện hoặc mở file txt. CAI tự tách lời dẫn và lời thoại, gán giọng người dẫn và từng nhân vật, ghi nhớ vị trí đọc theo từng truyện.</small></p><textarea id=storyText aria-label="Nội dung truyện" rows=6 style="width:100%" placeholder="Dán truyện vào đây…"></textarea><label>Mở file truyện (txt, epub, prc, mobi, pdf, docx, doc, html): <input type=file id=storyFile aria-label="Mở file truyện" accept=".txt,.md,.epub,.prc,.mobi,.pdf,.docx,.doc,.html"></label> <label>Link web truyện: <input id=storyUrl aria-label="Link web truyện" type=url placeholder="https://…"></label> <button type=button id=storyUrlBtn>Tải link truyện</button><div><strong>Thư viện truyện</strong> <button type=button id=storyLibRefresh>Làm mới thư viện</button><div id=storyLibrary></div></div><label>Mục lục chương: <select id=storyToc aria-label="Mục lục chương"></select></label> <button type=button id=storyTocGo>Đọc từ chương này</button> <label>Tìm trong truyện: <input id=storySearch aria-label="Tìm trong truyện" type=search></label> <button type=button id=storySearchBtn>Tìm</button> <div id=storySearchResults></div> <button type=button id=storyBookmark>Đánh dấu chương/đoạn đang đọc</button> <span id=storyBookmarks role=status></span> <button type=button id=storySample>Dùng truyện mẫu</button> <button type=button id=storyParse>Phân vai</button> <span id=storyNotice role=status></span><div id=storyResume hidden><span id=storyResumeText></span> <button type=button id=storyResumeBtn>Đọc tiếp</button> <button type=button id=storyRestartBtn>Đọc lại từ đầu</button></div><div id=storyCastTable></div><button type=button id=storyRead hidden>Đọc phân vai</button><div id=storyNow role=status></div><div id=storyReport role=status></div></div> <label><input type=checkbox id=wake aria-label="Bật gọi Ê CAI hoặc OK CAI"> Gọi “Ê CAI” để mở micro (đang tắt; bật lên CAI mới nghe, không lưu tiếng trước câu gọi)</label> <button type=button id=mute>Tắt micro nhanh</button> <span id=speakerState role=status>Lọc tiếng ồn: đang bật. Ghi mẫu giọng của bạn thì CAI nghe rõ bạn hơn khi đông người.</span> <button type=button id=enrollSpeaker>Ghi mẫu giọng của tôi</button> <button type=button id=forgetSpeaker>Xóa mẫu giọng</button> <label>Tên trợ lý: <input id=assistantName aria-label="Tên trợ lý" value=CAI maxlength=24></label> <button type=button id=rename>Đổi tên, nói thử</button> <label>Cà khịa vui: <select id=banter aria-label="Mức cà khịa vui"><option value=off>Tắt</option><option value=light selected>Nhẹ</option><option value=medium>Vừa</option></select></label> <label>Cách nói chuyện: <select id="personality" aria-label="Cách nói chuyện"><option value=friendly>Thân thiện vui vẻ</option><option value=gentle>Nhẹ nhàng tình cảm</option><option value=concise>Ngắn gọn nghiêm túc</option><option value=humorous>Hài hước</option></select></label> <button type=button id=savePersonality>Lưu cách nói chuyện</button></section>'
+    + '<section class="card" id="noi"><h2>Nói chuyện với CAI</h2>'
+    + '<p><label for="chatText">Nói chuyện với trợ lý</label><br><input id="chatText" aria-label="Nói chuyện với trợ lý" type="text" maxlength="500" style="width:70%" placeholder="Ví dụ: Hôm nay hơi buồn, nói chuyện chút"> <button type="button" id="chatSend">Gửi</button></p><p id="chatReply" role="status" aria-live="polite">Trợ lý nghe đây. Nói “Đừng chọc nữa” là dừng cà khịa ngay và nhớ lựa chọn.</p>'
+    + ' <label><input type="checkbox" id="speak" aria-label="CAI đọc lại câu trả lời"> CAI đọc lại câu trả lời</label></section>'
+    + '<section class="card" aria-label="Dễ nhìn, dễ bấm"><h2>Dễ nhìn, dễ bấm</h2>'
+    + '<button type="button" id="fontUp" aria-label="Chữ to hơn">Chữ to hơn (Alt++)</button>'
+    + '<button type="button" id="fontDown" aria-label="Chữ nhỏ lại">Chữ nhỏ lại (Alt+-)</button>'
+    + '<label><input type="checkbox" id="contrast" aria-label="Tương phản cao"> Tương phản cao</label> '
+    + '<label><input type="checkbox" id="lightMode" aria-label="Chế độ nhẹ cho máy yếu hoặc pin yếu"> Nhẹ máy, đỡ tốn pin</label>'
+    + '<p><small>Phím tắt: Alt+M nói, Alt+S Cần giúp đỡ, Alt+V việc mẫu, Tab di chuyển giữa các nút.</small></p></section>'
+    + '<section class="card"><details class="sampleBox"><summary>Mẫu để thử</summary><p><small>Chọn một mẫu để xem CAI làm. Mẫu thử không sửa file của bạn.</small></p>' + tasks + '</details></section>'
+    + '<section class="card" id="giao-viec"><h2>Giao việc</h2>'
+    + '<label for="freePrompt">Việc bạn muốn giao</label><br>'
+    + '<div class="mascot" aria-hidden="true"><svg viewBox="0 0 100 100"><g class="antenna"><line x1="50" y1="24" x2="50" y2="12" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="9" r="5" fill="var(--accent)"/></g><ellipse cx="50" cy="58" rx="34" ry="30" fill="var(--accent)"/><ellipse cx="50" cy="63" rx="24" ry="20" fill="#ffffff" opacity=".92"/><circle class="eye" cx="41" cy="54" r="4.5" fill="#22312b"/><circle class="eye" cx="59" cy="54" r="4.5" fill="#22312b"/><path d="M42 66 Q50 73 58 66" stroke="#22312b" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="33" cy="63" r="4" fill="#ffb3a7" opacity=".85"/><circle cx="67" cy="63" r="4" fill="#ffb3a7" opacity=".85"/><g class="arm"><path d="M80 62 Q92 54 90 42" stroke="var(--accent)" stroke-width="7" fill="none" stroke-linecap="round"/></g><path d="M20 62 Q10 70 14 80" stroke="var(--accent)" stroke-width="7" fill="none" stroke-linecap="round"/></svg></div>'
+    + '<div class="modeRow" role="tablist" aria-label="Chế độ của CAI"><button type="button" id="modeChat" class="modeBtn active" role="tab" aria-selected="true">💬 Trò chuyện</button><button type="button" id="modeTask" class="modeBtn" role="tab" aria-selected="false">📋 Làm việc</button><select id="modeMore" aria-label="Công cụ khác"><option value="">Công cụ khác ▾</option><option value="repair">🛠 Sửa máy</option><option value="setup">⚙ Cài đặt máy &amp; phần mềm</option><option value="screen">🖥 Điều khiển màn hình</option><option value="web">🌐 Duyệt web</option><option value="hands">🎧 Rảnh tay</option></select></div>'
+    + '<div style="display:flex;gap:.5rem;align-items:center;margin:.2rem .2rem .4rem"><span id="caiStatus" role="status">Sẵn sàng</span><button type="button" id="caiStop" hidden>⏹ Dừng</button></div>'
+    + '<div id="resultBox" aria-label="Khung kết quả"></div>'
+    + '<div class="attachRow" id="suggestRow"></div>'
+    + '<div><div class="promptRow"><textarea id="freePrompt" aria-label="Việc bạn muốn giao cho CAI" rows="3" maxlength="2000" placeholder="Nhắn gì đó cho CAI, hoặc bấm Nói…"></textarea><button type="button" id="freeRun" aria-label="Gửi cho CAI" title="Gửi cho CAI">➤</button></div>'
+    + '<div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center"><button type="button" id="attach" aria-label="Đính kèm file, hình hoặc tài liệu">📎 Đính kèm</button><input type="file" id="attachInput" aria-label="Đính kèm file, hình hoặc tài liệu" multiple hidden accept="image/*,.pdf,.txt,.md,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.rtf"><button type="button" id="mic" aria-label="Chạm để trò chuyện qua lại, chạm lại để tắt. Bấm giữ để ghi vài câu, thả ra là kết thúc" title="Chạm: trò chuyện qua lại · Bấm giữ: ghi vài câu, thả là kết thúc" style="touch-action:none">🎤</button><label style="font-size:.9rem"><input type="checkbox" id="ttsOn" aria-label="Tự đọc câu trả lời" checked> Tự đọc câu trả lời</label> <select id="ttsWhere" aria-label="Giọng đọc trên máy hay trực tuyến" style="font-size:.9rem"><option value="local">Giọng trên máy</option><option value="online" selected>Giọng trực tuyến</option></select><button type="button" id="optionsToggle" aria-label="Nâng cao" aria-expanded="false">⚙ Nâng cao</button></div></div>'
+    + '<p style="margin:.35rem .2rem 0"><small>🎤 Chạm để trò chuyện qua lại, chạm lại để tắt · Bấm giữ để ghi vài câu, thả ra là kết thúc. Trò chuyện không sửa máy hay file; tab Làm việc mới làm việc thật và xin phép trước việc quan trọng.</small></p>'
+    + '<div class="attachRow" id="attachRow"></div>'
+    + '<span id="lamp" role="status" aria-label="Micro đang tắt" title="Micro đang tắt"><span class="micIcon" aria-hidden="true"><i></i><i></i><i></i></span></span><p id="heard" aria-live="polite"></p>'
+    + '<div id="runSteps" hidden><p style="margin:.7rem .2rem .3rem"><b>Đang chạy việc</b> <span id="runClock" role="status"></span></p>'
+    + '<ol id="runStepList" style="list-style:none;margin:.2rem;padding:0 .2rem"></ol></div>'
+    + '<p id="freeProgress" role="status"></p><pre id="freeResult" aria-live="polite" style="white-space:pre-wrap"></pre></section>'
+    + '<section class="card" id="lich-su"><h2>Yêu cầu đã làm</h2>'
+    + '<p>Gõ vài chữ để tìm lại yêu cầu cũ, không dấu cũng được. Bấm vào một yêu cầu để xem lại kết quả.</p>'
+    + '<label for="historySearch">Từ cần tìm</label> <input id="historySearch" aria-label="Từ cần tìm trong lịch sử việc" type="search" style="font-size:1.05rem"> '
+    + '<button type="button" id="historyFind">Tìm</button> <button type="button" id="historyAll">Xem tất cả</button> '
+    + '<button type="button" id="historyDeleteAll">Xóa toàn bộ lịch sử</button>'
+    + '<div id="historyList" aria-live="polite"></div><pre id="historyDetail" style="white-space:pre-wrap"></pre></section>'
+    + '<section class="card"><h2>Việc mẫu thật, miễn phí</h2>'
+    + '<p>CAI giao một việc mẫu công khai cho bộ não AI miễn phí mặc định của OpenCode, không cần chìa khóa, không tự trừ tiền. Xong CAI kiểm chứng độc lập rồi báo kết quả. Hết quota thì CAI dừng an toàn và báo chờ hồi phục.</p>'
+    + '<button type="button" id="sampleRun">Làm việc mẫu thật (Alt+V)</button>'
+    + '<p id="sampleProgress" role="status">Chưa chạy.</p><pre id="sampleResult" aria-live="polite"></pre></section>'
+    + '<section class="card" id="viec-do"><h2>Việc đang dở và quyền của bạn</h2>'
+    + '<p>Nếu mất mạng, hết lượt miễn phí, mất điện hay đóng CAI giữa việc: kết quả đã xong được lưu trong Lịch sử việc để mở lại; việc chưa xong bạn giao lại khi sẵn sàng, CAI không tự trừ tiền. Bấm Xem việc đang dở để xem việc đang chờ (nếu có) và quyền hiện tại của bạn.</p>'
+    + '<p>Quyền mức Đơn giản cấp một lần, việc thường không hỏi lại; thu hồi bằng nút Bỏ quyền đã cho ở mục cấp quyền phía trên, hiệu lực ngay, dữ liệu giữ nguyên. Bản beta kín chưa có nút bật mức Nâng cao.</p>'
+    + '<button type="button" id="resilienceCheck">Xem việc đang dở</button>'
+    + '<p id="resilienceMsg" role="status">Chưa xem.</p></section>'
+    + '<section class="card" id="sap-xep"><h2>Sắp xếp file thật và nghiên cứu web</h2>'
+    + '<p>Sắp xếp file: bạn chọn một thư mục của riêng bạn, CAI xem trước kế hoạch di chuyển theo loại và tháng, bạn xác nhận rồi CAI mới làm. CAI sao lưu trước, không xóa file nào, không ghi đè file cũ, file mật khẩu và lối tắt trỏ ra ngoài bị chặn. Không ưng ý bấm Hoàn tác để về nguyên trạng.</p>'
+    + '<label for="organizeDir">Thư mục của bạn</label> <input id="organizeDir" aria-label="Thư mục của bạn cần sắp xếp" type="text" style="width:70%;font-size:1.05rem" placeholder="Ví dụ: /home/ban/Downloads"><br>'
+    + '<button type="button" id="organizePreview">Xem trước kế hoạch</button>'
+    + '<button type="button" id="organizeExecute" disabled>Đồng ý sắp xếp</button>'
+    + '<button type="button" id="organizeUndo" disabled>Hoàn tác</button>'
+    + '<p id="organizeMsg" role="status">Chưa xem trước.</p><pre id="organizePlan" style="white-space:pre-wrap"></pre>'
+    + '<p>Nghiên cứu web: bạn viết câu hỏi và dán đường dẫn nguồn công khai https, CAI tải thật rồi tóm tắt kèm trích dẫn, thời điểm tải và dấu vân tay nội dung để bạn kiểm lại. Địa chỉ nội bộ trong máy bị chặn, mất mạng CAI báo rõ, không tự chuyển sang dịch vụ trả phí.</p>'
+    + '<label for="researchQuestion">Câu hỏi</label><br><input id="researchQuestion" aria-label="Câu hỏi nghiên cứu web" type="text" maxlength="500" style="width:100%;font-size:1.05rem" placeholder="Ví dụ: Node.js dùng để làm gì?"><br>'
+    + '<label for="researchUrls">Địa chỉ trang web, mỗi dòng một địa chỉ</label><br>'
+    + '<textarea id="researchUrls" aria-label="Địa chỉ nguồn web, mỗi dòng một địa chỉ" rows="3" style="width:100%;font-size:1.05rem" placeholder="https://nodejs.org/en"></textarea><br>'
+    + '<label><input type="checkbox" id="researchPaymentConfirmed" aria-label="Xac nhan tai khoan tim kiem khong co the, tra theo dung dang tat"> Tôi đã kiểm tra: tài khoản tìm kiếm miễn phí không có thẻ, trả theo dùng đang tắt (chỉ cần khi không dán đường dẫn; xác nhận giữ 30 ngày trên máy này)</label><br>'
+    + '<button type="button" id="researchRun">Nghiên cứu giúp tôi</button>'
+    + '<p id="researchMsg" role="status">Chưa nghiên cứu.</p><pre id="researchResult" aria-live="polite" style="white-space:pre-wrap"></pre></section>'
+    + '<section class="card"><h2>Việc mẫu, làm thử từ đầu đến cuối</h2>'
+    + '<p>Việc mẫu chạy ngay trên máy bạn, không sửa gì, không tốn lượt miễn phí. Bấm một nút việc thường ở trên để bắt đầu.</p>'
+    + '<p id="drillProgress" role="status">Chưa bắt đầu.</p>'
+    + '<button type="button" id="drillNext">Làm bước tiếp</button>'
+    + '<button type="button" id="drillStop">Dừng</button>'
+    + '<button type="button" id="drillUndo">Hoàn tác</button>'
+    + '<button type="button" id="drillQuota">Thử khi hết lượt miễn phí</button>'
+    + '<button type="button" id="drillResume">Làm tiếp</button>'
+    + '<pre id="drillResult" aria-live="polite"></pre></section>'
+    + stepHtml
+    + '<section class="card" id="tro-giup"><h2>Tìm trợ giúp</h2>'
+    + '<p>Gõ vài từ thường, gõ không dấu cũng được, ví dụ: het quota, bi ket, doi ten, mat mang, khoi phuc, go cai dat. CAI tìm ngay trên máy, không gửi gì ra mạng.</p>'
+    + '<label for="kbSearch">Việc bạn cần trợ giúp</label> <input id="kbSearch" aria-label="Việc bạn cần trợ giúp" type="search" style="font-size:1.05rem" placeholder="Ví dụ: het quota"> '
+    + '<button type="button" id="kbFind">Tìm trợ giúp</button>'
+    + '<p id="kbMsg" role="status">Chưa tìm.</p><div id="kbResults" aria-live="polite"></div></section>'
+    + '<section class="card" id="may-cua-toi"><h2>Kiểm tra máy của tôi</h2>'
+    + '<p>CAI xem chỉ đọc bộ nhớ, ổ đĩa, dịch vụ lỗi, cập nhật chờ và driver rồi đề xuất bằng lời thường. Bản beta này CAI không tự sửa máy thật: chỉ chẩn đoán và diễn tập trong thư mục giả. Driver chỉ chỉ nguồn chính thức của hãng, CAI không tự cài driver.</p>'
+    + '<button type="button" id="machineCheck">Kiểm tra máy giúp tôi</button> '
+    + '<button type="button" id="machineDrill">Thử dọn máy an toàn (thư mục thử)</button>'
+    + '<p id="machineMsg" role="status">Chưa kiểm tra.</p><pre id="machineResult" aria-live="polite" style="white-space:pre-wrap"></pre></section>'
+    + '<section class="card" id="goi-cai"><h2>Gọi CAI trên máy này</h2>'
+    + '<p>Trên trang này bạn gọi CAI bằng nút nổi Ê CAI ở góc dưới. Khi đã cài lối gọi trên máy, bạn còn gọi được bằng biểu tượng ứng dụng hoặc phím tắt Ctrl+Alt+C; biểu tượng khay hệ thống tùy môi trường (GNOME cần tiện ích khay), tiện ích trình duyệt bản beta cài tay và không xin quyền nào. Tự khởi động khi đăng nhập mặc định tắt, chỉ bật khi bạn bấm đồng ý và tắt lại được ngay.</p>'
+    + '<button type="button" id="autostartOn">Bật tự mở khi bật máy</button> '
+    + '<button type="button" id="autostartOff">Tắt tự mở khi bật máy</button>'
+    + '<p id="desktopMsg" role="status">Đang xem CAI có tự mở khi bật máy không…</p></section>'
+    + '<section class="card" id="bi-ket"><h2>Cần giúp đỡ</h2><button type="button" id="stuck">Cần giúp đỡ</button>'
+    + '<p id="stuckMsg" role="status"></p><p><small>Bấm để CAI soạn báo lỗi gửi người hỗ trợ.</small></p></section>'
+    + '<section class="card" id="ho-tro"><h2>Chat hỗ trợ</h2><p>Hỏi cách dùng CAI, trợ lý trả lời dựa trên tài liệu hướng dẫn của CAI ngay trong app. Không giải quyết được thì bấm Gửi phiếu hỗ trợ, CAI soạn gói báo lỗi đã che mật khẩu để gửi đội quản trị.</p><div id="supportLog" aria-live="polite"></div><div class="promptRow"><input id="supportInput" type="text" placeholder="Ví dụ: làm sao đổi giọng đọc?" aria-label="Câu hỏi hỗ trợ"><button type="button" id="supportSend">Hỏi</button></div><p><button type="button" id="supportTicket">Gửi phiếu hỗ trợ</button></p><p id="supportMsg" role="status"></p></section>'
+    + '<script>(function(){var log=document.getElementById("supportLog"),inp=document.getElementById("supportInput"),msg=document.getElementById("supportMsg");function add(who,text){var d=document.createElement("div");d.className="chatRow "+(who==="Bạn"?"me":"cai");var b=document.createElement("div");b.className="chatBubble";b.textContent=who+": "+text;d.appendChild(b);log.appendChild(d);log.scrollTop=log.scrollHeight;}async function ask(){var q=inp.value.trim();if(!q)return;add("Bạn",q);inp.value="";msg.textContent="Đang tìm trong tài liệu CAI…";try{var r=await(await fetch("/api/kb?q="+encodeURIComponent(q))).json();var res=r.results||[];if(res.length){res.slice(0,2).forEach(function(e){add("CAI",e.title+" — "+e.answer);});msg.textContent="Chưa đúng ý? Bấm Gửi phiếu hỗ trợ để đội quản trị xem.";}else{add("CAI","Mình chưa tìm thấy trong tài liệu. Bạn mô tả rõ hơn, hoặc bấm Gửi phiếu hỗ trợ.");msg.textContent="";}}catch(e){msg.textContent="Chưa hỏi được, mạng hoặc CAI đang bận. Thử lại sau ít giây.";}}document.getElementById("supportSend").addEventListener("click",ask);inp.addEventListener("keydown",function(e){if(e.key==="Enter")ask();});document.getElementById("supportTicket").addEventListener("click",function(){document.getElementById("stuck").click();msg.textContent="Đã soạn phiếu hỗ trợ ở mục Cần giúp đỡ phía trên, đã che mật khẩu và chìa khóa.";});})();</script>'
+    + '<script>'
+    + 'const SR=window.SpeechRecognition||window.webkitSpeechRecognition;'
+    + 'const heroPhrases=["Bạn muốn nói gì?","Hôm nay thế nào?","Có chuyện gì vui không?","Bạn cần CAI giúp gì?","Muốn CAI làm gì cho bạn?","Bạn muốn bắt đầu từ đâu?"];document.getElementById("heroTitle").textContent=heroPhrases[Math.floor(Math.random()*heroPhrases.length)];const mic=document.getElementById("mic"),lamp=document.getElementById("lamp"),heard=document.getElementById("heard");const setLamp=(state,label)=>{const st=document.getElementById("caiStatus");if(st)st.textContent=state==="on"?"🎤 Đang nghe":state==="rec"?"🔴 Đang ghi":state==="busy"?"✍ Đang chép lời":"Sẵn sàng";lamp.className=state;document.body.classList.toggle("mascot-listen",state==="on"||state==="rec");lamp.setAttribute("aria-label",label);lamp.title=label;};;let activeRec=null;'
+    + 'const fillHeard=(t)=>{document.getElementById("freePrompt").value=t;heard.textContent="CAI nghe được: "+t+". Đã điền vào ô trên, bạn kiểm tra rồi bấm Giao việc.";if(document.getElementById("speak").checked&&window.speechSynthesis){const u=new SpeechSynthesisUtterance("CAI nghe được: "+t);u.lang="vi-VN";speechSynthesis.speak(u);}};'
+    + 'const wavB64Mic=(samples)=>{const n=samples.length;const buf=new ArrayBuffer(44+n*2);const v=new DataView(buf);const wstr=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};wstr(0,"RIFF");v.setUint32(4,36+n*2,true);wstr(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);wstr(36,"data");v.setUint32(40,n*2,true);for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-32767,Math.min(32767,Math.round(samples[i]*32767))),true);let bin="";const bytes=new Uint8Array(buf);for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(bin);};'
+    + 'const recordFallback=async(mode)=>{try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});const ctx=new AudioContext({sampleRate:16000});await ctx.resume().catch(()=>{});const src=ctx.createMediaStreamSource(stream);const proc=ctx.createScriptProcessor(4096,1,1);let chunks=[],heardVoice=false,silentMs=0,stopped=false,speaking=false,queue=Promise.resolve();mic.classList.add("listening");'
+    + 'setLamp("on",mode==="chat"?"Đang nói chuyện, micro luôn mở":"Đang nghe, nói xong ngừng một lúc CAI tự tắt micro");'
+    + 'const appendHeard=(t)=>{const box=document.getElementById("freePrompt");box.value=(box.value.trim()?box.value.trim()+" ":"")+t;heard.textContent="CAI nghe được: "+t+". Bạn kiểm tra rồi bấm Giao việc.";};'
+    + 'const flush=()=>{const take=chunks;chunks=[];const had=heardVoice;heardVoice=false;silentMs=0;const total=take.reduce((a,c)=>a+c.length,0);if(!had||total<8000)return;const samples=new Float32Array(total);let off=0;for(const c of take){samples.set(c,off);off+=c.length;}'
+    + 'queue=queue.then(async()=>{try{const r=await(await fetch("/api/voice-native/transcribe",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({wavBase64:wavB64Mic(samples)})})).json();const t=(r.transcript||"").trim();if(t&&mode==="chat")await converse(t);else if(t)appendHeard(t);}catch(_){}});};'
+    + 'const addChat=(who,text)=>{const box=document.getElementById("resultBox");if(!box||!text)return;const row=document.createElement("div");row.className="chatRow"+(who==="me"?" me":"");const b=document.createElement("div");b.className="chatBubble";b.textContent=(who==="me"?"Bạn: ":"CAI: ")+text;row.appendChild(b);box.appendChild(row);box.scrollTop=box.scrollHeight;};const setStatus=(t)=>{const st=document.getElementById("caiStatus");if(st)st.textContent=t;};const showStop=(on)=>{const b=document.getElementById("caiStop");if(b)b.hidden=!on;};document.getElementById("caiStop").onclick=()=>{try{speechSynthesis.cancel();}catch(_){}if(window.caiVieneuStop)window.caiVieneuStop();if(talkOn)window.caiTalkToggle();speaking=false;showStop(false);setStatus("Đã dừng. Sẵn sàng");};const showSuggest=(lastText)=>{const row=document.getElementById("suggestRow");if(!row)return;row.innerHTML="";[["Nói rõ hơn","Nói rõ hơn giúp tôi"],["Cho ví dụ","Cho tôi một ví dụ"],["Làm việc này"]].forEach(([label,fill])=>{const b=document.createElement("button");b.type="button";b.className="attachChip";b.textContent=label;b.onclick=()=>{const box=document.getElementById("freeText");if(fill){box.value=fill;document.getElementById("freeRun").click();}else{setSendMode("task");box.value=lastText||"";box.focus();}};row.appendChild(b);});};const converse=async(t)=>{addChat("me",t);heard.textContent="Bạn: "+t;setStatus("🤔 Đang nghĩ…");showStop(true);try{const r=await persPost({action:"chat",text:t});const reply=(r.text||r.notice||"").trim();if(!reply)return;addChat("cai",reply);heard.textContent="CAI: "+reply+" (micro vẫn mở, bạn nói tiếp)";setStatus("🔊 Đang nói…");showSuggest(t);speaking=true;chunks=[];heardVoice=false;const ttsBox=document.getElementById("ttsOn");if(!ttsBox||ttsBox.checked){const where=document.getElementById("ttsWhere");if(where&&where.value==="online"){if(!(await speakBrowser(reply)))await speakNative(reply);}else if(!(await speakNative(reply)))await speakBrowser(reply);}speaking=false;chunks=[];heardVoice=false;}catch(_){speaking=false;heard.textContent="Chưa trả lời được, bạn nói lại giúp CAI. Micro vẫn mở.";}};'
+    + 'const stop=async()=>{if(stopped)return;stopped=true;activeRec=null;flush();try{proc.disconnect();src.disconnect();}catch(_){}stream.getTracks().forEach((t)=>t.stop());await ctx.close().catch(()=>{});mic.classList.remove("listening");setLamp("busy","Đang chép nốt câu cuối");await queue;setLamp("","Micro đang tắt");};'
+    + 'activeRec={stop};proc.onaudioprocess=(e)=>{if(stopped||speaking)return;const d=e.inputBuffer.getChannelData(0);chunks.push(new Float32Array(d));let sum=0;for(let i=0;i<d.length;i++)sum+=d[i]*d[i];const rms=Math.sqrt(sum/d.length);'
+    + 'if(rms>0.02){heardVoice=true;silentMs=0;}else if(heardVoice){silentMs+=256;if(silentMs>=768){if(mode==="chat")flush();else stop();}}'
+    + 'const tot=chunks.reduce((a,c)=>a+c.length,0);if(tot>=16000*20){if(mode==="chat")flush();else stop();}else if(!heardVoice&&tot>16000*3)chunks=chunks.slice(-4);};'
+    + 'src.connect(proc);proc.connect(ctx.destination);}catch(_){setLamp("","Micro đang tắt");heard.textContent="Máy chưa cho dùng micro. Bạn cho phép micro cho CAI, hoặc gõ chữ giúp CAI.";}};'
+    + 'let micTimer=null,micHolding=false;mic.onpointerdown=(e)=>{e.preventDefault();micHolding=false;micTimer=setTimeout(()=>{micHolding=true;if(activeRec)return;localStorage.setItem("cai-mic-fallback","1");recordFallback("task");},450);};const micUp=()=>{if(micTimer){clearTimeout(micTimer);micTimer=null;}if(micHolding){micHolding=false;if(activeRec)activeRec.stop();return;}window.caiTalkToggle();};mic.onpointerup=micUp;mic.onpointercancel=()=>{if(micTimer){clearTimeout(micTimer);micTimer=null;}if(micHolding){micHolding=false;if(activeRec)activeRec.stop();}};mic.oncontextmenu=(e)=>e.preventDefault();mic.onclick=()=>{};window.caiTalkToggle=()=>{if(activeRec){try{activeRec.stop();}catch(_){}return;}recordFallback("chat");};const speakNative=async(text,important)=>{if(window.caiVieneuSpeak&&await window.caiVieneuSpeak(text,important))return true;try{const r=await fetch("/api/voice-native/speak",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text,voiceRegion:document.getElementById("voiceRegion").value,voiceGender:document.getElementById("voiceGender").value,voiceRate:Number(document.getElementById("voiceRate").value),voiceEngine:document.getElementById("voiceEngine").value})});if((r.headers.get("content-type")||"").includes("audio")){const b=await r.blob();const a=new Audio(URL.createObjectURL(b));await a.play();await new Promise((done)=>{a.onended=done;a.onerror=done;});return true;}const j=await r.json().catch(()=>null);if(j&&j.notice)heard.textContent=j.notice;return false;}catch(e){return false;}};const speakGtts=async(text)=>{try{const parts=[];let rest=String(text||"").trim();while(rest.length>180){let cut=rest.lastIndexOf(". ",180);if(cut<60)cut=rest.lastIndexOf(" ",180);if(cut<60)cut=180;parts.push(rest.slice(0,cut+1));rest=rest.slice(cut+1).trim();}if(rest)parts.push(rest);for(const part of parts){const a=new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q="+encodeURIComponent(part));await a.play();await new Promise((done)=>{a.onended=done;a.onerror=done;});}return parts.length>0;}catch(e){return false;}};const speakBrowser=async(text)=>{if(await speakGtts(text))return true;if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(text);u.lang="vi-VN";u.rate=Number(document.getElementById("voiceRate").value);const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith("vi"));if(vs.length)u.voice=vs[0];return new Promise((done)=>{u.onend=()=>done(true);u.onerror=()=>done(false);speechSynthesis.speak(u);});}return false;};document.getElementById("voicePreview").onclick=async()=>{const text="Xin chào, CAI nghe và nói cùng nhịp với bạn.";heard.textContent="CAI đang đọc thử: "+text;if(!(await speakNative(text))&&!speakBrowser(text))heard.textContent="Máy chưa có giọng đọc, CAI hiện chữ: "+text;};document.getElementById("ttsTest").onclick=async()=>{const out=document.getElementById("ttsTestResult");const text="Xin chào, CAI đo tốc độ giọng đọc.";out.textContent="Đang đo giọng trên máy…";let localMs=null,onlineMs=null;try{const t0=performance.now();const r=await fetch("/api/voice-native/speak",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text,voiceRegion:document.getElementById("voiceRegion").value,voiceGender:document.getElementById("voiceGender").value,voiceRate:Number(document.getElementById("voiceRate").value),voiceEngine:document.getElementById("voiceEngine").value})});if((r.headers.get("content-type")||"").includes("audio")){const b=await r.blob();localMs=Math.round(performance.now()-t0);const a=new Audio(URL.createObjectURL(b));await a.play();await new Promise((d)=>{a.onended=d;a.onerror=d;});}}catch(_){}out.textContent="Đang đo giọng trực tuyến…";try{onlineMs=await new Promise((done)=>{if(!window.speechSynthesis)return done(null);const u=new SpeechSynthesisUtterance(text);u.lang="vi-VN";const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith("vi"));if(vs.length)u.voice=vs[0];const t0=performance.now();let started=null;u.onstart=()=>{started=Math.round(performance.now()-t0);};u.onend=()=>done(started);u.onerror=()=>done(started);setTimeout(()=>done(started),10000);speechSynthesis.speak(u);});}catch(_){}const fmt=(v)=>v===null?"không đo được":v+" mili giây";let verdict="";if(localMs!==null&&onlineMs!==null){const faster=onlineMs<=localMs?"online":"local";verdict=" Nhanh hơn: "+(faster==="online"?"giọng trực tuyến":"giọng trên máy")+". CAI đã chọn bên nhanh hơn.";const where=document.getElementById("ttsWhere");where.value=faster;localStorage.setItem("cai-tts-where",faster);}out.textContent="Giọng trên máy: "+fmt(localMs)+". Giọng trực tuyến: "+fmt(onlineMs)+"."+verdict;};' + '\nwindow.caiVieneuState={ready:false,engines:[],engine:localStorage.getItem("cai-tts-engine")||"vivut",voices:[],suggested:[],voiceId:localStorage.getItem("cai-tts-voice-vivut")||"mai-anh",rotate:localStorage.getItem("cai-vieneu-rotate")==="1",v2:"",v3:""};\nwindow.caiTtsApplyEngine=()=>{const st=window.caiVieneuState;const e=st.engines.find(x=>x.id===st.engine)||st.engines[0];if(!e)return;st.engine=e.id;st.ready=st.engines.some(x=>x.ready);st.voices=e.voices||[];st.suggested=e.suggested||[];st.voiceId=localStorage.getItem("cai-tts-voice-"+e.id)||st.suggested[0]||(st.voices[0]&&st.voices[0].id);st.v2=st.suggested[1]||"";st.v3=st.suggested[2]||"";const sel=document.getElementById("ttsEngine");if(sel)sel.value=e.id;const note=document.getElementById("ttsEngineNote");if(note)note.textContent=e.note||"";};\nwindow.caiVieneuStop=()=>{const st=window.caiVieneuState;if(st.abort)st.abort.abort();if(st.ctx)st.ctx.close().catch(()=>{});st.ctx=null;const bar=document.getElementById("vieneuReadBar");if(bar)bar.hidden=true;};\nwindow.caiVieneuSpeak=async(text,important)=>{const st=window.caiVieneuState;if(!st.ready)return false;try{window.caiVieneuStop();const ac=new AbortController();st.abort=ac;const voiceIds=important||!st.rotate?[st.voiceId]:[st.voiceId,st.v2,st.v3].filter(Boolean);const r=await fetch("/api/voice-native/speak-stream",{method:"POST",headers:{"content-type":"application/json"},signal:ac.signal,body:JSON.stringify({text,engine:st.engine,voiceId:st.voiceId,voiceIds,important:!!important})});if(!(r.headers.get("content-type")||"").includes("audio"))return false;const ctx=new AudioContext({sampleRate:48000});st.ctx=ctx;const bar=document.getElementById("vieneuReadBar");bar.hidden=false;const speed=Number(document.getElementById("vieneuSpeed").value||1);let nextAt=ctx.currentTime+0.05;let leftover=null;const reader=r.body.getReader();const segs=String(text).split(/(?<=[.!?…])\\s+/).filter(Boolean);let segIdx=0;const reading=document.getElementById("vieneuReading");const schedule=(bytes)=>{const n=Math.floor(bytes.length/2);if(!n)return;const buf=ctx.createBuffer(1,n,48000);const ch=buf.getChannelData(0);const dv=new DataView(bytes.buffer,bytes.byteOffset,n*2);for(let i=0;i<n;i++)ch[i]=dv.getInt16(i*2,true)/32768;const src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=speed;src.connect(ctx.destination);const at=Math.max(nextAt,ctx.currentTime+0.02);src.start(at);nextAt=at+buf.duration/speed;if(reading&&segs.length){const done=nextAt-ctx.currentTime;segIdx=Math.min(segs.length-1,Math.max(0,Math.floor((1-done/Math.max(1,nextAt))*segs.length)));reading.innerHTML="";const mk=document.createElement("mark");mk.textContent=segs[segIdx]||"";reading.appendChild(mk);}};while(true){const{done,value}=await reader.read();if(done)break;let bytes=value;if(leftover){bytes=new Uint8Array(leftover.length+value.length);bytes.set(leftover);bytes.set(value,leftover.length);leftover=null;}if(bytes.length%2){leftover=bytes.slice(bytes.length-1);bytes=bytes.slice(0,bytes.length-1);}schedule(bytes);}const waitMs=Math.max(0,(nextAt-ctx.currentTime)*1000);await new Promise((d)=>setTimeout(d,waitMs+100));bar.hidden=true;ctx.close().catch(()=>{});st.ctx=null;return true;}catch(e){const bar=document.getElementById("vieneuReadBar");if(bar)bar.hidden=true;return false;}};\ndocument.getElementById("vieneuPause").onclick=()=>{const st=window.caiVieneuState;if(st.ctx)st.ctx.suspend();};\ndocument.getElementById("vieneuResume").onclick=()=>{const st=window.caiVieneuState;if(st.ctx)st.ctx.resume();};\ndocument.getElementById("vieneuStop").onclick=()=>window.caiVieneuStop();\nconst vieneuRender=()=>{const st=window.caiVieneuState;const cur=st.voices.find(v=>v.id===st.voiceId);document.getElementById("vieneuNow").textContent="Giọng đang dùng: "+(st.ready&&cur?cur.name+" ("+({bac:"Bắc",trung:"Trung",nam:"Nam"}[cur.region])+", "+(cur.gender==="female"?"Nữ":"Nam")+")":"giọng cũ");const _e=st.engines.find(x=>x.id===st.engine);document.getElementById("vieneuPack").textContent=_e&&_e.ready?("Bộ đọc "+_e.label+" đã tải, dùng ngoại tuyến."):("Chưa tải bộ đọc "+(_e?_e.label:"")+" (khoảng "+Math.round((_e?_e.approxBytes:0)/1048576)+" MB, tải xong dùng ngoại tuyến; chưa tải thì CAI tự dùng bộ còn lại).");document.getElementById("vieneuDownload").hidden=!!(_e&&_e.ready);document.getElementById("vieneuLater").hidden=!!(_e&&_e.ready);document.getElementById("vieneuDelete").hidden=!(_e&&_e.ready);const rf=document.getElementById("vieneuRegion").value,gf=document.getElementById("vieneuGender").value,q=document.getElementById("vieneuSearch").value.toLowerCase();const showAll=rf||gf||q;const list=st.voices.filter(v=>(showAll||st.suggested.includes(v.id))&&(!rf||v.region===rf)&&(!gf||v.gender===gf)&&(!q||v.name.toLowerCase().includes(q)));const box=document.getElementById("vieneuCards");box.innerHTML="";list.forEach(v=>{const card=document.createElement("div");card.className="attachChip";const label=document.createElement("span");label.textContent=v.name+" · "+({bac:"Bắc",trung:"Trung",nam:"Nam"}[v.region])+" · "+(v.gender==="female"?"Nữ":"Nam")+(v.id===st.voiceId?" · Đang dùng":"");const prev=document.createElement("button");prev.type="button";prev.textContent="Nghe thử";prev.onclick=async()=>{window.caiVieneuStop();const old=st.voiceId;st.voiceId=v.id;const ok=await window.caiVieneuSpeak("Xin chào, đây là giọng đọc thử của CAI.",true);st.voiceId=old;if(!ok)heard.textContent="Chưa tải bộ đọc này nên chưa nghe thử được. Bấm Tải giọng đọc nhé.";};const use=document.createElement("button");use.type="button";use.textContent=v.id===st.voiceId?"Đang dùng":"Dùng giọng này";use.disabled=v.id===st.voiceId;use.onclick=()=>{st.voiceId=v.id;localStorage.setItem("cai-tts-voice-"+st.engine,v.id);vieneuRender();};card.append(label,prev,use);box.appendChild(card);});const fill=(id,val,allowEmpty)=>{const sel=document.getElementById(id);const keep=sel.value||val;sel.innerHTML=allowEmpty?"<option value=\\"\\">Không dùng giọng thứ ba</option>":"";st.voices.forEach(v=>{const o=document.createElement("option");o.value=v.id;o.textContent=v.name;sel.appendChild(o);});sel.value=keep;};fill("vieneuVoice2",st.v2,false);fill("vieneuVoice3",st.v3,true);document.getElementById("vieneuRotate").checked=st.rotate;};\ndocument.getElementById("vieneuChange").onclick=()=>{const p=document.getElementById("vieneuPanel");p.hidden=!p.hidden;vieneuRender();};\n["vieneuRegion","vieneuGender","vieneuSearch"].forEach(id=>document.getElementById(id).oninput=vieneuRender);\ndocument.getElementById("vieneuRotate").onchange=(e)=>{window.caiVieneuState.rotate=e.target.checked;localStorage.setItem("cai-vieneu-rotate",e.target.checked?"1":"0");};\ndocument.getElementById("vieneuVoice2").onchange=(e)=>{window.caiVieneuState.v2=e.target.value;localStorage.setItem("cai-vieneu-v2",e.target.value);};\ndocument.getElementById("vieneuVoice3").onchange=(e)=>{window.caiVieneuState.v3=e.target.value;localStorage.setItem("cai-vieneu-v3",e.target.value);};\ndocument.getElementById("vieneuSingle").onclick=()=>{window.caiVieneuState.rotate=false;localStorage.setItem("cai-vieneu-rotate","0");vieneuRender();};\ndocument.getElementById("vieneuLater").onclick=()=>{document.getElementById("vieneuDownload").hidden=true;document.getElementById("vieneuLater").hidden=true;};\ndocument.getElementById("vieneuDownload").onclick=async()=>{const b=document.getElementById("vieneuDownload");b.disabled=true;b.textContent="Đang tải giọng đọc…";try{const r=await(await fetch("/api/voice-native/vieneu-download",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({engine:window.caiVieneuState.engine})})).json();heard.textContent=r.notice||"";if(r.ok){window.caiVieneuState.ready=true;vieneuRender();}}catch(e){heard.textContent="Chưa tải được gói giọng, CAI vẫn dùng giọng cũ.";}b.disabled=false;b.textContent="Tải giọng đọc (xong dùng ngoại tuyến)";};\ndocument.getElementById("vieneuDelete").onclick=async()=>{try{const r=await(await fetch("/api/voice-native/vieneu-delete",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({engine:window.caiVieneuState.engine})})).json();heard.textContent=r.notice||"";if(r.ok){window.caiVieneuState.ready=false;vieneuRender();}}catch(e){}};\nfetch("/api/voice-native").then(r=>r.json()).then(r=>{if(r.ttsEngines){window.caiVieneuState.engines=r.ttsEngines.engines||[];window.caiTtsApplyEngine();vieneuRender();}const sel=document.getElementById("ttsEngine");if(sel)sel.onchange=()=>{window.caiVieneuState.engine=sel.value;localStorage.setItem("cai-tts-engine",sel.value);window.caiTtsApplyEngine();vieneuRender();};}).catch(()=>{});\n' + 'fetch("/api/voice-native").then(r=>r.json()).then(r=>{document.getElementById("voiceNative").textContent=r.ttsNative?"Giọng đọc trên máy: sẵn sàng, không gửi âm thanh ra ngoài.":"Chưa có giọng đọc trên máy, dùng giọng trình duyệt hoặc chữ.";}).catch(()=>{});'
+    + 'let keyReqId=null;const keyClear=()=>{document.querySelectorAll("#keyInputs input").forEach((i)=>{i.value="";});};const keyBuild=(pending)=>{const wrap=document.getElementById("keyInputs");wrap.textContent="";(pending.providers||[{provider:pending.provider,label:pending.label}]).forEach((spec)=>{const row=document.createElement("p");const label=document.createElement("label");label.textContent=spec.label+" ";const input=document.createElement("input");input.id="keyInput-"+spec.provider;input.dataset.provider=spec.provider;input.type="password";input.autocomplete="off";input.setAttribute("aria-label","Dán key "+spec.label+" vào đây");input.style.width="70%";label.appendChild(input);row.appendChild(label);wrap.appendChild(row);});};const keyPoll=async()=>{try{const r=await(await fetch("/api/key-entry")).json();const box=document.getElementById("keyEntry");if(r.pending){const isNew=keyReqId!==r.pending.id;keyReqId=r.pending.id;const count=(r.pending.providers||[]).length||1;document.getElementById("keyEntryText").textContent="CAI đang cần "+count+" key: "+r.pending.label+". Bạn dán mỗi key vào đúng ô của nó rồi bấm Lưu một lần. Ô chưa có key thì để trống. Key chỉ lưu trên máy này, không gửi đi đâu, CAI không hiện lại key.";if(isNew)keyBuild(r.pending);if(box.hidden){if(window.caiShowScreen)window.caiShowScreen("cai-dat");box.hidden=false;const first=document.querySelector("#keyInputs input");if(first)first.focus();}}else{keyReqId=null;box.hidden=true;keyClear();document.getElementById("keyInputs").textContent="";}}catch(e){}};keyPoll();setInterval(keyPoll,3000);'
+    + 'const keyPost=async(body)=>{try{const r=await(await fetch("/api/key-entry",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})).json();document.getElementById("keyEntryMsg").textContent=r.notice||"Đã xong.";if(r.ok)keyClear();keyPoll();}catch(e){document.getElementById("keyEntryMsg").textContent="Chưa lưu được, bạn thử lại giúp CAI.";}};'
+    + 'document.getElementById("keySave").onclick=()=>{if(!keyReqId)return;const keys={};document.querySelectorAll("#keyInputs input").forEach((i)=>{keys[i.dataset.provider]=i.value;});keyPost({id:keyReqId,keys});};'
+    + 'document.getElementById("keyCancel").onclick=()=>{if(keyReqId)keyPost({id:keyReqId,cancel:true});};'
+    + 'const consentMsg=document.getElementById("consentMsg");const applyConsent=(perm,notice)=>{if(notice)consentMsg.textContent=notice;else if(perm&&perm.granted)consentMsg.textContent="Đã cấp quyền một lần. CAI nhớ lựa chọn, việc thường không hỏi lại; thu hồi bất cứ lúc nào bằng nút Bỏ quyền đã cho.";else if(perm&&perm.viewOnly)consentMsg.textContent="Đang ở chế độ chỉ xem, không sửa. Bạn bấm Đồng ý khi muốn CAI làm việc giúp.";else consentMsg.textContent="Chưa cấp quyền. Bạn đọc các dòng trên rồi bấm Đồng ý hoặc Chỉ xem, không sửa.";document.getElementById("agree").textContent=perm&&perm.granted?"Đã đồng ý — CAI không hỏi lại việc thường":"Đồng ý";};const consentPost=async(action)=>{try{const r=await(await fetch("/api/resilience",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action})})).json();applyConsent(r.permission,r.notice);}catch(e){consentMsg.textContent="Chưa lưu được lựa chọn, quyền cũ giữ nguyên. Bạn bấm Cần giúp đỡ giúp CAI.";}};document.getElementById("agree").onclick=()=>consentPost("grant");document.getElementById("viewOnly").onclick=()=>consentPost("view-only");document.getElementById("revokeConsent").onclick=()=>consentPost("revoke");fetch("/api/resilience").then(r=>r.json()).then(r=>applyConsent(r.permission)).catch(()=>{consentMsg.textContent="Chưa xem được quyền hiện tại, bạn bấm Cần giúp đỡ giúp CAI.";});'
+    + 'const drill=async(body)=>{const s=await(await fetch("/api/drill",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})).json();'
+    + 'document.getElementById("drillProgress").textContent=s.notice+(s.step?" (Bước "+s.step+"/"+s.total+")":"");'
+    + 'document.getElementById("drillResult").textContent=s.result||"";return s;};'
+    + 'document.querySelectorAll(".task").forEach(b=>b.onclick=async()=>{await drill({type:"start",task:b.textContent});document.getElementById("drillProgress").scrollIntoView({behavior:"smooth",block:"center"});});'
+    + 'document.getElementById("drillNext").onclick=()=>drill({type:"advance"});'
+    + 'document.getElementById("drillStop").onclick=()=>drill({type:"stop"});'
+    + 'document.getElementById("drillUndo").onclick=()=>drill({type:"undo"});'
+    + 'document.getElementById("drillQuota").onclick=()=>drill({type:"quota-sim"});'
+    + 'document.getElementById("drillResume").onclick=()=>drill({type:"resume"});'
+    + 'document.getElementById("stuck").addEventListener("click",async()=>{const m=document.getElementById("stuckMsg");try{const s=await drill({type:"stuck",screen:"bat-dau"});m.textContent=s.notice;}catch(e){m.textContent="Chưa soạn được. Thử lại.";}m.scrollIntoView({behavior:"smooth",block:"center"});});'
+    + 'const persPost=async(body)=>await(await fetch("/api/personality",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})).json();'
+    + 'const applySettings=(st,keepVoice)=>{if(!st)return;document.getElementById("assistantName").value=st.name;document.getElementById("banter").value=st.banter;document.getElementById("personality").value=st.personality;document.getElementById("floatingSummon").textContent="Ê "+st.name;if(keepVoice)return;if(st.voiceRegion)document.getElementById("voiceRegion").value=st.voiceRegion;if(st.voiceGender)document.getElementById("voiceGender").value=st.voiceGender;if(st.voiceRate)document.getElementById("voiceRate").value=st.voiceRate;if(st.voiceEngine)document.getElementById("voiceEngine").value=st.voiceEngine;if(typeof st.speakReplies==="boolean")document.getElementById("speak").checked=st.speakReplies;};'
+    + 'fetch("/api/personality").then(r=>r.json()).then(r=>applySettings(r.settings)).catch(()=>{});'
+    + 'document.getElementById("rename").onclick=async()=>{try{const r=await persPost({action:"rename",name:document.getElementById("assistantName").value});heard.textContent=r.message||r.notice||"";applySettings(r.settings,true);if(r.settings&&r.settings.name){const greet="Xin chào, tôi là "+r.settings.name+".";if(!(await speakNative(greet)))speakBrowser(greet);}}catch(e){heard.textContent="Chưa đổi được tên, tên cũ vẫn giữ nguyên.";}};'
+    + 'document.getElementById("savePersonality").onclick=async()=>{try{const r=await persPost({action:"save",personality:document.getElementById("personality").value,banter:document.getElementById("banter").value,voiceRegion:document.getElementById("voiceRegion").value,voiceGender:document.getElementById("voiceGender").value,voiceRate:Number(document.getElementById("voiceRate").value),voiceEngine:document.getElementById("voiceEngine").value,speakReplies:document.getElementById("speak").checked});heard.textContent=r.notice||"";applySettings(r.settings);}catch(e){heard.textContent="Chưa lưu được, lựa chọn cũ vẫn giữ nguyên.";}};'
+    + 'document.getElementById("chatSend").onclick=async()=>{const m=document.getElementById("chatReply");try{const r=await persPost({action:"chat",text:document.getElementById("chatText").value});m.textContent=r.text||r.notice||"";applySettings(r.settings,true);}catch(e){m.textContent="Chưa gửi được, bạn thử lại giúp CAI.";}};'
+    + 'document.getElementById("mute").onclick=()=>{if(activeRec){try{activeRec.stop();}catch(_){}activeRec=null;}if(window.speechSynthesis)speechSynthesis.cancel();setLamp("","Micro đang tắt");mic.classList.remove("listening");};'
+    + 'const wavB64=(samples)=>{const n=samples.length;const buf=new ArrayBuffer(44+n*2);const v=new DataView(buf);const wstr=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};wstr(0,"RIFF");v.setUint32(4,36+n*2,true);wstr(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);wstr(36,"data");v.setUint32(40,n*2,true);for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-32767,Math.min(32767,Math.round(samples[i]*32767))),true);let bin="";const bytes=new Uint8Array(buf);for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(bin);};'
+    + 'document.getElementById("enrollSpeaker").onclick=async()=>{const st=document.getElementById("speakerState");try{const perm=await(await fetch("/api/resilience")).json();if(perm.permission&&perm.permission.viewOnly){st.textContent="Bạn đang ở chế độ chỉ xem, không sửa nên CAI chưa ghi mẫu giọng. Muốn CAI làm giúp, bạn bấm Đồng ý ở mục cấp quyền phía trên.";return;}st.textContent="Đang ghi mẫu giọng 6 giây: bạn đọc to một câu dài, gần micro nhé.";const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});const ctx=new AudioContext({sampleRate:16000});const src=ctx.createMediaStreamSource(stream);const proc=ctx.createScriptProcessor(4096,1,1);const chunks=[];proc.onaudioprocess=(e)=>chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));src.connect(proc);proc.connect(ctx.destination);await new Promise((r)=>setTimeout(r,6000));proc.disconnect();src.disconnect();stream.getTracks().forEach((t)=>t.stop());await ctx.close();const total=chunks.reduce((a,c)=>a+c.length,0);const samples=new Float32Array(total);let off=0;for(const c of chunks){samples.set(c,off);off+=c.length;}const r=await(await fetch("/api/voice-native/enroll-speaker",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({consent:true,wavBase64:wavB64(samples)})})).json();st.textContent=r.notice||(r.ok?"Đã ghi mẫu giọng.":"Chưa ghi được mẫu giọng, bạn thử lại chỗ yên hơn.");}catch(e){st.textContent="Chưa ghi được mẫu giọng: trình duyệt chưa cho dùng micro.";}};'
+    + 'document.getElementById("forgetSpeaker").onclick=async()=>{const r=await(await fetch("/api/voice-native/forget-speaker",{method:"POST",headers:{"content-type":"application/json"},body:"{}"})).json();document.getElementById("speakerState").textContent=r.notice||"Đã xóa mẫu giọng.";};'
+    + "\nwindow.caiStory={segments:[],characters:[],hash:null,resumeIndex:0,voiceMap:{},title:'',lastSave:0};\nconst storySavePos=(idx,force)=>{const S=window.caiStory;const now=Date.now();if(!S.hash||(!force&&now-S.lastSave<5000))return;S.lastSave=now;const seg=S.segments[idx];if(!seg)return;fetch('/api/voice-native/story-position',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({position:{hash:S.hash,title:S.title,chapter:seg.chapter,segmentIndex:idx,segmentText:seg.text,offsetSeconds:0,voiceMap:S.voiceMap,narratorVoiceId:window.caiVieneuState.voiceId}})}).catch(()=>{});};\nconst storyRenderCast=()=>{const S=window.caiStory;const box=document.getElementById('storyCastTable');box.innerHTML='';const mkRow=(name,voiceId)=>{const row=document.createElement('div');row.className='attachChip';const lab=document.createElement('span');lab.textContent=name;const sel=document.createElement('select');sel.setAttribute('aria-label','Gi\u1ecdng cho '+name);window.caiVieneuState.voices.forEach(v=>{const o=document.createElement('option');o.value=v.id;o.textContent=v.name;sel.appendChild(o);});sel.value=voiceId;sel.onchange=()=>{S.voiceMap[name]=sel.value;S.segments.forEach(sg=>{if(sg.speaker===name)sg.voiceId=sel.value;});storySavePos(S.resumeIndex,true);};const prev=document.createElement('button');prev.type='button';prev.textContent='Nghe th\u1eed';prev.onclick=async()=>{const st=window.caiVieneuState;const old=st.voiceId;st.voiceId=sel.value;await window.caiVieneuSpeak('Xin ch\u00e0o, t\u00f4i l\u00e0 '+name+'.',true);st.voiceId=old;};row.append(lab,sel,prev);box.appendChild(row);};mkRow('Ng\u01b0\u1eddi d\u1eabn',window.caiVieneuState.voiceId);S.characters.forEach(c=>mkRow(c.name,c.voiceId));};\nconst storyParse=async()=>{const text=document.getElementById('storyText').value;const r=await(await fetch('/api/voice-native/story-cast',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text,title:window.caiStory.title,engine:window.caiVieneuState.engine,narratorVoiceId:window.caiVieneuState.voiceId,voiceMap:window.caiStory.voiceMap})})).json();const S=window.caiStory;S.segments=r.segments||[];S.characters=r.characters||[];S.hash=r.hash;S.resumeIndex=r.resume?r.resume.segmentIndex:0;if(r.savedPosition&&r.savedPosition.voiceMap)S.voiceMap=r.savedPosition.voiceMap;document.getElementById('storyNotice').textContent=r.notice||'';const rb=document.getElementById('storyResume');if(r.resume&&r.resume.notice&&S.resumeIndex>0){rb.hidden=false;document.getElementById('storyResumeText').textContent=r.resume.notice;}else rb.hidden=true;document.getElementById('storyRead').hidden=!S.segments.length;const toc=document.getElementById('storyToc');toc.innerHTML='';(r.toc||[]).forEach(t=>{const o=document.createElement('option');o.value=t.segmentIndex;o.textContent=t.label;toc.appendChild(o);});storyRenderCast();return r;};\ndocument.getElementById('storyParse').onclick=storyParse;\ndocument.getElementById('storySample').onclick=async()=>{const r=await(await fetch('/api/voice-native/story-cast',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:''})})).json();document.getElementById('storyText').value=r.sample||'';window.caiStory.title='Truy\u1ec7n m\u1eabu';await storyParse();};\nconst storyImportDone=async(r)=>{if(!r.ok){document.getElementById('storyNotice').textContent=r.notice||'Chua mo duoc truyen.';return;}window.caiStory.title=r.title||'';window.caiStory.libraryId=r.item?r.item.id:null;document.getElementById('storyText').value=r.text||'';document.getElementById('storyNotice').textContent=r.notice||'';await storyParse();storyLibLoad();};\ndocument.getElementById('storyFile').onchange=async(e)=>{const f=e.target.files[0];if(!f)return;document.getElementById('storyNotice').textContent='CAI dang mo file '+f.name+'...';const buf=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));const r=await(await fetch('/api/voice-native/story-import',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:f.name,base64:btoa(bin)})})).json();await storyImportDone(r);};\ndocument.getElementById('storyUrlBtn').onclick=async()=>{const url=document.getElementById('storyUrl').value.trim();if(!url)return;document.getElementById('storyNotice').textContent='CAI dang tai noi dung chinh tu link...';const r=await(await fetch('/api/voice-native/story-import',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url})})).json();await storyImportDone(r);};\nconst storyLibLoad=async()=>{try{const r=await(await fetch('/api/voice-native/story-library',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'list'})})).json();const box=document.getElementById('storyLibrary');box.innerHTML='';(r.items||[]).forEach(it=>{const row=document.createElement('div');row.className='attachChip';const lab=document.createElement('span');lab.textContent=it.title+' ('+it.format+', '+it.chars+' ky tu)';const open=document.createElement('button');open.type='button';open.textContent='Mo doc';open.onclick=async()=>{const o=await(await fetch('/api/voice-native/story-library',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'open',id:it.id})})).json();if(o.ok){window.caiStory.title=o.item.title;window.caiStory.libraryId=o.item.id;document.getElementById('storyText').value=o.item.text;await storyParse();}};const del=document.createElement('button');del.type='button';del.textContent='Xoa';del.onclick=async()=>{await fetch('/api/voice-native/story-library',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'delete',id:it.id})});storyLibLoad();};row.append(lab,open,del);box.appendChild(row);});}catch(e){}};\ndocument.getElementById('storyLibRefresh').onclick=storyLibLoad;storyLibLoad();\ndocument.getElementById('storyTocGo').onclick=()=>{const idx=Number(document.getElementById('storyToc').value||0);storyPlayFrom(idx);};\ndocument.getElementById('storySearchBtn').onclick=()=>{const q=document.getElementById('storySearch').value.trim().toLowerCase();const box=document.getElementById('storySearchResults');box.innerHTML='';if(!q)return;let n=0;window.caiStory.segments.forEach((sg,i)=>{if(n>=30||!sg.text.toLowerCase().includes(q))return;n++;const b=document.createElement('button');b.type='button';b.textContent='Chuong '+sg.chapter+' doan '+(i+1)+': '+sg.text.slice(0,90);b.onclick=()=>storyPlayFrom(i);box.appendChild(b);});if(!n)box.textContent='Khong tim thay trong truyen.';};\ndocument.getElementById('storyBookmark').onclick=async()=>{const S=window.caiStory;const seg=S.segments[S.resumeIndex];if(!S.libraryId||!seg){document.getElementById('storyBookmarks').textContent='Mo truyen tu thu vien roi moi danh dau duoc.';return;}const r=await(await fetch('/api/voice-native/story-library',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'bookmark',id:S.libraryId,bookmark:{chapter:seg.chapter,segmentIndex:S.resumeIndex,label:seg.text.slice(0,80)}})})).json();document.getElementById('storyBookmarks').textContent='Da danh dau: '+(r.bookmarks?r.bookmarks.map(b=>'chuong '+b.chapter+' doan '+(b.segmentIndex+1)).join(', '):'');};\nconst storyPlayFrom=async(startIdx)=>{const S=window.caiStory;const _rep={t0:Date.now(),firstMs:null,bytes:0,chars:0,segs:0};S._rep=_rep;const st=window.caiVieneuState;if(!st.ready){document.getElementById('storyNotice').textContent='Chua tai bo doc nao. Bam Tai giong doc truoc nhe.';return;}window.caiVieneuStop();const ac=new AbortController();st.abort=ac;const ctx=new AudioContext({sampleRate:48000});st.ctx=ctx;document.getElementById('vieneuReadBar').hidden=false;const speed=Number(document.getElementById('vieneuSpeed').value||1);for(let i=startIdx;i<S.segments.length;i++){if(ac.signal.aborted)break;const seg=S.segments[i];S.resumeIndex=i;storySavePos(i,false);const now=document.getElementById('storyNow');now.innerHTML='';const mk=document.createElement('mark');mk.textContent='Ch\u01b0\u01a1ng '+seg.chapter+' \u00b7 \u0110o\u1ea1n '+(i+1)+'/'+S.segments.length+' \u00b7 '+seg.speaker+': '+seg.text;now.appendChild(mk);const r=await fetch('/api/voice-native/speak-stream',{method:'POST',headers:{'content-type':'application/json'},signal:ac.signal,body:JSON.stringify({text:seg.text,engine:st.engine,voiceId:seg.voiceId,voiceIds:[seg.voiceId],important:true})});if(!(r.headers.get('content-type')||'').includes('audio')){document.getElementById('storyNotice').textContent='Ch\u01b0a \u0111\u1ecdc \u0111\u01b0\u1ee3c \u0111o\u1ea1n n\u00e0y, CAI d\u1eebng v\u00e0 \u0111\u00e3 ghi nh\u1edb v\u1ecb tr\u00ed.';break;}let nextAt=ctx.currentTime+0.05;let leftover=null;const reader=r.body.getReader();while(true){const{done,value}=await reader.read();if(done)break;if(_rep.firstMs===null)_rep.firstMs=Date.now()-_rep.t0;_rep.bytes+=value.length;let bytes=value;if(leftover){bytes=new Uint8Array(leftover.length+value.length);bytes.set(leftover);bytes.set(value,leftover.length);leftover=null;}if(bytes.length%2){leftover=bytes.slice(bytes.length-1);bytes=bytes.slice(0,bytes.length-1);}const n=Math.floor(bytes.length/2);if(!n)continue;const buf=ctx.createBuffer(1,n,48000);const ch=buf.getChannelData(0);const dv=new DataView(bytes.buffer,bytes.byteOffset,n*2);for(let k=0;k<n;k++)ch[k]=dv.getInt16(k*2,true)/32768;const src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=speed;src.connect(ctx.destination);const at=Math.max(nextAt,ctx.currentTime+0.02);src.start(at);nextAt=at+buf.duration/speed;}await new Promise(d=>setTimeout(d,Math.max(0,(nextAt-ctx.currentTime)*1000)+80));_rep.chars+=seg.text.length;_rep.segs+=1;storySavePos(Math.min(i+1,S.segments.length-1),false);}storySavePos(S.resumeIndex,true);try{const _audio=_rep.bytes/2/48000;const _elapsed=(Date.now()-_rep.t0)/1000;const _last=await(await fetch('/api/voice-native/story-report',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).json().catch(()=>null);const _srv=_last&&_last.report?_last.report:{};document.getElementById('storyReport').textContent='Báo cáo đọc xong: bộ đọc '+window.caiVieneuState.engine+', giọng '+[...new Set(S.segments.map(x=>x.voiceId))].join(', ')+', '+_rep.segs+' đoạn, '+_rep.chars+' ký tự, âm thanh '+_audio.toFixed(1)+' giây, tiếng đầu '+((_rep.firstMs||0)/1000).toFixed(2)+' giây, tổng '+_elapsed.toFixed(1)+' giây, tốc độ tạo gấp '+(_elapsed?(_audio/_elapsed).toFixed(2):'?')+' lần thời gian đọc'+(_srv.peakRamMb?', RAM đỉnh khoảng '+_srv.peakRamMb+' MB':'')+(_srv.cpuLoad1m!==undefined?', tải CPU 1 phút '+_srv.cpuLoad1m:'')+', đã lưu vị trí chương '+(S.segments[S.resumeIndex]?S.segments[S.resumeIndex].chapter:1)+' đoạn '+(S.resumeIndex+1)+'.';}catch(e){}document.getElementById('vieneuReadBar').hidden=true;ctx.close().catch(()=>{});st.ctx=null;};\ndocument.getElementById('storyRead').onclick=()=>storyPlayFrom(0);\ndocument.getElementById('storyResumeBtn').onclick=()=>storyPlayFrom(window.caiStory.resumeIndex);\ndocument.getElementById('storyRestartBtn').onclick=()=>storyPlayFrom(0);\nconst _pauseOld=document.getElementById('vieneuPause').onclick;document.getElementById('vieneuPause').onclick=()=>{if(_pauseOld)_pauseOld();storySavePos(window.caiStory.resumeIndex,true);};\nconst _stopOld=document.getElementById('vieneuStop').onclick;document.getElementById('vieneuStop').onclick=()=>{storySavePos(window.caiStory.resumeIndex,true);if(_stopOld)_stopOld();};\n"
+    + 'fetch("/api/voice-native").then(r=>r.json()).then(r=>{if(r.speaker&&r.speaker.enrolled)document.getElementById("speakerState").textContent="Lọc tiếng ồn trên máy: bật. Đã có mẫu giọng của bạn, CAI tách tiếng người khác khi đông người.";}).catch(()=>{});'
+    + 'let wakeStop=null;const stopWake=(msg)=>{if(wakeStop){const f=wakeStop;wakeStop=null;f();}document.getElementById("wake").checked=false;if(msg)heard.textContent=msg;}; document.getElementById("mute").addEventListener("click",()=>stopWake()); document.getElementById("wake").onchange=async(e)=>{if(!e.target.checked){stopWake("Đã tắt gọi bằng giọng nói.");return;} try{const perm=await(await fetch("/api/resilience")).json(); if(perm.permission&&perm.permission.viewOnly){stopWake("Bạn đang ở chế độ chỉ xem, không sửa nên CAI chưa bật gọi Ê CAI. Muốn CAI làm giúp, bạn bấm Đồng ý ở mục cấp quyền phía trên.");return;} const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); const wctx=new AudioContext({sampleRate:16000});const src=wctx.createMediaStreamSource(stream); const proc=wctx.createScriptProcessor(4096,1,1);let buf=[];let busy=false;let alive=true; wakeStop=()=>{alive=false;try{proc.disconnect();src.disconnect();}catch(_){}stream.getTracks().forEach((t)=>t.stop());wctx.close().catch(()=>{});}; heard.textContent="Đã bật gọi Ê CAI, nhận diện trên máy, đúng câu gọi mới nghe lệnh."; proc.onaudioprocess=async(ev)=>{if(!alive||busy)return;buf.push(new Float32Array(ev.inputBuffer.getChannelData(0))); const total=buf.reduce((a,c)=>a+c.length,0);if(total<40000)return;busy=true; const samples=new Float32Array(total);let off=0;for(const c of buf){samples.set(c,off);off+=c.length;}buf=[]; try{const r=await(await fetch("/api/voice-native/wake",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({enabled:true,wavBase64:wavB64(samples)})})).json(); if(!alive)return; if(r.reason==="VIEW_ONLY"){stopWake(r.notice);return;} if(r.listening){stopWake();setLamp("on","Đang nghe");heard.textContent="CAI nghe câu gọi rồi, bạn nói lệnh nhé.";mic.click();return;} }catch(_){}busy=false;}; src.connect(proc);proc.connect(wctx.destination); }catch(_){stopWake("Chưa bật được gọi Ê CAI: trình duyệt chưa cho dùng micro. Bạn bấm nút Bấm để nói giúp CAI.");}};'
+    + 'const a11y=JSON.parse(localStorage.getItem("cai-a11y")||"{}");let fontScale=a11y.fontScale||1;'
+    + 'const applyA11y=()=>{document.body.style.fontSize=(1.15*fontScale)+"rem";'
+    + 'document.body.style.background=document.getElementById("contrast").checked?"#ffffff":"";'
+    + 'document.body.style.color=document.getElementById("contrast").checked?"#000000":"";document.body.classList.toggle("light",document.getElementById("lightMode").checked);'
+    + 'localStorage.setItem("cai-a11y",JSON.stringify({fontScale,contrast:document.getElementById("contrast").checked,light:document.getElementById("lightMode").checked}));};'
+    + 'document.getElementById("contrast").checked=!!a11y.contrast;document.getElementById("lightMode").checked=!!a11y.light;applyA11y();'
+    + 'document.getElementById("fontUp").onclick=()=>{fontScale=Math.min(2,fontScale+0.1);applyA11y();};'
+    + 'document.getElementById("fontDown").onclick=()=>{fontScale=Math.max(0.9,fontScale-0.1);applyA11y();};'
+    + 'document.getElementById("contrast").onchange=applyA11y;document.getElementById("lightMode").onchange=applyA11y;'
+    + 'let sampleUiBusy=false;const sampleRun=async()=>{if(sampleUiBusy)return;sampleUiBusy=true;document.getElementById("sampleRun").disabled=true;const pr=document.getElementById("sampleProgress"),rs=document.getElementById("sampleResult");'
+    + 'pr.textContent="CAI đang giao việc mẫu cho model miễn phí mặc định, bạn chờ ít giây…";rs.textContent="";'
+    + 'try{const r=await(await fetch("/api/sample",{method:"POST"})).json();pr.textContent=r.notice;'
+    + 'rs.textContent=r.result||"";}'
+    + 'catch(e){pr.textContent="Chưa chạy được việc mẫu. CAI đã dừng an toàn, bạn bấm Cần giúp đỡ giúp CAI.";}finally{sampleUiBusy=false;document.getElementById("sampleRun").disabled=false;}};'
+    + 'document.getElementById("sampleRun").onclick=sampleRun;'
+    + 'document.addEventListener("keydown",(e)=>{if(!e.altKey)return;const k=e.key.toLowerCase();'
+    + 'if(k==="m"){e.preventDefault();mic.click();}else if(k==="s"){e.preventDefault();document.getElementById("stuck").click();}'
+    + 'else if(k==="v"){e.preventDefault();sampleRun();}else if(k==="+"||k==="="){e.preventDefault();document.getElementById("fontUp").click();}'
+    + 'else if(k==="-"){e.preventDefault();document.getElementById("fontDown").click();}});'
+    + 'const histList=document.getElementById("historyList"),histDetail=document.getElementById("historyDetail");'
+    + 'const showHistory=async(q)=>{try{const r=await(await fetch("/api/history?q="+encodeURIComponent(q||""))).json();'
+    + 'histList.textContent="";if(!r.entries.length){histList.textContent="Chưa có việc nào khớp. Bạn giao việc tự do ở trên rồi quay lại tìm.";return;}'
+    + 'r.entries.forEach(e=>{const b=document.createElement("button");b.type="button";b.style.display="block";b.style.textAlign="left";'
+    + 'b.textContent=(e.createdAt||"").slice(0,16).replace("T"," ")+" · "+e.status+" · "+e.prompt;'
+    + 'b.onclick=async()=>{const d=await(await fetch("/api/history?id="+encodeURIComponent(e.id))).json();'
+    + 'histDetail.textContent=d.entry?(d.entry.result||d.entry.notice||""):"Không mở được mục này.";};'
+    + 'histList.appendChild(b);});}catch(e){histList.textContent="Chưa đọc được lịch sử. Bạn bấm Cần giúp đỡ giúp CAI.";}};'
+    + 'document.getElementById("historyFind").onclick=()=>showHistory(document.getElementById("historySearch").value);'
+    + 'document.getElementById("historyAll").onclick=()=>showHistory("");'
+    + 'document.getElementById("historyDeleteAll").onclick=async()=>{if(!confirm("Xóa toàn bộ lịch sử việc? Xóa rồi không lấy lại được."))return;'
+    + 'const r=await(await fetch("/api/history/delete",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({confirmed:true})})).json();'
+    + 'histDetail.textContent=r.notice||"";showHistory("");};'
+    + 'let freeUiBusy=false;const freeRun=async()=>{if(freeUiBusy)return;freeUiBusy=true;document.getElementById("freeRun").disabled=true;const pr=document.getElementById("freeProgress"),rs=document.getElementById("freeResult");'
+    + 'const prompt=document.getElementById("freePrompt").value;'
+    + 'const steps=["Nhận việc của bạn","Chọn cách làm an toàn, miễn phí","Đang làm việc","Kiểm tra lại kết quả","Báo kết quả cho bạn"];'
+    + 'const box=document.getElementById("runSteps"),list=document.getElementById("runStepList"),clock=document.getElementById("runClock");'
+    + 'const draw=(doing,failed)=>{list.textContent="";steps.forEach((t,i)=>{const li=document.createElement("li");'
+    + 'li.textContent=(failed&&i===doing?"✕ ":i<doing?"✓ ":i===doing?"● ":"○ ")+t;'
+    + 'li.style.color=i<doing?"#0a7a5c":i===doing?"#1a1d1c":"#9ca3af";li.style.fontWeight=i===doing?"700":"400";list.appendChild(li);});};'
+    + 'box.hidden=false;draw(2,false);const t0=Date.now();clock.textContent="· 0 giây";'
+    + 'const timer=setInterval(()=>{clock.textContent="· "+Math.round((Date.now()-t0)/1000)+" giây";},1000);'
+    + 'pr.textContent="CAI đã nhận việc và đang làm, bạn chờ ít giây…";rs.textContent="";'
+    + 'try{const r=await(await fetch("/api/free-task",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({prompt})})).json();'
+    + 'clearInterval(timer);draw(r.ok===false?2:5,r.ok===false);'
+    + 'pr.textContent=r.notice;rs.textContent=r.result||"";showHistory("");}'
+    + 'catch(e){clearInterval(timer);draw(2,true);pr.textContent="Chưa chạy được việc này. CAI đã dừng an toàn, bạn bấm Cần giúp đỡ giúp CAI.";}'
+    + 'finally{freeUiBusy=false;document.getElementById("freeRun").disabled=false;}};'
+    + 'let sendMode="chat";const modeInfo={chat:["modeChat","Nhắn gì đó cho CAI, hoặc bấm Nói…","Gửi cho CAI",""],task:["modeTask","Nhập việc bạn muốn CAI làm, hoặc bấm giữ mic để nói…","Giao việc cho CAI",""],repair:["","Máy đang bị gì? Kể cho CAI nghe…","Gửi yêu cầu sửa máy","[Chế độ hỗ trợ sửa máy] "],setup:["","Bạn muốn cài đặt hay chỉnh gì trên máy?","Gửi yêu cầu cài đặt","[Chế độ cài đặt, cấu hình máy và phần mềm] "],screen:["","Bạn muốn CAI thao tác gì trên màn hình?","Gửi yêu cầu điều khiển màn hình","[Chế độ điều khiển màn hình máy, hỏi trước việc quan trọng] "],web:["","Bạn muốn CAI mở trang nào, tìm gì trên web?","Gửi yêu cầu duyệt web","[Chế độ điều khiển duyệt web] "],hands:["","Bấm gửi hoặc nói luôn, CAI nghe và đọc trả lời…","Bắt đầu rảnh tay",""]};const setSendMode=(m)=>{sendMode=m;Object.entries(modeInfo).forEach(([k,v])=>{if(!v[0])return;const b=document.getElementById(v[0]);b.classList.toggle("active",k===m);b.setAttribute("aria-selected",k===m);});document.getElementById("modeMore").value=modeInfo[m][0]?"":m;document.getElementById("freePrompt").placeholder=modeInfo[m][1];document.getElementById("freeRun").setAttribute("aria-label",modeInfo[m][2]);};Object.entries(modeInfo).forEach(([k,v])=>{if(!v[0])return;document.getElementById(v[0]).onclick=()=>setSendMode(k);});document.getElementById("modeMore").onchange=(e)=>{if(!e.target.value)return;setSendMode(e.target.value);if(e.target.value==="hands")window.caiTalkToggle();};const sendBtn=document.getElementById("freeRun");sendBtn.parentElement.insertBefore(document.getElementById("mic"),sendBtn);const resultBox=document.getElementById("resultBox");["runSteps","freeProgress","freeResult","heard"].forEach((id)=>{const el=document.getElementById(id);if(el)resultBox.appendChild(el);});const ttsWhere=document.getElementById("ttsWhere");ttsWhere.value=localStorage.getItem("cai-tts-where")||"online";ttsWhere.onchange=()=>localStorage.setItem("cai-tts-where",ttsWhere.value);const personal=JSON.parse(localStorage.getItem("cai-personal")||"{}");const applyPersonal=()=>{if(personal.theme&&personal.theme!=="system")document.documentElement.dataset.theme=personal.theme;else delete document.documentElement.dataset.theme;document.documentElement.style.setProperty("--accent",personal.accent||"#0a7a5c");document.body.classList.toggle("mascot-off",personal.mascot===false);const mo=document.getElementById("mascotOn");if(mo)mo.checked=personal.mascot!==false;document.querySelectorAll("[data-accent]").forEach((b)=>b.classList.toggle("active",b.dataset.accent===(personal.accent||"#0a7a5c")));};const savePersonal=()=>{localStorage.setItem("cai-personal",JSON.stringify(personal));applyPersonal();};document.querySelectorAll("[data-theme-choice]").forEach((b)=>b.onclick=()=>{personal.theme=b.dataset.themeChoice;savePersonal();});document.querySelectorAll("[data-accent]").forEach((b)=>b.onclick=()=>{personal.accent=b.dataset.accent;savePersonal();});document.getElementById("mascotOn").onchange=(e)=>{personal.mascot=e.target.checked;savePersonal();};applyPersonal();const attachments=[];const drawAttachments=()=>{const row=document.getElementById("attachRow");row.innerHTML="";attachments.forEach((a,i)=>{const chip=document.createElement("span");chip.className="attachChip";if(a.thumb){const img=document.createElement("img");img.src=a.thumb;img.alt="";chip.appendChild(img);}const label=document.createElement("span");label.textContent=a.name;chip.appendChild(label);const x=document.createElement("button");x.type="button";x.textContent="✕";x.setAttribute("aria-label","Bỏ file "+a.name);x.onclick=()=>{attachments.splice(i,1);drawAttachments();};chip.appendChild(x);row.appendChild(chip);});};document.getElementById("attach").onclick=()=>document.getElementById("attachInput").click();document.getElementById("attachInput").onchange=async(e)=>{for(const f of e.target.files){const a={name:f.name,type:f.type||"file",text:"",thumb:""};if(f.type.startsWith("image/"))a.thumb=URL.createObjectURL(f);if(f.type.startsWith("text/")||f.type==="application/json"||/\.(txt|md|csv|log)$/i.test(f.name)){try{a.text=(await f.text()).slice(0,8000);}catch(_){}}attachments.push(a);}e.target.value="";drawAttachments();};const attachmentText=()=>attachments.length?"\\n\\n[File đính kèm: "+attachments.map((a)=>a.name).join(", ")+"]"+attachments.filter((a)=>a.text).map((a)=>"\\n--- "+a.name+" ---\\n"+a.text).join(""):"";document.getElementById("freeRun").onclick=async()=>{if(sendMode!=="chat"&&sendMode!=="hands"){const box=document.getElementById("freePrompt");box.value=(modeInfo[sendMode][3]+box.value).slice(0,2000);if(attachments.length){box.value=(box.value+attachmentText()).slice(0,2000);attachments.length=0;drawAttachments();}return freeRun();}const box=document.getElementById("freePrompt"),rs=document.getElementById("freeResult");const text=(box.value.trim()+attachmentText()).trim();if(!text)return;rs.textContent="CAI đang nghĩ…";try{const r=await persPost({action:"chat",text});addChat("me",text);addChat("cai",r.text||r.notice||"");rs.textContent=r.text||r.notice||"";box.value="";attachments.length=0;drawAttachments();}catch(e){rs.textContent="Chưa gửi được, bạn thử lại giúp CAI.";}};showHistory("");'
+    + 'document.getElementById("resilienceCheck").onclick=async()=>{const m=document.getElementById("resilienceMsg");try{const r=await(await fetch("/api/resilience")).json();m.textContent=r.notices.join(" ")+" Quyền: mức "+(r.permission.mode==="advanced"?"Nâng cao":"Đơn giản")+(r.permission.granted?", đã cấp một lần.":", chưa cấp hoặc đã thu hồi.");}catch(e){m.textContent="Chưa xem được, bạn bấm Cần giúp đỡ giúp CAI.";}};'
+    + 'let organizeId=null;const orgPost=async(body)=>await(await fetch("/api/organize",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})).json();'
+    + 'document.getElementById("organizePreview").onclick=async()=>{const m=document.getElementById("organizeMsg"),pl=document.getElementById("organizePlan");try{const r=await orgPost({action:"preview",dir:document.getElementById("organizeDir").value});m.textContent=r.notice;pl.textContent=(r.moves||[]).map(x=>x.plain).join("\\n")+((r.blocked||[]).length?"\\nĐể nguyên vì an toàn: "+r.blocked.map(x=>x.name+" ("+x.why+")").join("; "):"");document.getElementById("organizeExecute").disabled=!(r.ok&&r.moves&&r.moves.length);}catch(e){m.textContent="Chưa xem trước được, bạn bấm Cần giúp đỡ giúp CAI.";}};'
+    + 'document.getElementById("organizeExecute").onclick=async()=>{const m=document.getElementById("organizeMsg");if(!confirm("CAI sẽ di chuyển file theo kế hoạch vừa xem, có sao lưu và hoàn tác được. Bạn chắc chắn chứ?"))return;try{const r=await orgPost({action:"execute",dir:document.getElementById("organizeDir").value,confirmed:true});m.textContent=r.notice;organizeId=r.id||null;document.getElementById("organizeUndo").disabled=!r.ok;if(r.ok)document.getElementById("organizeExecute").disabled=true;}catch(e){m.textContent="Chưa sắp xếp được, file của bạn giữ nguyên. Bạn bấm Cần giúp đỡ giúp CAI.";}};'
+    + 'document.getElementById("organizeUndo").onclick=async()=>{const m=document.getElementById("organizeMsg");try{const r=await orgPost({action:"undo",dir:document.getElementById("organizeDir").value,id:organizeId});m.textContent=r.notice;if(r.ok)document.getElementById("organizeUndo").disabled=true;}catch(e){m.textContent="Chưa hoàn tác được, bản sao lưu vẫn còn. Bạn bấm Cần giúp đỡ giúp CAI.";}};'
+    + 'document.getElementById("researchRun").onclick=async()=>{const m=document.getElementById("researchMsg"),rs=document.getElementById("researchResult");m.textContent="CAI đang tải nguồn thật, bạn chờ ít giây…";rs.textContent="";try{const urls=document.getElementById("researchUrls").value.split(/\\s+/).filter(Boolean);const r=await(await fetch("/api/research",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({question:document.getElementById("researchQuestion").value,urls,paymentConfirmed:document.getElementById("researchPaymentConfirmed").checked})})).json();m.textContent=r.notice;rs.textContent=r.summary||"";}catch(e){m.textContent="Chưa nghiên cứu được, có thể mất mạng. Bạn kiểm tra mạng rồi thử lại giúp CAI.";}};'
+    + 'const kbRun=async()=>{const m=document.getElementById("kbMsg"),box=document.getElementById("kbResults");const q=document.getElementById("kbSearch").value;try{const r=await(await fetch("/api/kb?q="+encodeURIComponent(q))).json();m.textContent=r.notice;box.textContent="";(r.results||[]).forEach(e=>{const h=document.createElement("h3");h.textContent=e.title;const p=document.createElement("p");p.textContent=e.answer;const d=document.createElement("p");const sm=document.createElement("small");sm.textContent="Đọc thêm: "+e.doc+" · Ảnh minh họa: "+e.alt;d.appendChild(sm);box.append(h,p,d);});}catch(e){m.textContent="Chưa tìm được, bạn bấm Cần giúp đỡ giúp CAI.";}};'
+    + 'const deskMsg=document.getElementById("desktopMsg");const deskShow=async()=>{try{const r=await(await fetch("/api/desktop-summon")).json();deskMsg.textContent=r.autostart.enabled?"Tự khởi động đang BẬT: đăng nhập là CAI tự mở trên máy này.":"Tự khởi động đang TẮT (mặc định). CAI chỉ mở khi bạn gọi.";}catch(e){deskMsg.textContent="Chưa xem được trạng thái, bạn bấm Cần giúp đỡ giúp CAI.";}};'
+    + 'const deskSet=async(enabled)=>{try{const r=await(await fetch("/api/desktop-summon/autostart",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({enabled:enabled,confirmed:true})})).json();deskMsg.textContent=r.notice||"Đã xong.";}catch(e){deskMsg.textContent="Chưa đổi được, trạng thái cũ giữ nguyên. Bạn bấm Cần giúp đỡ giúp CAI.";}};'
+    + 'document.getElementById("autostartOn").onclick=()=>deskSet(true);document.getElementById("autostartOff").onclick=()=>deskSet(false);deskShow();'
+    + 'const machineMsg=document.getElementById("machineMsg"),machineResult=document.getElementById("machineResult");'
+    + 'document.getElementById("machineCheck").onclick=async()=>{machineMsg.textContent="CAI đang xem máy chỉ đọc, bạn chờ ít giây…";try{const r=await(await fetch("/api/machine")).json();machineMsg.textContent=r.notice;machineResult.textContent=(r.findings||[]).map(f=>(f.ok?"Tốt: ":"Cần xem: ")+f.title+" ("+f.value+") — "+f.fix).join("\\n")+"\\n"+(r.drivers||[]).map(d=>"Driver: "+d.device+" đang dùng "+d.driver).join("\\n");}catch(e){machineMsg.textContent="Chưa kiểm tra được, bạn bấm Cần giúp đỡ giúp CAI.";}};'
+    + 'document.getElementById("machineDrill").onclick=async()=>{machineMsg.textContent="CAI đang diễn tập trong thư mục giả cách ly, máy thật không bị đụng…";try{const r=await(await fetch("/api/machine/drill",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({confirmed:true})})).json();machineMsg.textContent=r.notice;machineResult.textContent=r.detail||"";}catch(e){machineMsg.textContent="Diễn tập chưa xong, máy thật vẫn nguyên. Bạn bấm Cần giúp đỡ giúp CAI.";}};'
+    + 'document.getElementById("kbFind").onclick=kbRun;document.getElementById("kbSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();kbRun();}});'
+    + 'const enterTo=(id,btn)=>document.getElementById(id).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();document.getElementById(btn).click();}});enterTo("chatText","chatSend");enterTo("historySearch","historyFind");enterTo("assistantName","rename");enterTo("organizeDir","organizePreview");enterTo("researchQuestion","researchRun");document.getElementById("freePrompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();freeRun();}});'
+    + '</script>'
+    + '<button type="button" id="floatingSummon" aria-label="Gọi CAI" style="position:fixed;right:1rem;bottom:1rem;z-index:9;font-size:1.2rem;padding:1rem 1.3rem;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.35)" onclick="document.getElementById(\'mic\').scrollIntoView({behavior:\'smooth\'});document.getElementById(\'mic\').focus()">Ê CAI</button>'
+    + '<script>(function(){var main=document.querySelector("main");var h1=main.querySelector("h1");var hero=main.querySelector(".hero");var secs=Array.from(main.querySelectorAll(":scope > section"));var defs=[["giao-viec","Nhắn cho CAI","✎","Trò chuyện nhẹ nhàng, hoặc giao nhiệm vụ theo hàng."],["viec-cua-toi","Yêu cầu của tôi","☰","Yêu cầu đã gửi, kết quả và yêu cầu đang dở."],["noi-chuyen","Trò chuyện","🎤","Nói chuyện với CAI bằng giọng nói."],["file-web","Tệp và trang web","▦","Sắp xếp tệp và tìm hiểu trên mạng."],["may-cua-toi","Máy tính của tôi","▣","Kiểm tra máy, chỉ xem không tự sửa."],["cai-dat","Nâng cao","⚙","Cài đặt và chi tiết kỹ thuật. Chỉ mở khi bạn cần."],["tro-giup","Trợ giúp","?","Hướng dẫn từng bước và báo lỗi."]];var nav=document.createElement("nav");nav.id="appNav";nav.setAttribute("aria-label","Menu CAI");nav.appendChild(h1);var sub=document.createElement("p");sub.className="brandSub";sub.textContent="Miễn phí · không tự trừ tiền";nav.appendChild(sub);var wrap=document.createElement("div");wrap.id="screens";var screens={};defs.forEach(function(d){var b=document.createElement("button");b.type="button";b.dataset.screen=d[0];b.innerHTML="<span aria-hidden=true>"+d[2]+"</span>"+d[1];b.addEventListener("click",function(){show(d[0]);});nav.appendChild(b);var sc=document.createElement("div");sc.className="screen";sc.id="screen-"+d[0];sc.hidden=true;var head=document.createElement("div");head.className="screenHead";head.innerHTML="<h2>"+d[1]+"</h2><p>"+d[3]+"</p>";sc.appendChild(head);wrap.appendChild(sc);screens[d[0]]=sc;});var foot=document.createElement("p");foot.className="navFoot";foot.textContent="Đóng cửa sổ, CAI vẫn chạy ngầm ở khay hệ thống.";nav.appendChild(foot);function where(el){var id=el.id||"";var t=(el.querySelector("h2")||{}).textContent||"";if(id==="giao-viec"||id==="bi-ket"||t.indexOf("Việc thường")===0)return"giao-viec";if(id==="lich-su"||id==="viec-do"||t.indexOf("Việc mẫu")===0)return"viec-cua-toi";if(id==="noi")return"noi-chuyen";if(id==="giong-cai-dat"||id==="ca-nhan-hoa"||id==="dich-vu-mien-phi")return"cai-dat";if(id==="sap-xep")return"file-web";if(id==="may-cua-toi")return"may-cua-toi";if(id==="bat-dau"||id==="goi-cai"||id==="keyEntry"||t.indexOf("Dễ nhìn")===0)return"cai-dat";return"tro-giup";}secs.forEach(function(el){screens[where(el)].appendChild(el);});if(hero)screens["giao-viec"].insertBefore(hero,screens["giao-viec"].children[1]);var job=document.getElementById("giao-viec");if(job&&hero)hero.parentNode.insertBefore(job,hero.nextSibling);secs.forEach(function(el){var t=(el.querySelector("h2")||{}).textContent||"";if(t.indexOf("Việc thường")===0)screens["giao-viec"].appendChild(el);});main.appendChild(nav);main.appendChild(wrap);function show(id){if(!screens[id])id="giao-viec";Object.keys(screens).forEach(function(k){screens[k].hidden=k!==id;});nav.querySelectorAll("button").forEach(function(b){b.classList.toggle("active",b.dataset.screen===id);b.setAttribute("aria-current",b.dataset.screen===id?"page":"false");});try{history.replaceState(null,"","#"+id);}catch(e){}window.scrollTo(0,0);}window.caiShowScreen=show;var start=(location.hash||"").slice(1);show(screens[start]?start:"giao-viec");var opt=document.getElementById("optionsToggle");if(opt)opt.addEventListener("click",function(){show("cai-dat");});var summon=document.getElementById("floatingSummon");if(summon)summon.addEventListener("click",function(){show("giao-viec");setTimeout(function(){document.getElementById("mic").focus();},50);});document.querySelectorAll(".task").forEach(function(b){b.addEventListener("click",function(){show("viec-cua-toi");});});var steps=Array.from(screens["tro-giup"].querySelectorAll(".step"));if(steps.length){var idx=0;var bar=document.createElement("div");bar.className="stepNav";var prev=document.createElement("button");prev.type="button";prev.textContent="← Bước trước";var count=document.createElement("span");var next=document.createElement("button");next.type="button";next.textContent="Bước tiếp →";bar.append(prev,count,next);steps[0].parentNode.insertBefore(bar,steps[0]);var draw=function(){steps.forEach(function(el,i){el.hidden=i!==idx;});count.textContent="Hướng dẫn bắt đầu · bước "+(idx+1)+"/"+steps.length;prev.disabled=idx===0;next.disabled=idx===steps.length-1;};prev.addEventListener("click",function(){idx=Math.max(0,idx-1);draw();});next.addEventListener("click",function(){idx=Math.min(steps.length-1,idx+1);draw();});draw();}setTimeout(function(){var m=document.getElementById("consentMsg");if(m&&m.textContent.indexOf("Chưa cấp quyền")===0&&!location.hash)show("cai-dat");},1600);})();</script>'
+    + '</main></body></html>';
+}
+
+const wakeTemplateCache = new Map();
+// WS847: trang tinh render 1 lan, gzip + ETag/304 (truoc: /bat-dau
+// 36.734B moi lan tai, khong nen, khong dieu kien). Noi dung khong doi.
+const staticPageCache = new Map();
+export function staticPage(key, render) {
+  if (!staticPageCache.has(key)) {
+    const body = Buffer.from(render(), 'utf8');
+    staticPageCache.set(key, { body, gz: zlib.gzipSync(body, { level: 9 }),
+      etag: '"' + crypto.createHash('sha256').update(body).digest('hex').slice(0, 32) + '"' });
+  }
+  return staticPageCache.get(key);
+}
+export function sendStaticHtml(req, res, key, render) {
+  const page = staticPage(key, render);
+  if (req.headers['if-none-match'] === page.etag) {
+    res.writeHead(304, { etag: page.etag, 'cache-control': 'no-cache' }); res.end(); return;
+  }
+  const gz = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', etag: page.etag,
+    'cache-control': 'no-cache', vary: 'accept-encoding',
+    ...(gz ? { 'content-encoding': 'gzip' } : {}),
+    'content-length': (gz ? page.gz : page.body).length });
+  res.end(gz ? page.gz : page.body);
+}
+
+// WS849: doc cache ben chan doan may truc tiep (khong nap module nang
+// product-machine-operator, do that nap duoi quota ton ~1,5s). Cung
+// dinh dang file operator ghi; tra kem tuoi that + lam moi nen o route.
+export function readPersistedMachineDiagnosis(home) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(
+      path.join(String(home), '.cache', 'cai', 'machine-diagnosis.json'), 'utf8'));
+    if (!raw || typeof raw.at !== 'number' || !raw.result || raw.result.ok !== true
+      || !Array.isArray(raw.result.findings) || !raw.result.probes
+      || typeof raw.result.probes !== 'object') return null;
+    return raw;
+  } catch { return null; }
+}
+
+
+// WS853: bang route API + method duoc phep (audit WS852: /api la tra
+// trang monitor 200, POST /api/status cung 200). Nay /api khong ton tai
+// tra 404 JSON binh dan, method sai tra 405 kem Allow, route trang giu
+// nguyen. HEAD tinh nhu GET. Them route moi phai khai o day, test ws853
+// doi chieu bang nay voi handler that.
+export const API_ROUTES = {
+  '/api/status': ['GET'],
+  '/api/drill': ['GET', 'POST'],
+  '/api/sample': ['POST'],
+  '/api/launcher': ['GET'],
+  '/api/extension': ['GET'],
+  '/api/desktop-summon': ['GET'],
+  '/api/desktop-summon/autostart': ['POST'],
+  '/api/voice-check': ['GET'],
+  '/api/recovery-drill': ['POST'],
+  '/api/beta-audit': ['GET'],
+  '/api/linux-beta': ['GET'],
+  '/api/free-task': ['POST'],
+  '/api/history': ['GET'],
+  '/api/history/delete': ['POST'],
+  '/api/machine': ['GET'],
+  '/api/machine/drill': ['POST'],
+  '/api/resilience': ['GET', 'POST'],
+  '/api/organize': ['GET', 'POST'],
+  '/api/research': ['POST'],
+  '/api/personality': ['GET', 'POST'],
+  '/api/personality/measure': ['GET'],
+  '/api/voice-native': ['GET'],
+  '/api/voice-native/speak': ['POST'],
+  '/api/voice-native/transcribe': ['POST'],
+  '/api/voice-native/wake': ['POST'],
+  '/api/voice-native/enroll-speaker': ['POST'],
+  '/api/voice-native/forget-speaker': ['POST'],
+  '/api/voice-native/speak-stream': ['POST'],
+  '/api/voice-native/vieneu-download': ['POST'],
+  '/api/voice-native/vieneu-delete': ['POST'],
+  '/api/voice-native/story-cast': ['POST'],
+  '/api/voice-native/story-position': ['POST'],
+  '/api/voice-native/story-report': ['POST'],
+  '/api/voice-native/story-import': ['POST'],
+  '/api/voice-native/story-library': ['POST'],
+  '/api/kb': ['GET'],
+  '/api/key-entry': ['GET', 'POST'],
+  '/api/noreg-providers': ['GET'],
+  '/api/provider-attributes': ['GET'],
+  '/api/lessons': ['GET', 'POST'],
+  '/api/service-catalog': ['GET', 'POST'],
+};
+
+function sendApiError(res, code, reason, notice, allow = null) {
+  res.writeHead(code, { 'content-type': 'application/json',
+    ...(allow ? { allow: allow.join(', ') } : {}) });
+  res.end(JSON.stringify({ ok: false,
+    status: code === 404 ? 'not-found' : 'method-not-allowed', reason, notice }));
+}
+
+// WS857: body JSON khong phai object (null/mang/chuoi/so) truoc day lam
+// 13 route POST nem loi 500 (input.action tren null). Chuan hoa ve {}
+// de tung handler tra loi binh dan dung muc, khong 500, khong treo.
+export function parseJsonObject(body) {
+  try { const v = JSON.parse(body || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+  catch { return {}; }
+}
+const VIEW_ONLY_NOTICE = 'Bạn đang ở chế độ chỉ xem, không sửa nên CAI chưa làm việc này. '
+  + 'Việc và dữ liệu của bạn giữ nguyên. Muốn CAI làm giúp, bạn bấm Đồng ý ở mục cấp quyền phía trên.';
+export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 120000, linuxBetaRunner = null, sampleRunner = null, freeTaskRunner = null, historyDir = null, resilienceDir = null, personalityDir = null, voiceTools = null, desktopHome = null, prewarm = false, prewarmDelayMs = 1500, machinePrewarmDelayMs = 4000, probeCacheFile = undefined } = {}) {
+  const deskHome = desktopHome ?? process.env.HOME ?? process.env.USERPROFILE ?? (os.homedir() || root); // WS886: Windows khong co HOME
+  let cache = null; let cacheAt = 0; let betaCache = null; let betaCacheAt = 0; let betaRefreshing = false; let drill = null; let sampleBusy = false; let freeBusy = false;
+  // WS849: thu muc mac dinh resolve lazy cung module cua no, khong nap
+  // module nang luc tao server (boot). Dir tiem tu test dung thang.
+  let histDirP = null; let resDirP = null; let persDirP = null;
+  const getHistDir = async () => historyDir ?? (histDirP ??= (await loadFreeTask()).historyDirFor());
+  const getResDir = async () => resilienceDir ?? (resDirP ??= (await loadResilience()).resilienceDirFor());
+  const getPersDir = async () => personalityDir ?? (persDirP ??= (await loadPersonality()).personalityDirFor());
+  // WS857 (P1 audit san pham): Chi xem/thu hoi truoc day chi luu so,
+  // moi route sua van chay (sap xep di chuyen file, xoa lich su, bat
+  // tu khoi dong, doi ten, giao viec...). Nay cong chan that: route
+  // sua bi chan khi viewOnly; xem/KB/lich su/xem truoc sap xep/giong
+  // doc van dung; tat/xoa an toan (tat tu khoi dong, xoa mau giong)
+  // van cho phep. Chua chon gi (chua cap, chua chi xem) giu hanh vi cu.
+  const isViewOnly = async () => {
+    try { const { resilienceSummary } = await loadResilience();
+      return resilienceSummary(await getResDir()).permission.viewOnly === true; }
+    catch { return false; }
+  };
+  const sendViewOnly = (res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: false, status: 'blocked', reason: 'VIEW_ONLY',
+      paidFallback: false, notice: VIEW_ONLY_NOTICE, message: VIEW_ONLY_NOTICE }));
+  };
+  // WS838: lam nong cache chan doan may o nen khi monitor that khoi dong
+  // (pacman nguoi duoi gioi han CPU cham), de lan bam dau tien cua nguoi
+  // dung da co so do san. Chi bat o duong chay that, test khong bat.
+  // WS848: prewarm ngay khi khoi dong va nap thang vao cache cua server
+  // (truoc day sau 1s va chi nap cache probe, request dau van phai cho).
+  // Diagnose may lui 90s de khong tranh quota CPU voi probe dau tien.
+  let statusRefreshing = false;
+  let lifecycleSummary = null;
+  let machineRefreshing = false;
+  const refreshStatus = () => {
+    if (statusRefreshing) return;
+    statusRefreshing = true;
+    collectStatus(root, { probeCacheFile })
+      .then((st) => { cache = st; cacheAt = Date.now(); })
+      .catch(() => {}).finally(() => { statusRefreshing = false; });
+  };
+  if (prewarm) {
+    // WS849: hoan prewarm sau listen (truoc day probe spawn truoc khi
+    // listen, tranh quota CPU voi boot). Status truoc, diagnose may sau
+    // (cache ben /api/machine tra ngay trong luc cho, WS849); diagnose
+    // prewarm lam moi nen de lan bam sau co so tuoi.
+    const t1 = setTimeout(() => {
+      refreshStatus();
+      // WS890: config API free khong dang ky shipped + theo doi danh
+      // muc 6 gio o nen; ton trong quyen mang/cap nhat + chi xem,
+      // loi giu ban tot cuoi, khong chan boot/status.
+      const noregTick = async () => {
+        try {
+          if (await isViewOnly()) return;
+          const m = await loadNoReg();
+          const dir = path.join(deskHome, '.local', 'share', 'cai');
+          m.ensureNoRegConfig(dir);
+          await m.refreshNoRegCatalog({ dir, permissionDir: await getResDir() });
+        } catch { /* giu ban tot cuoi */ }
+      };
+      const t3 = setTimeout(noregTick, 8000); t3.unref?.();
+      const iv = setInterval(noregTick, 6 * 60 * 60 * 1000); iv.unref?.();
+      // WS960: danh muc dich vu cong khai cai-catalog (ky Ed25519,
+      // khoa ghim trong client) tu cap nhat khi mo app + moi 6 gio;
+      // ton quyen mang/cap nhat + chi xem, loi giu ban tot cuoi,
+      // khong chan boot/status.
+      const catalogTick = async () => {
+        try {
+          if (await isViewOnly()) return;
+          const m = await loadServiceCatalog();
+          await m.refreshServiceCatalog({
+            dir: path.join(deskHome, '.local', 'share', 'cai'),
+            permissionDir: await getResDir() });
+        } catch { /* giu ban tot cuoi */ }
+      };
+      const t5 = setTimeout(catalogTick, 10000); t5.unref?.();
+      const iv3 = setInterval(catalogTick, 6 * 60 * 60 * 1000); iv3.unref?.();
+      // WS899: quet vong doi file dinh ky CHI DOC (khong tu di chuyen/
+      // cach ly/xoa khi chua xac nhan), tom tat 1 dong giu trong bo nho
+      // cho GET /api/organize. Loi/quyen han che thi giu ban tot cuoi.
+      const lifecycleTick = async () => {
+        try {
+          const m = await loadRealWork();
+          const r = m.scanFileLifecycle(deskHome, { repoRoot: root });
+          if (r.ok) lifecycleSummary = { at: r.scannedAt, summary: r.summary, metrics: r.metrics };
+        } catch { /* giu ban tot cuoi */ }
+      };
+      const t4 = setTimeout(lifecycleTick, 30000); t4.unref?.();
+      const iv2 = setInterval(lifecycleTick, 24 * 60 * 60 * 1000); iv2.unref?.();
+      const t2 = setTimeout(() => {
+        loadMachine().then((m) => m.diagnoseMachine({ home: deskHome })).catch(() => {});
+      }, machinePrewarmDelayMs);
+      t2.unref?.();
+    }, prewarmDelayMs);
+    t1.unref?.();
+  }
+  // WS854: doc body mot cho cho moi route POST. Truoc day handler trong
+  // req.on('end', async...) nem loi (vd runner ENOSPC khi dia day) thi
+  // request treo vinh vien + unhandled rejection sap ca monitor, body
+  // qua lon thi destroy socket khong thong bao. Nay: loi -> 500 binh dan
+  // monitor van song, body qua lon -> 413 binh dan, busy flag van reset
+  // nho finally trong tung handler.
+  const readBody = (req, res, limit, onBody) => {
+    // WS855: dem BYTE that (truoc dem ky tu sau khi noi chuoi: ky tu
+    // nhieu byte vuot han ma khong bi 413, va cat giua ky tu hong chu).
+    const chunks = []; let bytes = 0; let tooBig = false;
+    req.on('data', (c) => {
+      if (tooBig) return;
+      bytes += c.length;
+      if (bytes > limit) { tooBig = true; chunks.length = 0; return; }
+      chunks.push(c);
+    });
+    req.on('error', () => { /* client ngat giua chung: khong sap monitor */ });
+    req.on('end', async () => {
+      if (tooBig) {
+        if (!res.writableEnded) {
+          res.writeHead(413, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, reason: 'BODY_TOO_LARGE',
+            notice: 'Nội dung bạn gửi hơi dài nên CAI chưa nhận. Bạn rút gọn lại rồi gửi giúp CAI, máy của bạn không bị đụng gì cả.' }));
+        }
+        return;
+      }
+      try { await onBody(Buffer.concat(chunks).toString('utf8')); } catch {
+        if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json' });
+        if (!res.writableEnded) res.end(JSON.stringify({ ok: false, reason: 'MONITOR_ROUTE_FAILED',
+          notice: 'CAI chưa làm được việc này, máy vẫn nguyên. Bạn bấm Cần giúp đỡ giúp CAI.' }));
+      }
+    });
+  };
+  const handle = async (req, res) => {
+    const addr = req.socket.remoteAddress ?? '';
+    // WS855: loopback THAT (bo dai 100. cu: nghe chi 127.0.0.1 nen dai
+    // CGNAT/Tailscale khong bao gio toi duoc, giu chi gay hieu nham).
+    if (!/^(127\.|::1$|::ffff:127\.)/.test(addr)) { res.writeHead(403); res.end('loopback only'); return; }
+    const gate = monitorRequestGate(req);
+    if (!gate.ok) {
+      res.writeHead(403, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, reason: gate.reason,
+        notice: 'CAI chỉ nhận yêu cầu từ chính trang CAI trên máy này. Máy của bạn không bị đụng gì cả.' }));
+      return;
+    }
+    // WS855 header an toan mot cho (writeHead sau van giu cac header nay).
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.setHeader('referrer-policy', 'no-referrer');
+    res.setHeader('x-frame-options', 'DENY');
+    if (String(req.url ?? '').startsWith('/api')) res.setHeader('cache-control', 'no-store');
+    else res.setHeader('content-security-policy',
+      "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    // WS853: cong route API truoc handler. Chi pathname quyet dinh
+    // route (query khong lam route that roi xuong trang), /api la 404,
+    // method sai 405. Khong echo duong dan nguoi dung gui vao thong bao.
+    let pathname = req.url;
+    try { pathname = new URL(req.url, 'http://127.0.0.1').pathname; } catch { /* giu nguyen */ }
+    if (pathname === '/api' || pathname.startsWith('/api/')) {
+      const methods = API_ROUTES[pathname];
+      if (!methods) {
+        sendApiError(res, 404, 'API_NOT_FOUND',
+          'CAI không có mục này. Bạn mở lại trang Bắt đầu của CAI, hoặc bấm Cần giúp đỡ giúp CAI. Máy của bạn không bị đụng gì cả.');
+        return;
+      }
+      const method = req.method === 'HEAD' ? 'GET' : req.method;
+      if (!methods.includes(method)) {
+        sendApiError(res, 405, 'METHOD_NOT_ALLOWED',
+          'Mục này của CAI không nhận cách gọi đó. Bạn mở lại trang Bắt đầu của CAI, hoặc bấm Cần giúp đỡ giúp CAI.', methods);
+        return;
+      }
+      // Chi history/kb/provider-attributes doc query; route khac bo
+      // query de khop handler.
+      if (pathname !== '/api/history' && pathname !== '/api/kb'
+          && pathname !== '/api/provider-attributes') req.url = pathname;
+    } else if (pathname === '/bat-dau') {
+      req.url = '/bat-dau';
+    }
+    if (req.method === 'POST' && ['/api/sample', '/api/free-task', '/api/research',
+      '/api/history/delete', '/api/machine/drill', '/api/recovery-drill', '/api/drill'].includes(pathname)
+      && await isViewOnly()) { sendViewOnly(res); return; }
+    if (req.url === '/api/status') {
+      // WS848 stale-while-revalidate: co cache thi tra ngay kem tuoi
+      // (status_age_ms), lam moi o nen; chi lan dau chua co gi moi cho
+      // probe (va probe do dung chung single-flight voi prewarm, hoac
+      // tra cache ben qua restart kem tuoi + lam moi nen).
+      if (!cache) { cache = await collectStatus(root, { probeCacheFile }); cacheAt = Date.now(); }
+      else if (Date.now() - cacheAt > cacheMs) refreshStatus();
+      const statusAgeMs = Math.max(0, Date.now() - cacheAt);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      // WS848: tuoi probe cong don thoi gian nam trong cache server, khong
+      // dong bang con so luc nap cache (trung thuc ve do cu cua so do).
+      res.end(JSON.stringify({ ...cache, status_age_ms: statusAgeMs,
+        probes_age_ms: cache.probes_cached ? cache.probes_age_ms + statusAgeMs : cache.probes_age_ms })); return;
+    }
+    if (req.url === '/api/drill') {
+      const { createDrill, drillAction } = await loadDrill();
+      if (!drill) drill = createDrill();
+      if (req.method !== 'POST') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(drill)); return; }
+      readBody(req, res, 4096, async (body) => {
+        let action = {};
+        action = parseJsonObject(body);
+        drill = drillAction(drill, action);
+        res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(drill));
+      });
+      return;
+    }
+    if (req.url === '/api/sample') {
+      if (req.method !== 'POST') { res.writeHead(405, { 'content-type': 'application/json' }); res.end(JSON.stringify({ status: 'method-not-allowed' })); return; }
+      if (sampleBusy) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ status: 'busy', notice: 'CAI đang làm việc mẫu, bạn chờ ít giây. Chế độ nhẹ chỉ làm một việc một lúc.' })); return; }
+      sampleBusy = true;
+      try {
+        const { runSampleTask } = await loadSample();
+        const r = await runSampleTask(sampleRunner ? { runner: sampleRunner } : {});
+        res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r));
+      } finally { sampleBusy = false; }
+      return;
+    }
+    if (req.url === '/api/launcher') {
+      const { accessibilityProfile, launcherPlan } = await loadLauncher();
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ launcher: launcherPlan(process.platform), accessibility: accessibilityProfile() }));
+      return;
+    }
+    if (req.url === '/api/extension') {
+      const { browserExtensionPlan } = await loadLauncher();
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(browserExtensionPlan())); return;
+    }
+    if (req.url === '/api/desktop-summon') {
+      const { desktopSummonPlan } = await loadDesktop();
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(desktopSummonPlan({ homeDir: deskHome }))); return;
+    }
+    if (req.url === '/api/desktop-summon/autostart') {
+      if (req.method !== 'POST') { res.writeHead(405, { 'content-type': 'application/json' }); res.end(JSON.stringify({ status: 'method-not-allowed' })); return; }
+      // WS855: Origin/Host/Sec-Fetch da kiem o cong chung monitorRequestGate.
+      const { setLinuxAutostart, linuxAutostartEntry } = await loadDesktop();
+      readBody(req, res, 4096, async (body) => {
+        let action = {};
+        action = parseJsonObject(body);
+        if (action.enabled === true && await isViewOnly()) { sendViewOnly(res); return; }
+        if (action.confirmed !== true || typeof action.enabled !== 'boolean') {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, notice: 'Chưa đổi gì cả: CAI cần bạn bấm xác nhận rõ ràng.' })); return;
+        }
+        const entry = linuxAutostartEntry({ nodePath: process.execPath, monitorPath: path.join(path.dirname(fileURLToPath(import.meta.url)), 'cai-monitor-boot.mjs'), rootPath: path.resolve(root) });
+        const r = setLinuxAutostart({ homeDir: deskHome, enabled: action.enabled, entry });
+        res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r));
+      });
+      return;
+    }
+    if (req.url === '/api/key-entry') {
+      // WS861/WS865: form nhap mot/nhieu key du phong tren trang Bat dau (loopback, cong
+      // Origin/Host chung da kiem). GET chi tra yeu cau dang cho (khong
+      // key); POST luu key thang vao env 600 hoac huy. Chi xem thi chan
+      // luu, van cho huy.
+      const { readKeyRequest, submitKey, submitKeys, cancelKeyEntry } = await loadKeyEntry();
+      const keyDir = path.join(path.resolve(root), '.cai-agy-bridge');
+      if (req.method !== 'POST') {
+        const pending = readKeyRequest({ dir: keyDir });
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, pending: pending
+          ? { id: pending.id, provider: pending.provider, label: pending.label, providers: pending.providers.map((x) => ({ provider: x.provider, label: x.label })), expiresAt: pending.expiresAt }
+          : null }));
+        return;
+      }
+      readBody(req, res, 131072, async (body) => {
+        const action = parseJsonObject(body);
+        let r;
+        if (action.cancel === true) r = cancelKeyEntry({ dir: keyDir, id: action.id });
+        else if (await isViewOnly()) { sendViewOnly(res); return; }
+        else if (action.keys && typeof action.keys === 'object') r = submitKeys({ dir: keyDir, id: action.id, keys: action.keys });
+        else r = submitKey({ dir: keyDir, id: action.id, key: action.key });
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(r));
+      });
+      return;
+    }
+    if (req.url === '/api/noreg-providers') {
+      const { noRegStatus } = await loadNoReg();
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(noRegStatus(path.join(deskHome, '.local', 'share', 'cai')))); return;
+    }
+    if (req.url === '/api/service-catalog') {
+      // WS960: danh muc dich vu mien phi tu cap nhat (chu pho thong
+      // o muc Nang cao). GET xem trang thai; POST action=refresh
+      // kiem tra ngay, action=toggle bat/tat 1 dich vu (nguoi dung
+      // tat thi thang danh muc, cap nhat khong bat lai).
+      const m = await loadServiceCatalog();
+      const dataDir = path.join(deskHome, '.local', 'share', 'cai');
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(m.serviceCatalogStatus(dataDir))); return;
+      }
+      if (req.method !== 'POST') { res.writeHead(405, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'METHOD_NOT_ALLOWED' })); return; }
+      readBody(req, res, 16384, async (body) => {
+        const input = parseJsonObject(body);
+        let r;
+        if (await isViewOnly()) {
+          r = { ok: false, reason: 'VIEW_ONLY', notice: VIEW_ONLY_NOTICE };
+        } else if (input.action === 'refresh') {
+          r = await m.refreshServiceCatalog({ dir: dataDir,
+            permissionDir: await getResDir(), force: true });
+        } else if (input.action === 'toggle') {
+          const t = m.setServiceUserDisabled(dataDir,
+            String(input.id ?? ''), input.disabled === true);
+          r = t.ok ? { ok: true, status: m.serviceCatalogStatus(dataDir) } : t;
+        } else {
+          r = { ok: false, reason: 'ACTION_UNKNOWN',
+            notice: 'CAI chưa rõ bạn muốn kiểm tra danh mục hay bật/tắt dịch vụ.' };
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(r));
+      });
+      return;
+    }
+    if (req.url === '/api/provider-attributes'
+        || req.url.startsWith('/api/provider-attributes?')) {
+      // WS895: xep hang provider tu so lieu hoc tren may (loopback
+      // gate chung da kiem Host/Origin); chi tong hop + giai thich
+      // loi thuong, khong prompt/key/noi dung.
+      const { providerAttributeStatus } = await loadProviderAttributes();
+      const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+      const kind = q.get('kind') || undefined;
+      const dataClass = q.get('data_class') || 'public';
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(providerAttributeStatus(
+        path.join(deskHome, '.local', 'share', 'cai'),
+        { kind, dataClass }))); return;
+    }
+    if (req.url === '/api/voice-check') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(evaluateVoiceCorpus())); return;
+    }
+    if (req.url === '/api/recovery-drill') {
+      if (req.method !== 'POST') { res.writeHead(405, { 'content-type': 'application/json' }); res.end(JSON.stringify({ status: 'method-not-allowed' })); return; }
+      const { runIsolatedRecoveryDrill } = await loadTrust();
+      const r = await runIsolatedRecoveryDrill();
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r)); return;
+    }
+    if (req.url === '/api/beta-audit') {
+      const { betaGateAudit } = await loadBetaAudit();
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(betaGateAudit())); return;
+    }
+    if (req.url === '/api/linux-beta') {
+      // WS847: probe dat (10 lenh sh + df + systemctl, do that 1,04-1,36s
+      // moi lan, khong cache). Cache 120s kieu WS838: tra ngay ban cu ghi
+      // tuoi + lam moi o nen; lan dau chua co thi do that. Test tiem
+      // linuxBetaRunner thi tat dinh, khong spawn probe that.
+      const runBeta = linuxBetaRunner ?? (async () => {
+        const { linuxBetaGateAudit, linuxMachineDiagnosis, linuxVoiceProbe } = await loadLinuxBeta();
+        const [voice, diagnosis] = await Promise.all([linuxVoiceProbe(), linuxMachineDiagnosis()]);
+        return { gate: linuxBetaGateAudit(), voice, diagnosis };
+      });
+      const nowMs = Date.now();
+      if (!betaCache) { betaCache = await runBeta(); betaCacheAt = Date.now(); }
+      else if (nowMs - betaCacheAt >= linuxBetaCacheMs && !betaRefreshing) {
+        betaRefreshing = true;
+        runBeta().then((v) => { betaCache = v; betaCacheAt = Date.now(); })
+          .catch(() => {}).finally(() => { betaRefreshing = false; });
+      }
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ...betaCache, cached: betaCacheAt < nowMs,
+        age_ms: Math.max(0, Date.now() - betaCacheAt) })); return;
+    }
+    if (req.url === '/api/free-task') {
+      if (req.method !== 'POST') { res.writeHead(405, { 'content-type': 'application/json' }); res.end(JSON.stringify({ status: 'method-not-allowed' })); return; }
+      if (freeBusy) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ status: 'busy', notice: 'CAI đang làm một việc, bạn chờ ít giây. Chế độ nhẹ chỉ làm một việc một lúc.' })); return; }
+      readBody(req, res, 16384, async (body) => {
+        let input = {};
+        input = parseJsonObject(body);
+        freeBusy = true;
+        try {
+          const { runFreeTask } = await loadFreeTask();
+          // WS900 vong khep kin: chen goi bai hoc lien quan (toi da 3)
+          // truoc prompt; kho trong/loi thi giao viec nhu cu.
+          let prompt = String(input.prompt ?? '');
+          try {
+            const lessons = await loadLessons();
+            const packet = lessons.lessonsForTask({
+              dataDir: path.join(deskHome, '.local', 'share', 'cai'), prompt });
+            if (packet.packet) prompt = packet.packet + '\n\nViệc cần làm: ' + prompt;
+          } catch { /* kho bai hoc khong chan giao viec */ }
+          const r = await runFreeTask({ prompt, historyDir: await getHistDir(), repoRoot: root,
+            ...(freeTaskRunner ? { runner: freeTaskRunner } : {}) });
+          res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r));
+        } finally { freeBusy = false; }
+      });
+      return;
+    }
+    if (req.url === '/api/history/delete') {
+      if (req.method !== 'POST') { res.writeHead(405, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'METHOD_NOT_ALLOWED' })); return; }
+      const { deleteHistory } = await loadFreeTask();
+      const histDir = await getHistDir();
+      readBody(req, res, 4096, async (body) => {
+        let input = {};
+        input = parseJsonObject(body);
+        const r = deleteHistory(histDir, { id: String(input.id ?? ''), confirmed: input.confirmed === true, repoRoot: root });
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: r.ok, reason: r.reason ?? null, deleted: r.deleted ?? 0, notice: r.notice ?? '' }));
+      });
+      return;
+    }
+    if (req.url === '/api/history' || req.url.startsWith('/api/history?')) {
+      const { readHistory, searchHistory, getHistoryEntry } = await loadFreeTask();
+      const params = new URL(req.url, 'http://127.0.0.1').searchParams;
+      const { ok, entries, notice } = readHistory(await getHistDir());
+      const id = params.get('id');
+      res.writeHead(200, { 'content-type': 'application/json' });
+      if (id) { res.end(JSON.stringify({ ok, entry: getHistoryEntry(entries, id) })); return; }
+      const found = searchHistory(entries, params.get('q') ?? '');
+      res.end(JSON.stringify({ ok, notice: notice ?? null, entries: found.map((e) => ({
+        id: e.id, createdAt: e.createdAt, status: e.status, prompt: e.prompt,
+        durationMs: e.durationMs ?? null, sha256: e.evidence?.sha256 ?? null })) }));
+      return;
+    }
+    if (req.url === '/api/machine') {
+      // WS849: co cache ben thi tra ngay kem tuoi that (<500ms sau
+      // restart, khong cho nap module/probe duoi quota) + lam moi nen
+      // khi so do da cu hon 60s. Chua co cache (cai lan dau) thi do
+      // that nhu cu va ghi cache ben cho lan sau.
+      const persisted = readPersistedMachineDiagnosis(deskHome);
+      if (persisted) {
+        const ageMs = Math.max(0, Date.now() - persisted.at);
+        const refreshing = ageMs >= 60000;
+        if (refreshing && !machineRefreshing) {
+          machineRefreshing = true;
+          const timer = setTimeout(() => {
+            loadMachine().then((m) => m.diagnoseMachine({ home: deskHome, refreshDelayMs: 0 }))
+              .catch(() => {}).finally(() => { machineRefreshing = false; });
+          }, 1000);
+          timer.unref?.();
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ...persisted.result, cached: true, cacheAgeMs: ageMs, ms: 0,
+          notice: persisted.result.notice + ' Số đo cách đây ' + Math.round(ageMs / 1000) + ' giây'
+            + (refreshing ? ', CAI đang làm mới nền — bấm lại sau ít giây để xem số mới nhất.' : '.') }));
+        return;
+      }
+      const { diagnoseMachine } = await loadMachine();
+      const r = await diagnoseMachine({ home: deskHome });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(r)); return;
+    }
+    if (req.url === '/api/machine/drill') {
+      if (req.method !== 'POST') { res.writeHead(405, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'METHOD_NOT_ALLOWED' })); return; }
+      // WS855: Origin/Host/Sec-Fetch da kiem o cong chung monitorRequestGate.
+      const { machineOperatorSummary, seedSandboxHome, runSandboxTuning, undoSandboxTuning, runSupervisedSandboxJob } = await loadMachine();
+      readBody(req, res, 4096, async (body) => {
+        let input = {};
+        input = parseJsonObject(body);
+        if (input.confirmed !== true) {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, notice: 'Chưa làm gì cả: CAI cần bạn bấm xác nhận rõ ràng.' })); return;
+        }
+        const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'cai-machine-drill-'));
+        try {
+          await seedSandboxHome({ sandboxDir: sandbox });
+          const tuning = await runSandboxTuning({ sandboxDir: sandbox, confirmed: true });
+          const undo = await undoSandboxTuning({ sandboxDir: sandbox });
+          const job = await runSupervisedSandboxJob({ sandboxDir: sandbox, scenario: 'crash' });
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: tuning.ok && undo.ok && job.doneAll,
+            summary: machineOperatorSummary(),
+            notice: 'Diễn tập xong trong thư mục giả: ' + tuning.notice + ' ' + undo.notice + ' ' + job.notice,
+            detail: 'Rác giả ' + tuning.before.junkFiles + ' file (' + tuning.before.junkBytes + ' byte) -> ' + tuning.after.junkFiles + ' file; tự khởi động giả ' + tuning.before.autostartEnabled + ' -> ' + tuning.after.autostartEnabled + '; hoàn tác khớp dấu vân tay: ' + (undo.checksumVerified ? 'có' : 'chưa') + '; việc giả bị crash đã làm tiếp không trùng: ' + (job.noDuplicate ? 'có' : 'chưa') + '. Máy thật không bị đụng.' }));
+        } finally { fs.rmSync(sandbox, { recursive: true, force: true }); }
+      });
+      return;
+    }
+    if (req.url === '/api/resilience') {
+      const { resilienceSummary, grantSimple, revokeAll } = await loadResilience();
+      const resDir = await getResDir();
+      if (req.method !== 'POST') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(resilienceSummary(resDir))); return;
+      }
+      // WS856 (P1 bam trinh duyet that): nut Dong y/Chi xem truoc day
+      // khong ghi quyen (reload mat, resilience luon chua cap). Nay noi
+      // thang grantSimple/revokeAll san co, luu ben + thu hoi ngay.
+      readBody(req, res, 4096, async (body) => {
+        let input = {};
+        input = parseJsonObject(body);
+        let r;
+        if (input.action === 'grant') r = grantSimple(resDir, { repoRoot: root });
+        else if (input.action === 'view-only') { r = revokeAll(resDir, { repoRoot: root }); if (r.ok) r = { ...r, notice: 'Đang ở chế độ chỉ xem, không sửa. Bạn bấm Đồng ý khi muốn CAI làm việc giúp; việc và dữ liệu giữ nguyên.' }; }
+        else if (input.action === 'revoke') r = revokeAll(resDir, { repoRoot: root });
+        else r = { ok: false, reason: 'ACTION_UNKNOWN', notice: 'CAI chưa rõ bạn muốn cấp quyền, chỉ xem hay thu hồi quyền.' };
+        const perm = r.permissions ?? resilienceSummary(resDir).permission;
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: r.ok === true, reason: r.reason ?? null, notice: r.notice ?? null,
+          permission: { mode: perm.mode, granted: perm.granted === true, viewOnly: perm.viewOnly === true } }));
+      });
+      return;
+    }
+    if (req.url === '/api/lessons' || req.url.startsWith('/api/lessons?')) {
+      const lessons = await loadLessons();
+      const dataDir = path.join(deskHome, '.local', 'share', 'cai');
+      if (req.method === 'GET') {
+        const params = new URL(req.url, 'http://127.0.0.1').searchParams;
+        const q = params.get('q') ?? '';
+        const r = q ? lessons.searchLessons({ dataDir, query: q })
+          : lessons.listLessons({ dataDir, status: params.get('status') ?? '' });
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(r)); return;
+      }
+      if (req.method !== 'POST') { res.writeHead(405, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'METHOD_NOT_ALLOWED' })); return; }
+      readBody(req, res, 16384, async (body) => {
+        const input = parseJsonObject(body);
+        let r;
+        if (['capture', 'promote', 'status'].includes(input.action) && await isViewOnly()) {
+          r = { ok: false, reason: 'VIEW_ONLY', notice: VIEW_ONLY_NOTICE };
+        } else if (input.action === 'capture') {
+          r = lessons.captureIdea({ dataDir, text: String(input.text ?? ''), workPackage: String(input.workPackage ?? ''), context: String(input.context ?? ''), tags: input.tags ?? [] });
+        } else if (input.action === 'promote') {
+          r = lessons.promoteIdea({ dataDir, ideaId: String(input.ideaId ?? ''), title: String(input.title ?? ''), context: String(input.context ?? ''), decision: String(input.decision ?? ''), evidence: String(input.evidence ?? ''), applyWhen: String(input.applyWhen ?? ''), tags: input.tags ?? [], confidence: Number(input.confidence ?? 0.5) });
+        } else if (input.action === 'status') {
+          r = lessons.updateLessonStatus({ dataDir, id: String(input.id ?? ''), status: String(input.status ?? '') });
+        } else if (input.action === 'search') {
+          r = lessons.searchLessons({ dataDir, query: String(input.query ?? ''), tags: input.tags ?? [] });
+        } else if (input.action === 'for-task') {
+          r = lessons.lessonsForTask({ dataDir, prompt: String(input.prompt ?? ''), objective: String(input.objective ?? '') });
+        } else {
+          r = { ok: false, reason: 'ACTION_UNKNOWN', notice: 'CAI chưa rõ bạn muốn ghi ý tưởng, chắt bài học hay tra cứu.' };
+        }
+        res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r));
+      });
+      return;
+    }
+    if (req.url === '/api/organize' || req.url === '/api/research') {
+      const { organizePlan, executeOrganize, undoOrganize, homeConsolidationPlan, executeHomeConsolidation, undoHomeConsolidation, homeConsolidationIndex, scanFileLifecycle, runFileLifecycle, restoreQuarantined, executeQuarantinePurge, registerCreatedPath, backfillRegistry, repoLifecycleScan, buildRepoCleanupPlan, executeRepoCleanup, restoreRepoQuarantined, researchWeb, realWorkSummary } = await loadRealWork();
+      if (req.method === 'GET' && req.url === '/api/organize') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ...realWorkSummary(), lifecycle: lifecycleSummary })); return;
+      }
+      if (req.method !== 'POST') { res.writeHead(405, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'METHOD_NOT_ALLOWED' })); return; }
+      readBody(req, res, 16384, async (body) => {
+        let input = {};
+        input = parseJsonObject(body);
+        let r;
+        if (req.url === '/api/research') {
+          // WS870: caller that WS866 - khong URL thi routeFreeProvider
+          // (ledger ben vung + xac nhan thanh toan, DENY truoc mang).
+          // Key chi doc tu file env local, khong log/tra ve. Xac nhan
+          // chi ghi khi nguoi dung tick o xac nhan tren trang nay.
+          // WS896: mac dinh tu chon tavily->exa theo xep hang hoc
+          // mem (loc cung truoc, it mau giu thu tu mac dinh, het
+          // quota thi chuyen nguon free ke); chi dinh ro provider
+          // thi giu nguyen lua chon do. O tick xac nhan chi ghi
+          // cho tavily nhu truoc, exa chi vao khi da co xac nhan
+          // rieng con han + key local.
+          const explicit = ['exa', 'tavily'].includes(input.provider)
+            ? input.provider : null;
+          const dataDir = path.join(deskHome, '.local', 'share', 'cai');
+          const keyOf = (provider) => {
+            let apiKey = process.env[provider === 'exa' ? 'EXA_API_KEY' : 'TAVILY_API_KEY'];
+            if (!apiKey) {
+              try {
+                const envText = fs.readFileSync(path.join(path.resolve(root),
+                  '.cai-agy-bridge', provider + '.env'), 'utf8');
+                const m = envText.match(new RegExp('^' + (provider === 'exa' ? 'EXA' : 'TAVILY')
+                  + '_API_KEY=(.+)$', 'm'));
+                apiKey = m ? m[1].trim().replace(/^"|"$/g, '') : undefined;
+              } catch { apiKey = undefined; }
+            }
+            return apiKey;
+          };
+          const providerSearch = async (q) => {
+            const fp = await loadFreeProviders();
+            if (input.paymentConfirmed === true) {
+              fp.recordPaymentConfirmation({ dir: dataDir, provider: explicit ?? 'tavily', confirmed: true });
+            }
+            const permissionDir = await getResDir();
+            if (explicit) {
+              return fp.routeFreeProvider({ provider: explicit, query: q, dataDir, apiKey: keyOf(explicit), permissionDir });
+            }
+            return fp.routeFreeProviderAuto({ providers: ['tavily', 'exa'], query: q, dataDir, apiKeys: { tavily: keyOf('tavily'), exa: keyOf('exa') }, permissionDir });
+          };
+          r = await researchWeb({ question: String(input.question ?? ''),
+            urls: Array.isArray(input.urls) ? input.urls.map(String) : [] },
+            { providerSearch });
+        } else if (input.action === 'preview') {
+          r = organizePlan(String(input.dir ?? ''), { repoRoot: root });
+        } else if (input.action === 'preview-home') {
+          r = homeConsolidationPlan(String(input.dir ?? deskHome), { repoRoot: root });
+        } else if (input.action === 'index-home') {
+          r = homeConsolidationIndex(String(input.dir ?? deskHome), { repoRoot: root });
+        } else if (input.action === 'scan-repo') {
+          r = repoLifecycleScan(root);
+        } else if (input.action === 'cleanup-plan-repo') {
+          r = buildRepoCleanupPlan(root);
+        } else if (input.action === 'scan-lifecycle') {
+          r = scanFileLifecycle(String(input.dir ?? deskHome), { repoRoot: root });
+        } else if ((input.action === 'execute' || input.action === 'undo' || input.action === 'execute-home' || input.action === 'undo-home' || input.action === 'run-lifecycle' || input.action === 'purge-quarantine' || input.action === 'restore-quarantine' || input.action === 'register-path' || input.action === 'backfill-registry' || input.action === 'execute-repo-cleanup' || input.action === 'restore-repo-quarantine') && await isViewOnly()) {
+          r = { ok: false, reason: 'VIEW_ONLY', notice: VIEW_ONLY_NOTICE, moves: [], blocked: [], skipped: [] };
+        } else if (input.action === 'execute') {
+          r = executeOrganize(String(input.dir ?? ''), { confirmed: input.confirmed === true, repoRoot: root });
+        } else if (input.action === 'undo') {
+          r = undoOrganize(String(input.dir ?? ''), String(input.id ?? ''), { repoRoot: root });
+        } else if (input.action === 'execute-home') {
+          r = executeHomeConsolidation(String(input.dir ?? deskHome), { confirmed: input.confirmed === true, repoRoot: root });
+        } else if (input.action === 'undo-home') {
+          r = undoHomeConsolidation(String(input.dir ?? deskHome), String(input.id ?? ''), { repoRoot: root });
+        } else if (input.action === 'run-lifecycle') {
+          r = runFileLifecycle(String(input.dir ?? deskHome), { confirmed: input.confirmed === true, repoRoot: root });
+        } else if (input.action === 'purge-quarantine') {
+          r = executeQuarantinePurge(String(input.dir ?? deskHome), { approvedIds: Array.isArray(input.approvedIds) ? input.approvedIds.map(String) : [], repoRoot: root });
+        } else if (input.action === 'restore-quarantine') {
+          r = restoreQuarantined(String(input.dir ?? deskHome), Array.isArray(input.ids) ? input.ids.map(String) : [String(input.id ?? '')], { repoRoot: root });
+        } else if (input.action === 'register-path') {
+          r = registerCreatedPath({ path: String(input.path ?? ''), kind: String(input.kind ?? ''), purpose: String(input.purpose ?? ''), workPackage: String(input.workPackage ?? ''), value: String(input.value ?? ''), homeDir: String(input.dir ?? deskHome), repoRoot: root });
+        } else if (input.action === 'backfill-registry') {
+          r = backfillRegistry(String(input.dir ?? deskHome), { repoRoot: root });
+        } else if (input.action === 'execute-repo-cleanup') {
+          r = executeRepoCleanup(root, { approvedIds: Array.isArray(input.approvedIds) ? input.approvedIds.map(String) : [], confirmed: input.confirmed === true, allowRegenerableDelete: input.allowRegenerableDelete === true });
+        } else if (input.action === 'restore-repo-quarantine') {
+          r = restoreRepoQuarantined(root, Array.isArray(input.ids) ? input.ids.map(String) : [String(input.id ?? String())]);
+        } else {
+          r = { ok: false, reason: 'ACTION_UNKNOWN', notice: 'CAI chưa rõ bạn muốn xem trước, sắp xếp hay hoàn tác.' };
+        }
+        res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r));
+      });
+      return;
+    }
+    if (req.url === '/api/personality' || req.url === '/api/personality/measure') {
+      const { converse, loadSettings, saveSettings, renameInSettings, runPersonalityMeasure } = await loadPersonality();
+      const persDir = await getPersDir();
+      if (req.url.endsWith('/measure')) {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(runPersonalityMeasure().summary)); return;
+      }
+      if (req.method === 'GET') {
+        const { settings, source } = loadSettings(persDir);
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, settings, source, wakePhrases: [`Ê ${settings.name}`, `OK ${settings.name}`] })); return;
+      }
+      if (req.method !== 'POST') { res.writeHead(405, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'METHOD_NOT_ALLOWED' })); return; }
+      readBody(req, res, 8192, async (body) => {
+        let input = {};
+        input = parseJsonObject(body);
+        const current = loadSettings(persDir).settings;
+        let r;
+        if ((input.action === 'rename' || input.action === 'save') && await isViewOnly()) {
+          r = { ok: false, reason: 'VIEW_ONLY', notice: VIEW_ONLY_NOTICE, message: VIEW_ONLY_NOTICE, settings: current };
+        } else if (input.action === 'rename') {
+          const renamed = renameInSettings(current, String(input.name ?? ''));
+          if (!renamed.ok) r = { ok: false, reason: renamed.reason, message: renamed.message, settings: current };
+          else {
+            const saved = saveSettings(persDir, renamed.settings, { repoRoot: root });
+            r = saved.ok ? { ok: true, message: renamed.message, settings: saved.settings, wakePhrases: renamed.wakePhrases, trySay: renamed.trySay }
+              : { ok: false, reason: saved.reason, message: saved.notice, settings: current };
+          }
+        } else if (input.action === 'save') {
+          const saved = saveSettings(persDir, { ...current, personality: input.personality, banter: input.banter, voiceRegion: input.voiceRegion ?? current.voiceRegion, voiceGender: input.voiceGender ?? current.voiceGender, voiceRate: input.voiceRate ?? current.voiceRate, voiceEngine: input.voiceEngine ?? current.voiceEngine, speakReplies: input.speakReplies ?? current.speakReplies }, { repoRoot: root });
+          r = saved.ok ? { ok: true, notice: 'Đã lưu cách nói chuyện. Mở lại CAI vẫn nhớ lựa chọn này.', settings: saved.settings }
+            : { ok: false, reason: saved.reason, notice: saved.notice, settings: current };
+        } else if (input.action === 'chat') {
+          const reply = converse({ text: String(input.text ?? '').slice(0, 500), settings: current, taskState: String(input.taskState ?? '') });
+          if (reply.settingsChanged && !(await isViewOnly())) saveSettings(persDir, reply.settings, { repoRoot: root });
+          r = { ok: true, text: reply.text, mood: reply.mood, topic: reply.topic, styleLabel: reply.styleLabel, banter: reply.banter, banterUsed: reply.banterUsed, name: reply.name, renamed: reply.renamed === true, wakePhrases: reply.wakePhrases, settings: reply.settings, verification: reply.verification, tokenCost: 0 };
+        } else {
+          r = { ok: false, reason: 'ACTION_UNKNOWN', notice: 'CAI chưa rõ bạn muốn đổi tên, lưu cách nói chuyện hay nói chuyện.' };
+        }
+        res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r));
+      });
+      return;
+    }
+    if (req.url === '/api/voice-native' || req.url === '/api/voice-native/speak-stream' || req.url === '/api/voice-native/vieneu-download' || req.url === '/api/voice-native/vieneu-delete' || req.url === '/api/voice-native/story-cast' || req.url === '/api/voice-native/story-position' || req.url === '/api/voice-native/story-report' || req.url === '/api/voice-native/story-import' || req.url === '/api/voice-native/story-library' || req.url === '/api/voice-native/speak' || req.url === '/api/voice-native/transcribe' || req.url === '/api/voice-native/wake' || req.url === '/api/voice-native/enroll-speaker' || req.url === '/api/voice-native/forget-speaker') {
+      const { discoverVoiceTools, voiceNativeStatus, synthesizeSpeech, transcribeSpeech, synthesizeWakeTemplates, detectWakeAudio, confirmWakeTranscript, enrollSpeakerProfile, saveSpeakerProfile, loadSpeakerProfile, deleteSpeakerProfile } = await loadVoice();
+      const { loadSettings } = await loadPersonality();
+      const persDir = await getPersDir();
+      const tools = voiceTools ?? discoverVoiceTools();
+      const settings = loadSettings(persDir).settings;
+      if (req.url === '/api/voice-native') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, ...voiceNativeStatus({ tools, settings }), vieneu: (await loadVieneu()).vieneuStatus(), ttsEngines: (await loadTts()).ttsEnginesStatus(), speaker: { enrolled: !!loadSpeakerProfile(persDir), denoise: true, note: 'Loc tieng on tren may; ghi mau giong de tach tieng cua ban khi dong nguoi, chi luu vector dac trung, xoa duoc.' }, settings: { voiceRegion: settings.voiceRegion, voiceGender: settings.voiceGender, voiceRate: settings.voiceRate, voiceEngine: settings.voiceEngine, speakReplies: settings.speakReplies } }));
+        return;
+      }
+      if (req.method !== 'POST') { res.writeHead(405, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'METHOD_NOT_ALLOWED' })); return; }
+      readBody(req, res, req.url.endsWith('/story-import') ? 42 * 1024 * 1024 : 3 * 1024 * 1024, async (body) => {
+        let input = {};
+        input = parseJsonObject(body);
+        if (req.url.endsWith('/story-import') || req.url.endsWith('/story-library')) {
+          if (await isViewOnly()) { sendViewOnly(res); return; }
+          const rd = await loadReader();
+          if (req.url.endsWith('/story-library')) {
+            const action = String(input.action ?? 'list');
+            if (action === 'open') {
+              const item = rd.openFromLibrary(persDir, String(input.id ?? ''));
+              res.writeHead(200, { 'content-type': 'application/json' });
+              res.end(JSON.stringify(item ? { ok: true, item } : { ok: false, notice: 'Khong tim thay truyen trong thu vien.' })); return;
+            }
+            if (action === 'delete') {
+              const r = rd.removeFromLibrary(persDir, String(input.id ?? ''));
+              res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, items: r.items })); return;
+            }
+            if (action === 'bookmark') {
+              const r = rd.toggleBookmark(persDir, String(input.id ?? ''), input.bookmark ?? {});
+              res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r)); return;
+            }
+            res.writeHead(200, { 'content-type': 'application/json' });
+            res.end(JSON.stringify({ ok: true, items: rd.loadLibrary(persDir) })); return;
+          }
+          let extracted;
+          if (input.url) extracted = await rd.extractStoryUrl(String(input.url));
+          else {
+            const buf = Buffer.from(String(input.base64 ?? ''), 'base64');
+            extracted = await rd.extractStoryFile(String(input.name ?? 'truyen.txt'), buf, { tmpDir: persDir });
+          }
+          if (!extracted.ok) {
+            res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(extracted)); return;
+          }
+          const item = rd.addToLibrary(persDir, extracted);
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ...extracted, item })); return;
+        }
+        if (req.url.endsWith('/story-cast') || req.url.endsWith('/story-position') || req.url.endsWith('/story-report')) {
+          const st = await loadStory();
+          if (req.url.endsWith('/story-position')) {
+            if (await isViewOnly()) { sendViewOnly(res); return; }
+            const r = st.saveStoryPosition(persDir, input.position ?? {});
+            res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r)); return;
+          }
+          if (req.url.endsWith('/story-report')) {
+            let last = null;
+            try { const { readFileSync } = await import('node:fs'); const lines = readFileSync(persDir + '/voice-report.jsonl', 'utf8').trim().split('\n'); last = JSON.parse(lines[lines.length - 1]); } catch { /* chua co bao cao */ }
+            res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: !!last, report: last })); return;
+          }
+          const ttsE = (await loadTts()).TTS_ENGINES[input.engine] ?? (await loadTts()).TTS_ENGINES.vivut;
+          const parsed = st.parseStoryCast(String(input.text ?? '').slice(0, 200000), { narratorVoiceId: input.narratorVoiceId, voiceMap: input.voiceMap ?? {}, voices: ttsE.voices, suggested: ttsE.suggested });
+          const saved = st.loadStoryPosition(persDir, parsed.hash)
+            ?? Object.values(st.loadStoryPositions(persDir)).find((x) => x.title && x.title === String(input.title ?? '')) ?? null;
+          const resume = st.resolveResumePosition(parsed.segments, saved, parsed.hash);
+          res.writeHead(200, { 'content-type': 'application/json' });
+          const rd2 = await loadReader(); res.end(JSON.stringify({ ...parsed, sample: st.STORY_SAMPLE, savedPosition: saved, resume, toc: rd2.chapterToc(parsed.segments) })); return;
+        }
+        if (req.url.endsWith('/vieneu-download') || req.url.endsWith('/vieneu-delete')) {
+          if (await isViewOnly()) { sendViewOnly(res); return; }
+          const tts = await loadTts();
+          const engineId = ['vivut', 'donglao', 'vieneu'].includes(input.engine) ? input.engine : 'vivut';
+          const r = req.url.endsWith('/vieneu-download') ? await tts.downloadEnginePack(engineId, {}) : tts.deleteEnginePack(engineId, {});
+          res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r)); return;
+        }
+        if (req.url.endsWith('/speak-stream')) {
+          const vn = await loadTts();
+          const important = input.important === true;
+          const voiceIds = important ? [input.voiceId].filter(Boolean)
+            : (Array.isArray(input.voiceIds) && input.voiceIds.length ? input.voiceIds.slice(0, 3) : [input.voiceId].filter(Boolean));
+          const ac = new AbortController();
+          req.on('close', () => ac.abort());
+          let headSent = false;
+          const r = await vn.streamTtsSpeech(String(input.text ?? ''), {
+            engineId: ['vivut', 'donglao', 'vieneu'].includes(input.engine) ? input.engine : 'vivut',
+            voiceIds, signal: ac.signal, segments: Array.isArray(input.segments) ? input.segments.slice(0, 500) : null,
+            onChunk: (buf) => {
+              if (!headSent) { headSent = true; res.writeHead(200, { 'content-type': 'audio/L16;rate=48000;channels=1', 'x-cai-voice-engine': 'tts' }); }
+              res.write(buf);
+            },
+          });
+          try { const { appendFileSync, mkdirSync } = await import('node:fs'); mkdirSync(persDir, { recursive: true }); appendFileSync(persDir + '/voice-report.jsonl', JSON.stringify({ at: new Date().toISOString(), ...r }) + '\n'); } catch { /* log loi khong chan doc */ }
+          if (!headSent) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r)); return; }
+          res.end(); return;
+        }
+        if (req.url.endsWith('/speak')) {
+          const merged = { ...settings, voiceRegion: input.voiceRegion ?? settings.voiceRegion, voiceGender: input.voiceGender ?? settings.voiceGender, voiceRate: input.voiceRate ?? settings.voiceRate, voiceEngine: input.voiceEngine ?? settings.voiceEngine };
+          const r = await synthesizeSpeech(String(input.text ?? ''), { tools, settings: merged });
+          if (!r.ok) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r)); return; }
+          res.writeHead(200, { 'content-type': 'audio/wav', 'x-cai-voice-engine': r.engine, 'x-cai-voice-exact': String(r.exact) });
+          res.end(r.audio); return;
+        }
+        if (req.url.endsWith('/enroll-speaker')) {
+          if (await isViewOnly()) { sendViewOnly(res); return; }
+          if (input.consent !== true) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'CONSENT_REQUIRED', notice: 'Chi ghi mau giong khi ban dong y. CAI chi luu vector dac trung tren may, khong luu am thanh, xoa duoc bat cu luc nao.' })); return; }
+          const list = Array.isArray(input.wavBase64List) ? input.wavBase64List.slice(0, 5) : [input.wavBase64];
+          const enrolled = enrollSpeakerProfile(list.map((x) => Buffer.from(String(x ?? ''), 'base64')));
+          if (!enrolled.ok) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(enrolled)); return; }
+          const saved = saveSpeakerProfile(persDir, enrolled.profile);
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: saved.ok, enrolled: true, samples: enrolled.profile.samples, audioStored: false, notice: 'Đã ghi mẫu giọng của bạn trên máy. Từ giờ CAI lọc tiếng ồn và tách tiếng người khác khi đông người.' }));
+          return;
+        }
+        if (req.url.endsWith('/forget-speaker')) {
+          const r = deleteSpeakerProfile(persDir);
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ...r, enrolled: false, notice: 'Đã xóa mẫu giọng khỏi máy.' }));
+          return;
+        }
+        const wav = Buffer.from(String(input.wavBase64 ?? ''), 'base64');
+        if (req.url.endsWith('/wake')) {
+          // WS844 cau goi muc am thanh: mac dinh tat (khong xu ly
+          // am thanh), bat moi tong hop mau tren may (cache bo
+          // nho theo ten) + khop MFCC/DTW; vung mo rong nghe
+          // xac nhan ASR. Khong luu/gui am thanh truoc cau goi.
+          const name = String(input.name ?? settings.name ?? 'CAI').slice(0, 24) || 'CAI';
+          if (input.enabled === true && await isViewOnly()) { sendViewOnly(res); return; }
+          if (input.enabled !== true) {
+            res.writeHead(200, { 'content-type': 'application/json' });
+            res.end(JSON.stringify({ ok: true, ...detectWakeAudio(wav, { enabled: false, name }) }));
+            return;
+          }
+          if (!wakeTemplateCache.has(name)) {
+            const enrolled = await synthesizeWakeTemplates({ tools, name });
+            wakeTemplateCache.set(name, enrolled.templates);
+          }
+          const templates = wakeTemplateCache.get(name);
+          const gate = detectWakeAudio(wav, { enabled: true, templates, name });
+          let r = { ok: true, ...gate };
+          if (gate.needsAsrConfirm) {
+            const heard = await transcribeSpeech(wav, { tools });
+            const confirm = confirmWakeTranscript(heard.transcript ?? '', { name, score: gate.score });
+            r = { ...r, listening: confirm.listening, indicator: confirm.listening ? 'Đang nghe…' : 'Đã tắt micro', confirm, transcript: heard.transcript ?? null };
+          }
+          res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r));
+          return;
+        }
+        const r = await transcribeSpeech(wav, { tools, speakerProfile: input.ownerFilter === false ? null : loadSpeakerProfile(persDir) });
+        res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r));
+      });
+      return;
+    }
+    if (req.url === '/api/kb' || req.url.startsWith('/api/kb?')) {
+      const { searchKb } = await loadKb();
+      const q = new URL(req.url, 'http://127.0.0.1').searchParams.get('q') ?? '';
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(searchKb(q))); return;
+    }
+    if (req.url === '/bat-dau') { sendStaticHtml(req, res, 'bat-dau', () => renderStartHtml()); return; }
+    sendStaticHtml(req, res, 'index', () => renderHtml());
+  };
+  // WS849: loi nap module lazy / handler khong duoc lam treo request hay
+  // sap monitor; tra 500 binh dan, monitor van song cho route khac.
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch(() => {
+      if (!res.headersSent) { res.writeHead(500, { 'content-type': 'application/json' }); }
+      if (!res.writableEnded) res.end(JSON.stringify({ ok: false, reason: 'MONITOR_ROUTE_FAILED', notice: 'CAI chưa làm được việc này, máy vẫn nguyên. Bạn bấm Cần giúp đỡ giúp CAI.' }));
+    });
+  });
+  // WS855: header nho giot (slow-loris) bi cat sau 10s; khong dat
+  // requestTimeout ngan vi viec free/giong hop le chay lau hon.
+  server.headersTimeout = 10000;
+  server.keepAliveTimeout = 5000;
+  server.maxConnections = 64;
+  return server;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const root = process.env.CAI_ROOT ?? process.cwd();
+  if (process.argv.includes('--json')) {
+    console.log(JSON.stringify(await collectStatus(root), null, 2));
+  } else {
+    const port = Number(process.env.CAI_MONITOR_PORT ?? 49380);
+    const server = createMonitorServer(root, { prewarm: true });
+    server.on('error', (err) => {
+      // WS882: mo trung (tu khoi dong + service) thoat sach, khong
+      // stack trace, khong chay trung; ban dang chay giu cong.
+      if (err?.code === 'EADDRINUSE') {
+        console.log('CAI đã chạy rồi trên máy này (http://127.0.0.1:' + port
+          + '/bat-dau). Bản mở thêm này tự động dừng, không chạy trùng.');
+        process.exit(0);
+      }
+      console.error('CAI chưa mở được trên máy này: ' + (err?.message ?? err));
+      process.exit(1);
+    });
+    server.listen(port, '127.0.0.1', () =>
+      console.log('CAI Monitor: http://127.0.0.1:' + port + '/ (loopback only)'));
+  }
+}

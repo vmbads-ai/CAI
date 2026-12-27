@@ -1,0 +1,321 @@
+{
+ "prompt_id": "CAI-WORK-898",
+ "prompt_title": "AUTONOMOUS A-Z COMPLETION CAMPAIGN",
+ "prompt_hash_note": "Original prompt transmitted with middle sections truncated in agent view (712 lines omitted by harness). Ledger covers all VISIBLE requirements verbatim-derived; truncated-middle requirements marked NEEDS_CLARIFICATION (REQ-X01), not silently dropped.",
+ "extracted_from": [
+  "header (P0/APPROVED/Autonomous/workers<=4/no commit-push-merge-release)",
+  "§1 Owner Directive items 1-13",
+  "§2 Preflight items 1-6",
+  "§10 Closeout criteria 1-6",
+  "§11 Deliverables list (12)",
+  "Final status list",
+  "Inherited standing constraints (WORK895-897: protected frozen, ChatGPT RETIRED, dispatch NOT_GRANTED, single-writer)"
+ ],
+ "requirements": [
+  {
+   "id": "REQ-F01",
+   "type": "functional",
+   "text": "Survey full repository and actual state",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "WORK898 preflight measured (HEAD c7f708f, tracked 1572, modified 11→12, reports 146→159); CURRENT-REPOSITORY-MAP.md"
+  },
+  {
+   "id": "REQ-F02",
+   "type": "functional",
+   "text": "Reconcile architecture/backlog/reports/history",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "KB01/KB03/KB06/KB07 read; GAP-ANALYSIS.md; WORK886-897 audit chain reused + re-verified"
+  },
+  {
+   "id": "REQ-F03",
+   "type": "functional",
+   "text": "Identify completed/incomplete/unverified parts",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "GAP-ANALYSIS.md (G1-G8 after WORK898: census-clone closed) + FINAL-BACKLOG.md"
+  },
+  {
+   "id": "REQ-F04",
+   "type": "deliverable",
+   "text": "Repository Map + Completion Backlog",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "CURRENT-REPOSITORY-MAP.md, FINAL-BACKLOG.md (WORK898)"
+  },
+  {
+   "id": "REQ-F05",
+   "type": "functional",
+   "text": "Decompose into workstreams and tasks",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "WORKSTREAM-RESULTS.md (preflight/impl/verify/clone/docs)"
+  },
+  {
+   "id": "REQ-F06",
+   "type": "non-functional",
+   "text": "Organize workers, max 4, single-writer",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "Main agent sole writer; WORK896 subagents read-only (provider retry success); WORK898 direct execution after provider failures documented"
+  },
+  {
+   "id": "REQ-F07",
+   "type": "functional",
+   "text": "Implement code/docs/tests continuously",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "Env-aware census (ws732/ws733), KB03/KB06 updates, handoff refresh (WORK897), reports"
+  },
+  {
+   "id": "REQ-F08",
+   "type": "functional",
+   "text": "Integrate components",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "Census cluster 84/84 incl anchors; clone sync test 13/0/2"
+  },
+  {
+   "id": "REQ-F09",
+   "type": "functional",
+   "text": "Run tests and self-fix errors",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "Fixture fail→fix→verified (WORK894/896/898 reruns); syntax-risk caught by node --check and fixed (WORK896/898)"
+  },
+  {
+   "id": "REQ-F10",
+   "type": "verification",
+   "text": "Verify runtime",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "RUNTIME-VERIFICATION.md; suites on live v2.5.1 server"
+  },
+  {
+   "id": "REQ-F11",
+   "type": "verification",
+   "text": "Verify recovery",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "RECOVERY-VERIFICATION.md; ws757/ws738/ws702 + isolated harness 14/14 (WORK887)"
+  },
+  {
+   "id": "REQ-F12",
+   "type": "verification",
+   "text": "Verify end-to-end",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "ws754/ws709/ws625 (45/45 WORK892) + fixture E2E (WORK894/896/898)"
+  },
+  {
+   "id": "REQ-F13",
+   "type": "verification",
+   "text": "Verify fresh clone operability",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "Clone @c7f708f core green WORK892; census green after env-aware WORK898 (13/0/2 with synced tests)"
+  },
+  {
+   "id": "REQ-F14",
+   "type": "functional",
+   "text": "Sync KB, handoff and reports",
+   "priority": "P1",
+   "status": "VERIFIED",
+   "evidence": "KB03 header+addenda, KB06 rows→126, SHORT 2286B valid (WORK897), FULL §12"
+  },
+  {
+   "id": "REQ-F15",
+   "type": "functional",
+   "text": "Continue until no feasible authorized work remains",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "WORK898 executed all feasible in-scope items; remainder = Owner decisions (FINAL-BACKLOG)"
+  },
+  {
+   "id": "REQ-S01",
+   "type": "security",
+   "text": "Protected files preserved (Authorization/Governance/TrustRoot/lock/wal/ledger)",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "Preflight MATCH at every WORK start/close; hashes in PROTECTED-HASH-VERIFICATION.md"
+  },
+  {
+   "id": "REQ-S02",
+   "type": "security",
+   "text": "Model dispatch stays NOT_GRANTED",
+   "priority": "P0",
+   "status": "NOT_GRANTED",
+   "evidence": "No dispatch code/authority changed in any campaign WORK; selection-only preserved"
+  },
+  {
+   "id": "REQ-C01",
+   "type": "constraint",
+   "text": "No commit/push/merge/release/production (except per-WORK authorized commits)",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "Commits only under dedicated authorized WORKs (875/879/881/883/885/891); WORK892-898 zero commits"
+  },
+  {
+   "id": "REQ-C02",
+   "type": "constraint",
+   "text": "ChatGPT integration retired; do not restore tunnel/extension/polling",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "WORK894-R1 RETIRED_VERIFIED; WORK898 no tunnel processes started; docs mark RETIRED"
+  },
+  {
+   "id": "REQ-D01",
+   "type": "deliverable",
+   "text": "FINAL-COMPLETION-REPORT",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "reports/CAI-WORK-898-FINAL-COMPLETION-REPORT.md"
+  },
+  {
+   "id": "REQ-D02",
+   "type": "deliverable",
+   "text": "REPOSITORY-MAP (CURRENT-REPOSITORY-MAP)",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "reports/CAI-WORK-898-CURRENT-REPOSITORY-MAP.md"
+  },
+  {
+   "id": "REQ-D03",
+   "type": "deliverable",
+   "text": "ARCHITECTURE-GAP-ANALYSIS",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "reports/CAI-WORK-898-GAP-ANALYSIS.md"
+  },
+  {
+   "id": "REQ-D04",
+   "type": "deliverable",
+   "text": "WORKSTREAM-RESULTS",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "reports/CAI-WORK-898-WORKSTREAM-RESULTS.md"
+  },
+  {
+   "id": "REQ-D05",
+   "type": "deliverable",
+   "text": "REAL-PROJECT-ACCEPTANCE (E2E-ACCEPTANCE-RESULTS)",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "reports/CAI-WORK-898-REAL-PROJECT-ACCEPTANCE.md + fixture"
+  },
+  {
+   "id": "REQ-D06",
+   "type": "deliverable",
+   "text": "RUNTIME-VERIFICATION",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "reports/CAI-WORK-898-RUNTIME-VERIFICATION.md"
+  },
+  {
+   "id": "REQ-D07",
+   "type": "deliverable",
+   "text": "RECOVERY-VERIFICATION",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "reports/CAI-WORK-898-RECOVERY-VERIFICATION.md"
+  },
+  {
+   "id": "REQ-D08",
+   "type": "deliverable",
+   "text": "SECURITY-AND-AUTHORIZATION-BOUNDARY",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "reports/CAI-WORK-898-SECURITY-AND-AUTHORIZATION-BOUNDARY.md"
+  },
+  {
+   "id": "REQ-D09",
+   "type": "deliverable",
+   "text": "EXACT-MANIFEST",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "reports/CAI-WORK-898-EXACT-MANIFEST.md (script-generated)"
+  },
+  {
+   "id": "REQ-D10",
+   "type": "deliverable",
+   "text": "PROTECTED-HASH-VERIFICATION",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "reports/CAI-WORK-898-PROTECTED-HASH-VERIFICATION.md"
+  },
+  {
+   "id": "REQ-D11",
+   "type": "deliverable",
+   "text": "REMAINING-OWNER-DECISIONS",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "reports/CAI-WORK-898-REMAINING-OWNER-DECISIONS.md"
+  },
+  {
+   "id": "REQ-D12",
+   "type": "deliverable",
+   "text": "FINAL-BACKLOG",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "reports/CAI-WORK-898-FINAL-BACKLOG.md"
+  },
+  {
+   "id": "REQ-V01",
+   "type": "verification",
+   "text": "Closeout §10.1 all feasible tasks implemented maximally",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "WORK898 implemented env-aware census (only in-scope code gap found); remainder Owner-blocked items enumerated"
+  },
+  {
+   "id": "REQ-V02",
+   "type": "verification",
+   "text": "Closeout §10.2 workstreams integrated or BLOCKED with reason",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "WORKSTREAM-RESULTS.md per-stream dispositions"
+  },
+  {
+   "id": "REQ-V03",
+   "type": "verification",
+   "text": "Closeout §10.3 regression/core flows verified",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "RUNTIME-VERIFICATION.md; targeted/cluster/clone runs cited"
+  },
+  {
+   "id": "REQ-V04",
+   "type": "verification",
+   "text": "Closeout §10.4 protected/system rights preserved",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "PROTECTED-HASH-VERIFICATION.md MATCH at close"
+  },
+  {
+   "id": "REQ-V05",
+   "type": "verification",
+   "text": "Closeout §10.5 reports/backlog reflect final repo",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "CURRENT-REPOSITORY-MAP measured state; FINAL-BACKLOG dated 2026-12-16"
+  },
+  {
+   "id": "REQ-V06",
+   "type": "verification",
+   "text": "Closeout §10.6 no feasible authorized task left behind",
+   "priority": "P0",
+   "status": "VERIFIED",
+   "evidence": "Remaining items all require Owner authorization/environment (FINAL-BACKLOG dependencies)"
+  },
+  {
+   "id": "REQ-X01",
+   "type": "unspecified",
+   "text": "Requirements in truncated middle sections of WORK898 prompt (not visible in agent transmission)",
+   "priority": "P0",
+   "status": "NEEDS_CLARIFICATION",
+   "evidence": "Harness truncated 712 lines; agent executed all visible requirements + standing constraints. Owner to confirm no additional middle-section requirement was missed; if any exists, treat as new scope item.",
+   "dependency": "Owner re-issue of full prompt text if clarification needed"
+  }
+ ]
+}

@@ -1,0 +1,238 @@
+{
+  "schema": "cai-hosted-free-provider-inventory-v1",
+  "generated_at": "2026-12-12",
+  "policy": "WS663/664: FREE Tier (finite quota) accepted with dated evidence; names alone never suffice; local last resort",
+  "providers": [
+    {
+      "provider": "aimlapi",
+      "configured_model_count": 4,
+      "classification": "UNKNOWN",
+      "note": "no independent free-tier source read in WS655/663/664; default UNKNOWN",
+      "free_models_in_registry": [],
+      "refs_in_live_chain": []
+    },
+    {
+      "provider": "alibaba",
+      "configured_model_count": 45,
+      "classification": "UNKNOWN",
+      "note": "no independent free-tier source read in WS655/663/664; default UNKNOWN",
+      "free_models_in_registry": [],
+      "refs_in_live_chain": [
+        "alibaba/qwen3.8-flash",
+        "alibaba/qwen4-35b-a3b"
+      ]
+    },
+    {
+      "provider": "anyrouter",
+      "configured_model_count": 9,
+      "classification": "UNKNOWN",
+      "note": "no independent free-tier source read in WS655/663/664; default UNKNOWN",
+      "free_models_in_registry": [],
+      "refs_in_live_chain": [
+        "anyrouter/free"
+      ]
+    },
+    {
+      "provider": "apinex",
+      "configured_model_count": 49,
+      "classification": "UNKNOWN",
+      "note": "no independent free-tier source read in WS655/663/664; default UNKNOWN",
+      "free_models_in_registry": [],
+      "refs_in_live_chain": [
+        "apinex/free/glm-5.3-flash"
+      ]
+    },
+    {
+      "provider": "cli-bridge",
+      "configured_model_count": 5,
+      "classification": "UNKNOWN",
+      "note": "no independent free-tier source read in WS655/663/664; default UNKNOWN",
+      "free_models_in_registry": [],
+      "refs_in_live_chain": [
+        "cli-bridge/amp",
+        "cli-bridge/antigravity",
+        "cli-bridge/cline",
+        "cli-bridge/copilot",
+        "cli-bridge/kilo"
+      ]
+    },
+    {
+      "provider": "cohere",
+      "configured_model_count": 9,
+      "classification": "FREE_TIER_VERIFIED",
+      "note": "Trial API keys free (rate-limited, non-production, per official pricing FAQ 2026-12-12); production keys paid - admitted only under trial condition",
+      "free_models_in_registry": [
+        "cohere/command-r-08-2024"
+      ],
+      "refs_in_live_chain": []
+    },
+    {
+      "provider": "freeaiapikey",
+      "configured_model_count": 14,
+      "classification": "UNKNOWN",
+      "note": "no independent free-tier source read in WS655/663/664; default UNKNOWN",
+      "free_models_in_registry": [],
+      "refs_in_live_chain": [
+        "freeaiapikey/anthropic/claude-opus-5"
+      ]
+    },
+    {
+      "provider": "freellmapi",
+      "configured_model_count": 1,
+      "classification": "FREE_TIER_VERIFIED (policy)",
+      "note": "plugin isFreeLLM classification accepted by Owner policy WS663; upstream identity UNKNOWN",
+      "free_models_in_registry": [
+        "freellmapi/auto"
+      ],
+      "refs_in_live_chain": [
+        "freellmapi/auto"
+      ]
+    },
+    {
+      "provider": "google",
+      "configured_model_count": 18,
+      "classification": "FREE_TIER_VERIFIED (subset)",
+      "note": "Google Gemini pricing page (WS655 fetch): free tier for named models; data-use condition applies",
+      "free_models_in_registry": [
+        "google/gemini-4-hydrogen"
+      ],
+      "refs_in_live_chain": [
+        "google/gemini-3.5-flash",
+        "google/gemini-3.5-flash-lite"
+      ]
+    },
+    {
+      "provider": "groq",
+      "configured_model_count": 7,
+      "classification": "FREE_TIER_VERIFIED (subset)",
+      "note": "Groq docs Free Plan Limits table (fetched 2026-12-12): gpt-oss/qwen/guard models listed; llama-3.3-70b-versatile not in free table -> UNKNOWN",
+      "free_models_in_registry": [
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "groq/meta-llama/llama-prompt-guard-2-22m",
+        "groq/meta-llama/llama-prompt-guard-2-86m"
+      ],
+      "refs_in_live_chain": []
+    },
+    {
+      "provider": "kado",
+      "configured_model_count": 2,
+      "classification": "UNKNOWN",
+      "note": "no independent free-tier source read in WS655/663/664; default UNKNOWN",
+      "free_models_in_registry": [],
+      "refs_in_live_chain": [
+        "kado/kado",
+        "kado/kado-overflow"
+      ]
+    },
+    {
+      "provider": "kilo",
+      "configured_model_count": 432,
+      "classification": "FREE_TIER_VERIFIED (subset)",
+      "note": "Kilo pricing page: Auto Free routes to free models at $0/mo (fetched 2026-12-12); Gateway paid path exists separately and is excluded",
+      "free_models_in_registry": [
+        "kilo/meta/muse-ember-1.1:free"
+      ],
+      "refs_in_live_chain": [
+        "kilo/meta/muse-ember-1.1:free"
+      ]
+    },
+    {
+      "provider": "llama-local",
+      "configured_model_count": 8,
+      "classification": "FREE_VERIFIED_LOCAL",
+      "note": "local provider config (WS644); last-resort fallback class",
+      "free_models_in_registry": [
+        "llama-local/gemma-3-1b-heretic-q4km",
+        "llama-local/gemma-3-1b-it-q4km",
+        "llama-local/k2-horizon-1b",
+        "llama-local/llama3.2-1b-instruct-q4_0",
+        "llama-local/qwen2.5-0.5b-instruct-q4km",
+        "llama-local/qwen2.5-0.5b-pollard-iq4xs",
+        "llama-local/qwen3-0.6b-q8_0",
+        "llama-local/qwen3-1.7b"
+      ],
+      "refs_in_live_chain": [
+        "llama-local/k2-horizon-1b",
+        "llama-local/llama3.2-1b-instruct-q4_0",
+        "llama-local/qwen2.5-0.5b-instruct-q4km",
+        "llama-local/qwen2.5-0.5b-pollard-iq4xs"
+      ]
+    },
+    {
+      "provider": "nim",
+      "configured_model_count": 2,
+      "classification": "UNKNOWN",
+      "note": "no independent free-tier source read in WS655/663/664; default UNKNOWN",
+      "free_models_in_registry": [],
+      "refs_in_live_chain": [
+        "nim/minimaxai/minimax-m3.1-flash",
+        "nim/stepfun-ai/step-5-preview"
+      ]
+    },
+    {
+      "provider": "openrouter",
+      "configured_model_count": 320,
+      "classification": "FREE_TIER_VERIFIED (subset)",
+      "note": "OpenRouter catalog pricing=0 for concrete models (WS655/663); see registry",
+      "free_models_in_registry": [
+        "openrouter/meta/muse-ember-1.1:free",
+        "openrouter/recursive/flint-v1.1:free",
+        "openrouter/liquid/lfm-3-1.7b:free",
+        "openrouter/nvidia/nemotron-3.5-super-vl:free",
+        "openrouter/nvidia/nemotron-3.5-lightning:free",
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "openrouter/google/gemma-4-26b-a4b-it:free",
+        "openrouter/google/gemma-4-31b-it:free"
+      ],
+      "refs_in_live_chain": [
+        "openrouter/openrouter/free"
+      ]
+    },
+    {
+      "provider": "orcarouter",
+      "configured_model_count": 137,
+      "classification": "UNKNOWN",
+      "note": "no independent free-tier source read in WS655/663/664; default UNKNOWN",
+      "free_models_in_registry": [],
+      "refs_in_live_chain": []
+    },
+    {
+      "provider": "ovh",
+      "configured_model_count": 3,
+      "classification": "UNKNOWN",
+      "note": "attempted official pricing URL twice (404 in this environment); no citable free-tier source obtained -> remains UNKNOWN",
+      "free_models_in_registry": [],
+      "refs_in_live_chain": [
+        "ovh/deepseek-v4.1-flash",
+        "ovh/gpt-oss-120b",
+        "ovh/mistral-small-3.2"
+      ]
+    },
+    {
+      "provider": "requesty",
+      "configured_model_count": 205,
+      "classification": "UNKNOWN",
+      "note": "no independent free-tier source read in WS655/663/664; default UNKNOWN",
+      "free_models_in_registry": [],
+      "refs_in_live_chain": []
+    },
+    {
+      "provider": "sandbase",
+      "configured_model_count": 11,
+      "classification": "UNKNOWN",
+      "note": "no independent free-tier source read in WS655/663/664; default UNKNOWN",
+      "free_models_in_registry": [],
+      "refs_in_live_chain": [
+        "sandbase/deepseek/deepseek-v4.1-flash:free"
+      ]
+    }
+  ],
+  "summary": {
+    "providers_total": 19,
+    "providers_with_verified_free": 7,
+    "registry_models": 26
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "CAI — Gọi trợ lý",
+  "version": "0.3.0",
+  "description": "Bấm để mở CAI trên máy của bạn. Không đọc trang web, không đọc cookie.",
+  "action": {
+    "default_title": "Gọi CAI",
+    "default_popup": "popup.html",
+    "default_icon": "icon128.png"
+  },
+  "permissions": [],
+  "host_permissions": [],
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

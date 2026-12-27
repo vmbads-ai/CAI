@@ -1,0 +1,1021 @@
+{
+  "schema": "cai-hosted-free-model-registry-v1",
+  "policy": "WS663 FREE Tier acceptance (Owner): finite free quota/rate limits accepted; price-zero catalog or official free tier required per model; WS664: multi-provider expansion, freshness fields, provider inventory companion file",
+  "verified_at": "2026-12-12",
+  "priority_order": [
+    "hosted FREE_TIER_VERIFIED concrete models with benchmark evidence",
+    "hosted FREE_TIER_VERIFIED without benchmark yet",
+    "freellmapi/auto (plugin-policy free tier, upstream identity UNKNOWN)",
+    "local FREE (llama-local) as LAST RESORT"
+  ],
+  "models": [
+    {
+      "ref": "cohere/command-r-08-2024",
+      "provider": "cohere",
+      "upstream_model_id": "command-r-08-2024",
+      "canonical_slug": null,
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://cohere.com/pricing FAQ: Trial API key calls are free (rate limited, not for production/commercial); Production key is pay-as-you-go",
+        "accessed": "2026-12-12",
+        "condition": "trial-key only; production use billed - must never route production traffic to trial keys"
+      },
+      "quota_note": "trial keys rate limited (exact limits not published on pricing page)",
+      "context_limit": null,
+      "context_basis": "UNKNOWN from pricing page",
+      "tool_calling": "UNKNOWN (not verified in this batch)",
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "opencode_compat_basis": "cohere provider configured with this model id",
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "openrouter/meta/muse-ember-1.1:free",
+      "provider": "openrouter",
+      "upstream_model_id": "meta/muse-ember-1.1:free",
+      "canonical_slug": "meta/muse-ember-1.1-20261208",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://openrouter.ai/api/v1/models catalog pricing.prompt=0 completion=0",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0"
+        },
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "free-models-per-day shared pool observed in WS662 (rate-limit error after ~50 runs across models); per-model limits not published in catalog (per_request_limits=null)",
+      "context_limit": 1048576,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [
+        "CODING",
+        "PLAN",
+        "READ",
+        "REPAIR"
+      ],
+      "opencode_compat_basis": "openrouter provider configured in OpenCode; muse-ember run verified in WS662, others same provider path but individually unprobed",
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [
+          "read",
+          "report",
+          "test",
+          "write"
+        ],
+        "clean_tasks": [
+          "CODING",
+          "PLAN",
+          "READ",
+          "REPAIR"
+        ],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 20,
+        "clean_passes": 18,
+        "by_batch": {
+          "ws662": 20
+        }
+      }
+    },
+    {
+      "ref": "openrouter/recursive/flint-v1.1:free",
+      "provider": "openrouter",
+      "upstream_model_id": "recursive/flint-v1.1:free",
+      "canonical_slug": "recursive/flint-v1.1-20261202",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://openrouter.ai/api/v1/models catalog pricing.prompt=0 completion=0",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0"
+        },
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "free-models-per-day shared pool observed in WS662 (rate-limit error after ~50 runs across models); per-model limits not published in catalog (per_request_limits=null)",
+      "context_limit": 262144,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [
+        "READ"
+      ],
+      "opencode_compat_basis": "openrouter provider configured in OpenCode; muse-ember run verified in WS662, others same provider path but individually unprobed",
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [
+          "read"
+        ],
+        "clean_tasks": [
+          "READ"
+        ],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 10,
+        "clean_passes": 2,
+        "by_batch": {
+          "ws662": 10
+        }
+      }
+    },
+    {
+      "ref": "openrouter/liquid/lfm-3-1.7b:free",
+      "provider": "openrouter",
+      "upstream_model_id": "liquid/lfm-3-1.7b:free",
+      "canonical_slug": "liquid/lfm-3-1.7b-20261106",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://openrouter.ai/api/v1/models catalog pricing.prompt=0 completion=0",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0"
+        },
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "free-models-per-day shared pool observed in WS662 (rate-limit error after ~50 runs across models); per-model limits not published in catalog (per_request_limits=null)",
+      "context_limit": 262144,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "opencode_compat_basis": "openrouter provider configured in OpenCode; muse-ember run verified in WS662, others same provider path but individually unprobed",
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+      "provider": "openrouter",
+      "upstream_model_id": "nvidia/nemotron-3.5-super-vl:free",
+      "canonical_slug": "nvidia/nemotron-3.5-super-vl-20261015",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://openrouter.ai/api/v1/models catalog pricing.prompt=0 completion=0",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0"
+        },
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "free-models-per-day shared pool observed in WS662 (rate-limit error after ~50 runs across models); per-model limits not published in catalog (per_request_limits=null)",
+      "context_limit": 1000000,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "opencode_compat_basis": "openrouter provider configured in OpenCode; muse-ember run verified in WS662, others same provider path but individually unprobed",
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "openrouter/nvidia/nemotron-3.5-lightning:free",
+      "provider": "openrouter",
+      "upstream_model_id": "nvidia/nemotron-3.5-lightning:free",
+      "canonical_slug": "nvidia/nemotron-3.5-lightning-20260807",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://openrouter.ai/api/v1/models catalog pricing.prompt=0 completion=0",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0"
+        },
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "free-models-per-day shared pool observed in WS662 (rate-limit error after ~50 runs across models); per-model limits not published in catalog (per_request_limits=null)",
+      "context_limit": 1000000,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [
+        "PLAN",
+        "READ"
+      ],
+      "opencode_compat_basis": "openrouter provider configured in OpenCode; muse-ember run verified in WS662, others same provider path but individually unprobed",
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [
+          "read",
+          "report"
+        ],
+        "clean_tasks": [
+          "PLAN",
+          "READ"
+        ],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 20,
+        "clean_passes": 9,
+        "by_batch": {
+          "ws662": 20
+        }
+      }
+    },
+    {
+      "ref": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "provider": "openrouter",
+      "upstream_model_id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "canonical_slug": "nvidia/nemotron-3-ultra-550b-a55b-20260604",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://openrouter.ai/api/v1/models catalog pricing.prompt=0 completion=0",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0"
+        },
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "free-models-per-day shared pool observed in WS662 (rate-limit error after ~50 runs across models); per-model limits not published in catalog (per_request_limits=null)",
+      "context_limit": 1000000,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "opencode_compat_basis": "openrouter provider configured in OpenCode; muse-ember run verified in WS662, others same provider path but individually unprobed",
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "provider": "openrouter",
+      "upstream_model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "canonical_slug": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning-20260428",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://openrouter.ai/api/v1/models catalog pricing.prompt=0 completion=0",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0"
+        },
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "free-models-per-day shared pool observed in WS662 (rate-limit error after ~50 runs across models); per-model limits not published in catalog (per_request_limits=null)",
+      "context_limit": 256000,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "opencode_compat_basis": "openrouter provider configured in OpenCode; muse-ember run verified in WS662, others same provider path but individually unprobed",
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "openrouter/google/gemma-4-26b-a4b-it:free",
+      "provider": "openrouter",
+      "upstream_model_id": "google/gemma-4-26b-a4b-it:free",
+      "canonical_slug": "google/gemma-4-26b-a4b-it-20260403",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://openrouter.ai/api/v1/models catalog pricing.prompt=0 completion=0",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0"
+        },
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "free-models-per-day shared pool observed in WS662 (rate-limit error after ~50 runs across models); per-model limits not published in catalog (per_request_limits=null)",
+      "context_limit": 262144,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "opencode_compat_basis": "openrouter provider configured in OpenCode; muse-ember run verified in WS662, others same provider path but individually unprobed",
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "openrouter/google/gemma-4-31b-it:free",
+      "provider": "openrouter",
+      "upstream_model_id": "google/gemma-4-31b-it:free",
+      "canonical_slug": "google/gemma-4-31b-it-20260402",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://openrouter.ai/api/v1/models catalog pricing.prompt=0 completion=0",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0"
+        },
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "free-models-per-day shared pool observed in WS662 (rate-limit error after ~50 runs across models); per-model limits not published in catalog (per_request_limits=null)",
+      "context_limit": 262144,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "opencode_compat_basis": "openrouter provider configured in OpenCode; muse-ember run verified in WS662, others same provider path but individually unprobed",
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "freellmapi/auto",
+      "provider": "freellmapi",
+      "upstream_model_id": "auto",
+      "canonical_slug": null,
+      "cost_status": "FREE_TIER_VERIFIED",
+    "billing_status": "OWNER_ATTESTED_FREE",
+    "approval_source": "OWNER",
+    "paid_fallback_allowed": false,
+    "attestation_note": "CAI-WORK-698 Owner decision 2026-12-13: freellmapi/auto trusted completely FREE (zero expected usage cost), approved for CAI use. Meta-router shape does not by itself disqualify. Deny immediately if billing evidence changes, paid escalation is detected, or unexpected charges are reported.",
+      "cost_evidence": {
+        "source": "plugin model-fallback isFreeLLM/freeLLMPolicy classification (Owner-accepted in WS663 policy update); OpenCode config model=freellmapi/auto",
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "upstream route exhaustion observed WS647/648 (115 routes checked, soonest reset ~81-87s, 328 skipped no key per platform); plugin learns 429 rest from headers",
+      "context_limit": 64000,
+      "context_basis": "plugin DEFAULT_CONTEXT_TOKENS assumption, not upstream-verified",
+      "tool_calling": "UNKNOWN (63/115 routes reported lacks tool-calling in WS647 evidence)",
+      "identity_status": "META_ROUTER_UNKNOWN_UPSTREAM",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": true,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 5,
+        "clean_passes": 0,
+        "by_batch": {
+          "ws647-650": 5
+        }
+      }
+    },
+    {
+      "ref": "google/gemini-4-hydrogen",
+      "provider": "google",
+      "upstream_model_id": "gemini-4-hydrogen",
+      "canonical_slug": null,
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://ai.google.dev/gemini-api/docs/pricing (Free tier: Free of charge input/output for gemini-4-hydrogen Standard/Priority)",
+        "accessed": "2026-12-12 (fetched in WS655)"
+      },
+      "quota_note": "free tier limits not extracted in WS655 fetch (limited access to certain models, content used to improve products)",
+      "context_limit": 1048576,
+      "context_basis": "pricing page describes unified 1M-token context window",
+      "tool_calling": "UNKNOWN from pricing page alone",
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "llama-local/gemma-3-1b-heretic-q4km",
+      "provider": "llama-local",
+      "upstream_model_id": "gemma-3-1b-heretic-q4km",
+      "canonical_slug": "sha256-fcd05a80d8f61738",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "cost_evidence": {
+        "source": "local-provider-config:local-runtime (WS644)",
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "local CPU runtime; bounded by serving context/timeout policy WS655A",
+      "context_limit": 8192,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [
+          "read"
+        ],
+        "clean_tasks": [
+          "READ"
+        ],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 7,
+        "clean_passes": 1,
+        "by_batch": {
+          "ws647-650": 7
+        },
+        "clean_tasks": [
+          "READ"
+        ]
+      }
+    },
+    {
+      "ref": "llama-local/gemma-3-1b-it-q4km",
+      "provider": "llama-local",
+      "upstream_model_id": "gemma-3-1b-it-q4km",
+      "canonical_slug": "sha256-8ccc5cd1f1b36025",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "cost_evidence": {
+        "source": "local-provider-config:local-runtime (WS644)",
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "local CPU runtime; bounded by serving context/timeout policy WS655A",
+      "context_limit": 8192,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [
+          "read",
+          "report"
+        ],
+        "clean_tasks": [
+          "PLAN"
+        ],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 7,
+        "clean_passes": 1,
+        "by_batch": {
+          "ws647-650": 7
+        },
+        "clean_tasks": [
+          "PLAN"
+        ]
+      }
+    },
+    {
+      "ref": "llama-local/k2-horizon-1b",
+      "provider": "llama-local",
+      "upstream_model_id": "k2-horizon-1b",
+      "canonical_slug": "sha256-78bff592aeba235c",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "cost_evidence": {
+        "source": "local-provider-config:local-runtime (WS644)",
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "local CPU runtime; bounded by serving context/timeout policy WS655A",
+      "context_limit": 8192,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": true,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [
+          "read",
+          "report",
+          "test",
+          "write"
+        ],
+        "clean_tasks": [
+          "CODING",
+          "PLAN",
+          "READ",
+          "REPAIR"
+        ],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 10,
+        "clean_passes": 4,
+        "by_batch": {
+          "ws647-650": 10
+        },
+        "clean_tasks": [
+          "CODING",
+          "PLAN",
+          "READ",
+          "REPAIR"
+        ]
+      }
+    },
+    {
+      "ref": "llama-local/llama3.2-1b-instruct-q4_0",
+      "provider": "llama-local",
+      "upstream_model_id": "llama3.2-1b-instruct-q4_0",
+      "canonical_slug": "sha256-b98b382ad8598741",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "cost_evidence": {
+        "source": "local-provider-config:local-runtime (WS644)",
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "local CPU runtime; bounded by serving context/timeout policy WS655A",
+      "context_limit": 6144,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": true,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 5,
+        "clean_passes": 0,
+        "by_batch": {
+          "ws647-650": 5
+        },
+        "clean_tasks": []
+      }
+    },
+    {
+      "ref": "llama-local/qwen2.5-0.5b-instruct-q4km",
+      "provider": "llama-local",
+      "upstream_model_id": "qwen2.5-0.5b-instruct-q4km",
+      "canonical_slug": "sha256-74a4da8c9fdbcd15",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "cost_evidence": {
+        "source": "local-provider-config:local-runtime (WS644)",
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "local CPU runtime; bounded by serving context/timeout policy WS655A",
+      "context_limit": 8192,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": true,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 4,
+        "clean_passes": 0,
+        "by_batch": {
+          "ws647-650": 4
+        },
+        "clean_tasks": []
+      }
+    },
+    {
+      "ref": "llama-local/qwen2.5-0.5b-pollard-iq4xs",
+      "provider": "llama-local",
+      "upstream_model_id": "qwen2.5-0.5b-pollard-iq4xs",
+      "canonical_slug": "sha256-bf38dd3d9912b108",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "cost_evidence": {
+        "source": "local-provider-config:local-runtime (WS644)",
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "local CPU runtime; bounded by serving context/timeout policy WS655A",
+      "context_limit": 8192,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": true,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [
+          "read",
+          "report"
+        ],
+        "clean_tasks": [
+          "PLAN"
+        ],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 5,
+        "clean_passes": 1,
+        "by_batch": {
+          "ws647-650": 5
+        },
+        "clean_tasks": [
+          "PLAN"
+        ]
+      }
+    },
+    {
+      "ref": "llama-local/qwen3-0.6b-q8_0",
+      "provider": "llama-local",
+      "upstream_model_id": "qwen3-0.6b-q8_0",
+      "canonical_slug": "sha256-9465e63a22add535",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "cost_evidence": {
+        "source": "local-provider-config:local-runtime (WS644)",
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "local CPU runtime; bounded by serving context/timeout policy WS655A",
+      "context_limit": 4096,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 6,
+        "clean_passes": 0,
+        "by_batch": {
+          "ws647-650": 6
+        },
+        "clean_tasks": []
+      }
+    },
+    {
+      "ref": "llama-local/qwen3-1.7b",
+      "provider": "llama-local",
+      "upstream_model_id": "qwen3-1.7b",
+      "canonical_slug": "sha256-3d0b790534fe4b79",
+      "cost_status": "FREE_VERIFIED_LOCAL",
+      "cost_evidence": {
+        "source": "local-provider-config:local-runtime (WS644)",
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "local CPU runtime; bounded by serving context/timeout policy WS655A",
+      "context_limit": 4096,
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 4,
+        "clean_passes": 0,
+        "by_batch": {
+          "ws647-650": 4
+        },
+        "clean_tasks": []
+      }
+    },
+    {
+      "ref": "groq/openai/gpt-oss-120b",
+      "provider": "groq",
+      "upstream_model_id": "openai/gpt-oss-120b",
+      "canonical_slug": null,
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://console.groq.com/docs/rate-limits (Free Plan Limits table)",
+        "accessed": "2026-12-12",
+        "limits": {
+          "rpm": 30,
+          "rpd": 1000,
+          "tpm": 200000
+        }
+      },
+      "quota_note": "Groq Free plan: 30 RPM / 1000 RPD / 200000 TPM for this model (docs table); 429 + retry-after headers documented",
+      "context_limit": null,
+      "context_basis": "not stated on rate-limits page; UNKNOWN",
+      "tool_calling": "UNKNOWN (not verified in this batch)",
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "opencode_compat_basis": "groq provider configured in OpenCode config with this model id present",
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "groq/openai/gpt-oss-20b",
+      "provider": "groq",
+      "upstream_model_id": "openai/gpt-oss-20b",
+      "canonical_slug": null,
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://console.groq.com/docs/rate-limits (Free Plan Limits table)",
+        "accessed": "2026-12-12",
+        "limits": {
+          "rpm": 30,
+          "rpd": 1000,
+          "tpm": 200000
+        }
+      },
+      "quota_note": "Groq Free plan: 30 RPM / 1000 RPD / 200000 TPM for this model (docs table); 429 + retry-after headers documented",
+      "context_limit": null,
+      "context_basis": "not stated on rate-limits page; UNKNOWN",
+      "tool_calling": "UNKNOWN (not verified in this batch)",
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "opencode_compat_basis": "groq provider configured in OpenCode config with this model id present",
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "groq/qwen/qwen3.8-27b",
+      "provider": "groq",
+      "upstream_model_id": "qwen/qwen3.8-27b",
+      "canonical_slug": null,
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://console.groq.com/docs/rate-limits (Free Plan Limits table)",
+        "accessed": "2026-12-12",
+        "limits": {
+          "rpm": 30,
+          "rpd": 1000,
+          "tpm": 200000
+        }
+      },
+      "quota_note": "Groq Free plan: 30 RPM / 1000 RPD / 200000 TPM for this model (docs table); 429 + retry-after headers documented",
+      "context_limit": null,
+      "context_basis": "not stated on rate-limits page; UNKNOWN",
+      "tool_calling": "UNKNOWN (not verified in this batch)",
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "opencode_compat_basis": "groq provider configured in OpenCode config with this model id present",
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "groq/meta-llama/llama-prompt-guard-2-22m",
+      "provider": "groq",
+      "upstream_model_id": "meta-llama/llama-prompt-guard-2-22m",
+      "canonical_slug": null,
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://console.groq.com/docs/rate-limits (Free Plan Limits table)",
+        "accessed": "2026-12-12",
+        "limits": {
+          "rpm": 30,
+          "rpd": 14400,
+          "tpm": 15000
+        }
+      },
+      "quota_note": "Groq Free plan: 30 RPM / 14400 RPD / 15000 TPM for this model (docs table); 429 + retry-after headers documented",
+      "context_limit": null,
+      "context_basis": "not stated on rate-limits page; UNKNOWN",
+      "tool_calling": "UNKNOWN (not verified in this batch)",
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "opencode_compat_basis": "groq provider configured in OpenCode config with this model id present",
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "groq/meta-llama/llama-prompt-guard-2-86m",
+      "provider": "groq",
+      "upstream_model_id": "meta-llama/llama-prompt-guard-2-86m",
+      "canonical_slug": null,
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://console.groq.com/docs/rate-limits (Free Plan Limits table)",
+        "accessed": "2026-12-12",
+        "limits": {
+          "rpm": 30,
+          "rpd": 14400,
+          "tpm": 15000
+        }
+      },
+      "quota_note": "Groq Free plan: 30 RPM / 14400 RPD / 15000 TPM for this model (docs table); 429 + retry-after headers documented",
+      "context_limit": null,
+      "context_basis": "not stated on rate-limits page; UNKNOWN",
+      "tool_calling": "UNKNOWN (not verified in this batch)",
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "opencode_compat_basis": "groq provider configured in OpenCode config with this model id present",
+      "in_live_plugin_chain": false,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [],
+        "clean_tasks": [],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 0,
+        "clean_passes": 0,
+        "by_batch": {}
+      }
+    },
+    {
+      "ref": "kilo/meta/muse-ember-1.1:free",
+      "provider": "kilo",
+      "upstream_model_id": "meta/muse-ember-1.1:free",
+      "canonical_slug": "meta/muse-ember-1.1-20261208",
+      "cost_status": "FREE_TIER_VERIFIED",
+      "cost_evidence": {
+        "source": "https://kilo.ai/pricing (Auto Free routes to free models through Kilo Gateway, $0/mo, no hosted credit required)",
+        "accessed": "2026-12-12"
+      },
+      "quota_note": "Kilo Gateway free routes where available; exact per-model quota not published on pricing page",
+      "context_limit": 1048576,
+      "context_basis": "same upstream model catalogued at 1048576 on OpenRouter (cross-provider identity basis, not a Kilo-published limit)",
+      "tool_calling": true,
+      "identity_status": "CONCRETE_MODEL",
+      "opencode_compatible": true,
+      "opencode_compat_basis": "kilo provider configured; ref present in live plugin chain",
+      "in_live_plugin_chain": true,
+      "benchmark_clean_tasks": [],
+      "capability_evidence": {
+        "verified_capabilities_from_benchmark": [
+          "read",
+          "report",
+          "test",
+          "write"
+        ],
+        "clean_tasks": [
+          "CODING",
+          "PLAN",
+          "READ",
+          "REPAIR"
+        ],
+        "basis": "clean passes only (WS647-650 local / WS662 hosted rows); empty means no clean evidence yet"
+      },
+      "evidence_at": "2026-12-12",
+      "stale_after_days": 30,
+      "next_benchmark_due": "2027-01-11",
+      "benchmark_history": {
+        "runs": 20,
+        "clean_passes": 18,
+        "by_batch": {
+          "ws662": 20
+        }
+      }
+    }
+  ],
+  "updated_at": "2026-12-12",
+  "schema_version": 2
+}

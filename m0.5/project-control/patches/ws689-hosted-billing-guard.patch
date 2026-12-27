@@ -1,0 +1,110 @@
+--- a/index.js
++++ b/index.js
+@@ -691,6 +691,18 @@
+     : typeof lbOpt.random === "function" ? lbOpt.random
+     : typeof options.lbRandom === "function" ? options.lbRandom
+     : Math.random;
++  // WS689 billing guard (candidate, stacked on WS673A): when enabled,
++  // only refs the operator listed in billingGuard.freeRefs may be picked.
++  // Listing a ref asserts its FREE tier is verified (no paid escalation);
++  // unknown-identity FREE refs are allowed when listed. Disabled by
++  // default => legacy behaviour byte-identical. Local llama refs are
++  // never billing-rejected (no upstream billing is possible).
++  const bgFile = file.billingGuard && typeof file.billingGuard === "object" ? file.billingGuard : {};
++  const bgOpt = options.billingGuard && typeof options.billingGuard === "object" ? options.billingGuard : {};
++  const billingGuard = {
++    enabled: (bgOpt.enabled ?? bgFile.enabled) === true,
++    freeRefs: new Set([...validRefs(bgOpt.freeRefs), ...validRefs(bgFile.freeRefs)]),
++  };
+   const embFile = file.embedding && typeof file.embedding === "object" ? file.embedding : {};
+   const embOpt = options.embedding && typeof options.embedding === "object" ? options.embedding : {};
+   const embPick = (k, fb) => embOpt[k] ?? embFile[k] ?? fb;
+@@ -708,6 +720,7 @@
+     loadBalancing,
+     loopGuard,
+     embedding,
++    billingGuard,
+     sharedCore: {
+       // WS642B: shared candidate injection. OFF unless explicitly true in
+       // ctx.options.sharedCore.enabled or fallback-chain.json sharedCore.enabled.
+@@ -2230,7 +2243,16 @@
+     function successRateOf(s) { const t = s.success + s.failure; return t > 0 ? s.success / t : 0.5; }
+     function avgLatencyOf(s) { return s.latencyN > 0 ? s.latencySumMs / s.latencyN : Number.POSITIVE_INFINITY; }
+ 
++    function billingRejectReason(key) {
++      if (!config.billingGuard?.enabled) return null;
++      if (isLocalLlamaKey(key)) return null;
++      return config.billingGuard.freeRefs.has(key)
++        ? null
++        : `billing UNKNOWN_BILLING: ${key} not in verified FREE refs`;
++    }
+     function preflightRejectReason(key, estimatedTokens) {
++      const br = billingRejectReason(key);
++      if (br) return br;
+       const b = contextBudgetFor(key, estimatedTokens);
+       if (!b.ok) return `context ${b.code}: ${b.reason}`;
+       const q = quotaNearLimit(key, estimatedTokens);
+@@ -2260,6 +2282,7 @@
+       let skippedNoToolCalling = null;
+       let skippedPayment = null;
+       const skipCounts = { tried: 0, providerCooldown: 0, unavailable: 0, noToolCalling: 0, payment: 0, context: 0, quota: 0 };
++      let skippedBilling = null;
+       for (const item of healthOrder(refs, est)) {
+         const { key } = item;
+         if (key === currentKey) continue;
+@@ -2272,12 +2295,13 @@
+         const reason = preflightRejectReason(key, est);
+         if (reason) {
+           if (reason.startsWith("context")) { skipCounts.context += 1; skippedContext = skippedContext || { key, reason }; }
++          else if (reason.startsWith("billing")) skippedBilling = skippedBilling || { key, reason };
+           else { skipCounts.quota += 1; skippedQuota = skippedQuota || { key, reason }; }
+           continue;
+         }
+         list.push(item);
+       }
+-      return { list, skippedContext, skippedQuota, skippedProvider, skippedNoToolCalling, skippedPayment, skipCounts };
++      return { list, skippedContext, skippedQuota, skippedBilling, skippedProvider, skippedNoToolCalling, skippedPayment, skipCounts };
+     }
+ 
+     // V6 weighted candidates: healthOrder already ranked eligible models;
+@@ -2324,12 +2348,12 @@
+ 
+     function pickFromRefs(refs, currentKey, triedSet, opts = {}) {
+       const est = opts.estimatedTokens || 0;
+-      const { list, skippedContext, skippedQuota, skippedProvider, skippedNoToolCalling, skippedPayment, skipCounts } = eligibleCandidates(refs, currentKey, triedSet, est);
++      const { list, skippedContext, skippedQuota, skippedBilling, skippedProvider, skippedNoToolCalling, skippedPayment, skipCounts } = eligibleCandidates(refs, currentKey, triedSet, est);
+       const weighted = weightedCandidatesFromList(list);
+       const chosen = chooseWeighted(weighted, opts.random || config.lbRandom);
+-      if (!chosen) return { model: null, key: null, skippedContext, skippedQuota, skippedProvider, skippedNoToolCalling, skippedPayment, skipCounts };
++      if (!chosen) return { model: null, key: null, skippedContext, skippedQuota, skippedBilling, skippedProvider, skippedNoToolCalling, skippedPayment, skipCounts };
+       noteRecentPick(chosen.key);
+-      return { model: chosen.model, key: chosen.key, skippedContext, skippedQuota, skippedProvider, skippedNoToolCalling, skippedPayment, skipCounts, lbIndex: chosen.lbIndex, lbWeight: chosen.lbWeight };
++      return { model: chosen.model, key: chosen.key, skippedContext, skippedQuota, skippedBilling, skippedProvider, skippedNoToolCalling, skippedPayment, skipCounts, lbIndex: chosen.lbIndex, lbWeight: chosen.lbWeight };
+     }
+ 
+     // Deterministic local jump: first llama-local/* in chain order that is
+@@ -2414,7 +2438,7 @@
+           .map(x => ({ ...x, cap: profileOf(x.key).contextTokens || defaultContextFor(x.key) }))
+           // WS671: "largest available" is not enough -- the largest may still
+           // be smaller than the measured context. Never dispatch it.
+-          .filter(x => !contextTooSmall(x.key, est).tooSmall)
++          .filter(x => !contextTooSmall(x.key, est).tooSmall && !billingRejectReason(x.key))
+           .sort((a,b) => b.cap - a.cap || a.idx - b.idx)[0];
+         if (byCap) return { model: byCap.model, key: byCap.key, via: "big-context-by-cap" };
+       }
+@@ -2440,12 +2464,12 @@
+       // WS673A: the last-resort tier used to bypass preflight entirely; it
+       // still ignores quota resting but NEVER ignores the context guard.
+       const o2ref = healthOrder(config.overflow, est).filter(x => x.key !== currentKey && (!triedSet || !triedSet.has(x.key)) && isAvailable(x.key));
+-      const o2 = o2ref.find(x => !contextTooSmall(x.key, est).tooSmall);
++      const o2 = o2ref.find(x => !contextTooSmall(x.key, est).tooSmall && !billingRejectReason(x.key));
+       if (o2) return { model: o2.model, key: o2.key, via: "overflow-last-resort" };
+       const o2skipped = o2ref.length > 0
+-        ? { key: o2ref[0].key, reason: `context ${contextTooSmall(o2ref[0].key, est).code}: ${contextTooSmall(o2ref[0].key, est).reason}` }
++        ? { key: o2ref[0].key, reason: billingRejectReason(o2ref[0].key) || `context ${contextTooSmall(o2ref[0].key, est).code}: ${contextTooSmall(o2ref[0].key, est).reason}` }
+         : null;
+-      return { model: null, key: null, via: "none", skippedContext: a.skippedContext || b.skippedContext || o.skippedContext || o2skipped, skippedQuota: a.skippedQuota || b.skippedQuota || o.skippedQuota, skippedProvider: a.skippedProvider || b.skippedProvider || o.skippedProvider, eligibility: eligibilitySummary(sessionID, currentKey, est) };
++      return { model: null, key: null, via: "none", skippedContext: a.skippedContext || b.skippedContext || o.skippedContext || o2skipped, skippedQuota: a.skippedQuota || b.skippedQuota || o.skippedQuota, skippedBilling: a.skippedBilling || b.skippedBilling || o.skippedBilling || null, skippedProvider: a.skippedProvider || b.skippedProvider || o.skippedProvider, eligibility: eligibilitySummary(sessionID, currentKey, est) };
+     }
+ 
+     function applyCooldown(modelKey, tier, slow, preciseMs, reasonText, flatOpts = {}) {

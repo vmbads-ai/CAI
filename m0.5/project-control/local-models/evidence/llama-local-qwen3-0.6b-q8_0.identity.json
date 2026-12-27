@@ -1,0 +1,34 @@
+{
+  "ref": "llama-local/qwen3-0.6b-q8_0",
+  "provider": "llama-local",
+  "model_id": "qwen3-0.6b-q8_0",
+  "alias": {
+    "config_key": "qwen3-0.6b-q8_0",
+    "config_modelID": "qwen3-0.6b-q8_0",
+    "runtime_model_id": "qwen3-0.6b-q8_0",
+    "profile": "qwen3-0.6b-q8_0"
+  },
+  "display_name": "Qwen3 0.6B Q8_0 (local, Jan)",
+  "context_limit": 4096,
+  "output_limit": 768,
+  "tool_calling_declared": true,
+  "input_modalities": [
+    "text"
+  ],
+  "cost_status": "FREE",
+  "cost_source": "local-provider-config:local-runtime",
+  "version": "sha256-9465e63a22add535",
+  "version_status": "VERIFIED_ARTIFACT_DIGEST",
+  "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+  "artifact": {
+    "path": "/home/user/.local/share/llama-models/jan/qwen3-0.6b-q8_0.gguf",
+    "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "bytes": 639446688,
+    "blob_name_digest": null,
+    "digest_matches_blob_name": null,
+    "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+  },
+  "checked_at": "2026-12-12T00:00:00.000Z",
+  "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+  "evidence_file": "evidence/llama-local-qwen3-0.6b-q8_0.identity.json"
+}

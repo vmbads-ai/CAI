@@ -1,0 +1,292 @@
+{
+  "schema": "cai-local-model-identities-v1",
+  "checked_at": "2026-12-12T00:00:00.000Z",
+  "provider": "llama-local",
+  "sources": {
+    "config": {
+      "path": "opencode.jsonc"
+    },
+    "launcher_script": {
+      "path": "start_llama_server.sh"
+    }
+  },
+  "summary": {
+    "total": 8,
+    "immutable_identity_verified": 8,
+    "unverified": 0
+  },
+  "identities": [
+    {
+      "ref": "llama-local/gemma-3-1b-heretic-q4km",
+      "provider": "llama-local",
+      "model_id": "gemma-3-1b-heretic-q4km",
+      "alias": {
+        "config_key": "gemma-3-1b-heretic-q4km",
+        "config_modelID": "gemma-3-1b-heretic-q4km",
+        "runtime_model_id": "gemma-3-1b-heretic-q4km",
+        "profile": "gemma-3-1b-heretic-q4km"
+      },
+      "display_name": "Gemma 3 1B Heretic Q4_K_M (local, Jan)",
+      "context_limit": 8192,
+      "output_limit": 1024,
+      "tool_calling_declared": true,
+      "input_modalities": [
+        "text"
+      ],
+      "cost_status": "FREE",
+      "cost_source": "local-provider-config:local-runtime",
+      "version": "sha256-fcd05a80d8f61738",
+      "version_status": "VERIFIED_ARTIFACT_DIGEST",
+      "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+      "artifact": {
+        "path": "/home/user/.local/share/llama-models/jan/gemma-3-1b-heretic-q4km.gguf",
+        "sha256": "fcd05a80d8f617383259bf674729d35392664829ff9e467600b5392e11212d8c",
+        "bytes": 806059360,
+        "blob_name_digest": null,
+        "digest_matches_blob_name": null,
+        "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+      },
+      "checked_at": "2026-12-12T00:00:00.000Z",
+      "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+      "evidence_file": "evidence/llama-local-gemma-3-1b-heretic-q4km.identity.json"
+    },
+    {
+      "ref": "llama-local/gemma-3-1b-it-q4km",
+      "provider": "llama-local",
+      "model_id": "gemma-3-1b-it-q4km",
+      "alias": {
+        "config_key": "gemma-3-1b-it-q4km",
+        "config_modelID": "gemma-3-1b-it-q4km",
+        "runtime_model_id": "gemma-3-1b-it-q4km",
+        "profile": "gemma-3-1b-it-q4km"
+      },
+      "display_name": "Gemma 3 1B IT Q4_K_M (local, Jan)",
+      "context_limit": 8192,
+      "output_limit": 1024,
+      "tool_calling_declared": true,
+      "input_modalities": [
+        "text"
+      ],
+      "cost_status": "FREE",
+      "cost_source": "local-provider-config:local-runtime",
+      "version": "sha256-8ccc5cd1f1b36025",
+      "version_status": "VERIFIED_ARTIFACT_DIGEST",
+      "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+      "artifact": {
+        "path": "/home/user/.local/share/llama-models/jan/gemma-3-1b-it-q4km.gguf",
+        "sha256": "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135",
+        "bytes": 806058240,
+        "blob_name_digest": null,
+        "digest_matches_blob_name": null,
+        "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+      },
+      "checked_at": "2026-12-12T00:00:00.000Z",
+      "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+      "evidence_file": "evidence/llama-local-gemma-3-1b-it-q4km.identity.json"
+    },
+    {
+      "ref": "llama-local/k2-horizon-1b",
+      "provider": "llama-local",
+      "model_id": "k2-horizon-1b",
+      "alias": {
+        "config_key": "k2-horizon-1b",
+        "config_modelID": "k2-horizon-1b",
+        "runtime_model_id": "k2-horizon-1b",
+        "profile": "best"
+      },
+      "display_name": "K2-Horizon 1B best (local)",
+      "context_limit": 8192,
+      "output_limit": 768,
+      "tool_calling_declared": true,
+      "input_modalities": [
+        "text"
+      ],
+      "cost_status": "FREE",
+      "cost_source": "local-provider-config:local-runtime",
+      "version": "sha256-78bff592aeba235c",
+      "version_status": "VERIFIED_ARTIFACT_DIGEST",
+      "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+      "artifact": {
+        "path": "/home/user/.local/share/ollama-models/blobs/sha256-78bff592aeba235c767c93a0bda5870d5a4a8dca21c2a2d502930dd3078c79f2",
+        "sha256": "78bff592aeba235c767c93a0bda5870d5a4a8dca21c2a2d502930dd3078c79f2",
+        "bytes": 666184064,
+        "blob_name_digest": "78bff592aeba235c767c93a0bda5870d5a4a8dca21c2a2d502930dd3078c79f2",
+        "digest_matches_blob_name": true,
+        "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+      },
+      "checked_at": "2026-12-12T00:00:00.000Z",
+      "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+      "evidence_file": "evidence/llama-local-k2-horizon-1b.identity.json"
+    },
+    {
+      "ref": "llama-local/llama3.2-1b-instruct-q4_0",
+      "provider": "llama-local",
+      "model_id": "llama3.2-1b-instruct-q4_0",
+      "alias": {
+        "config_key": "llama3.2-1b-instruct-q4_0",
+        "config_modelID": "llama3.2:1b-instruct-q4_0",
+        "runtime_model_id": "llama3.2:1b-instruct-q4_0",
+        "profile": "fast"
+      },
+      "display_name": "Llama 3.2 1B Q4_0 fast (local)",
+      "context_limit": 6144,
+      "output_limit": 1024,
+      "tool_calling_declared": true,
+      "input_modalities": [
+        "text"
+      ],
+      "cost_status": "FREE",
+      "cost_source": "local-provider-config:local-runtime",
+      "version": "sha256-b98b382ad8598741",
+      "version_status": "VERIFIED_ARTIFACT_DIGEST",
+      "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+      "artifact": {
+        "path": "/home/user/.local/share/ollama-models/blobs/sha256-b98b382ad8598741921dd8fe72c0dbf59af0f93c1916ce848939d710dfdba81d",
+        "sha256": "b98b382ad8598741921dd8fe72c0dbf59af0f93c1916ce848939d710dfdba81d",
+        "bytes": 770928448,
+        "blob_name_digest": "b98b382ad8598741921dd8fe72c0dbf59af0f93c1916ce848939d710dfdba81d",
+        "digest_matches_blob_name": true,
+        "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+      },
+      "checked_at": "2026-12-12T00:00:00.000Z",
+      "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+      "evidence_file": "evidence/llama-local-llama3.2-1b-instruct-q4_0.identity.json"
+    },
+    {
+      "ref": "llama-local/qwen2.5-0.5b-instruct-q4km",
+      "provider": "llama-local",
+      "model_id": "qwen2.5-0.5b-instruct-q4km",
+      "alias": {
+        "config_key": "qwen2.5-0.5b-instruct-q4km",
+        "config_modelID": "qwen2.5-0.5b-instruct-q4km",
+        "runtime_model_id": "qwen2.5-0.5b-instruct-q4km",
+        "profile": "qwen2.5-0.5b-instruct-q4km"
+      },
+      "display_name": "Qwen2.5 0.5B Instruct Q4_K_M (local, Jan)",
+      "context_limit": 8192,
+      "output_limit": 1024,
+      "tool_calling_declared": true,
+      "input_modalities": [
+        "text"
+      ],
+      "cost_status": "FREE",
+      "cost_source": "local-provider-config:local-runtime",
+      "version": "sha256-74a4da8c9fdbcd15",
+      "version_status": "VERIFIED_ARTIFACT_DIGEST",
+      "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+      "artifact": {
+        "path": "/home/user/.local/share/llama-models/jan/qwen2.5-0.5b-instruct-q4km.gguf",
+        "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+        "bytes": 491400032,
+        "blob_name_digest": null,
+        "digest_matches_blob_name": null,
+        "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+      },
+      "checked_at": "2026-12-12T00:00:00.000Z",
+      "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+      "evidence_file": "evidence/llama-local-qwen2.5-0.5b-instruct-q4km.identity.json"
+    },
+    {
+      "ref": "llama-local/qwen2.5-0.5b-pollard-iq4xs",
+      "provider": "llama-local",
+      "model_id": "qwen2.5-0.5b-pollard-iq4xs",
+      "alias": {
+        "config_key": "qwen2.5-0.5b-pollard-iq4xs",
+        "config_modelID": "qwen2.5-0.5b-pollard-iq4xs",
+        "runtime_model_id": "qwen2.5-0.5b-pollard-iq4xs",
+        "profile": "qwen2.5-0.5b-pollard-iq4xs"
+      },
+      "display_name": "Qwen2.5 0.5B Pollard IQ4_XS (local, Jan)",
+      "context_limit": 8192,
+      "output_limit": 1024,
+      "tool_calling_declared": true,
+      "input_modalities": [
+        "text"
+      ],
+      "cost_status": "FREE",
+      "cost_source": "local-provider-config:local-runtime",
+      "version": "sha256-bf38dd3d9912b108",
+      "version_status": "VERIFIED_ARTIFACT_DIGEST",
+      "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+      "artifact": {
+        "path": "/home/user/.local/share/llama-models/jan/qwen2.5-0.5b-pollard-iq4xs.gguf",
+        "sha256": "bf38dd3d9912b1083c656698676ff8f4b95f0446a03d3ebc69c39256208410dd",
+        "bytes": 368562944,
+        "blob_name_digest": null,
+        "digest_matches_blob_name": null,
+        "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+      },
+      "checked_at": "2026-12-12T00:00:00.000Z",
+      "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+      "evidence_file": "evidence/llama-local-qwen2.5-0.5b-pollard-iq4xs.identity.json"
+    },
+    {
+      "ref": "llama-local/qwen3-0.6b-q8_0",
+      "provider": "llama-local",
+      "model_id": "qwen3-0.6b-q8_0",
+      "alias": {
+        "config_key": "qwen3-0.6b-q8_0",
+        "config_modelID": "qwen3-0.6b-q8_0",
+        "runtime_model_id": "qwen3-0.6b-q8_0",
+        "profile": "qwen3-0.6b-q8_0"
+      },
+      "display_name": "Qwen3 0.6B Q8_0 (local, Jan)",
+      "context_limit": 4096,
+      "output_limit": 768,
+      "tool_calling_declared": true,
+      "input_modalities": [
+        "text"
+      ],
+      "cost_status": "FREE",
+      "cost_source": "local-provider-config:local-runtime",
+      "version": "sha256-9465e63a22add535",
+      "version_status": "VERIFIED_ARTIFACT_DIGEST",
+      "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+      "artifact": {
+        "path": "/home/user/.local/share/llama-models/jan/qwen3-0.6b-q8_0.gguf",
+        "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "bytes": 639446688,
+        "blob_name_digest": null,
+        "digest_matches_blob_name": null,
+        "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+      },
+      "checked_at": "2026-12-12T00:00:00.000Z",
+      "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+      "evidence_file": "evidence/llama-local-qwen3-0.6b-q8_0.identity.json"
+    },
+    {
+      "ref": "llama-local/qwen3-1.7b",
+      "provider": "llama-local",
+      "model_id": "qwen3-1.7b",
+      "alias": {
+        "config_key": "qwen3-1.7b",
+        "config_modelID": "qwen3:1.7b",
+        "runtime_model_id": "qwen3:1.7b",
+        "profile": "qwen3"
+      },
+      "display_name": "Qwen3 1.7B (local)",
+      "context_limit": 4096,
+      "output_limit": 768,
+      "tool_calling_declared": true,
+      "input_modalities": [
+        "text"
+      ],
+      "cost_status": "FREE",
+      "cost_source": "local-provider-config:local-runtime",
+      "version": "sha256-3d0b790534fe4b79",
+      "version_status": "VERIFIED_ARTIFACT_DIGEST",
+      "classification": "IMMUTABLE_IDENTITY_VERIFIED",
+      "artifact": {
+        "path": "/home/user/.local/share/ollama-models/blobs/sha256-3d0b790534fe4b79525fc3692950408dca41171676ed7e21db57af5c65ef6ab6",
+        "sha256": "3d0b790534fe4b79525fc3692950408dca41171676ed7e21db57af5c65ef6ab6",
+        "bytes": 1359279776,
+        "blob_name_digest": "3d0b790534fe4b79525fc3692950408dca41171676ed7e21db57af5c65ef6ab6",
+        "digest_matches_blob_name": true,
+        "runtime_version_note": "llama-server runtime version is tracked separately and never used as model version"
+      },
+      "checked_at": "2026-12-12T00:00:00.000Z",
+      "version_basis": "recomputed sha256 over artifact file (immutable artifact revision; not an upstream release version)",
+      "evidence_file": "evidence/llama-local-qwen3-1.7b.identity.json"
+    }
+  ]
+}

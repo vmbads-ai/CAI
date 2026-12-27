@@ -1,0 +1,14 @@
+{
+  "schema": "cai-plugin-pin-v1",
+  "plugin": "vendor-model-fallback",
+  "distribution": "PolyForm-Noncommercial-1.0.0",
+  "core_version": "ws642b-1",
+  "shared_core_enabled_default": false,
+  "note": "Live plugin copy must match these sha256 before sharedCore is enabled. Updating any file requires updating this pin in the same commit; mismatch is fail-closed drift, never auto-sync. Ethan confirmed the plugin is self-written; it uses only Node.js built-ins and is licensed with CAI under PolyForm Noncommercial 1.0.0; commercial use requires prior written permission from Ethan (see root LICENSE).",
+  "files": {
+    "index.js": "a37af1d0c02fedba1a2c555c9f8de3e9211b13066cd3319072d66dbe56cb093a",
+    "fallback-chain.json": "25189c1ebf0605ab162cb491f779c8530013f57956046876137b4a29e1611c4f",
+    "shared-model-core.mjs": "22b97f2ea33bc1d506cbf057024a1231b3bb1aa9452f379dcb1fc16d42e9d264",
+    "shared-snapshot.json": "f41ba76c230d71785732e1050bb379d2c679efa1d0277d107708fb755677242c"
+  }
+}

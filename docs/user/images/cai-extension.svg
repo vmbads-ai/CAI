@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="220" viewBox="0 0 720 220" role="img" aria-label="Minh họa cài tiện ích CAI: mở trang tiện ích, bật chế độ nhà phát triển, tải thư mục, ghim biểu tượng, bấm gọi CAI">
+<rect width="720" height="220" fill="#ffffff"/>
+<g font-family="system-ui,sans-serif" font-size="15" fill="#1a1a1a" text-anchor="middle">
+<circle cx="80" cy="70" r="34" fill="#e6f4ee"/><text x="80" y="76" font-size="22">1</text>
+<text x="80" y="130">Mở trang</text><text x="80" y="150">tiện ích</text>
+<circle cx="220" cy="70" r="34" fill="#e6f4ee"/><text x="220" y="76" font-size="22">2</text>
+<text x="220" y="130">Bật chế độ</text><text x="220" y="150">nhà phát triển</text>
+<circle cx="360" cy="70" r="34" fill="#e6f4ee"/><text x="360" y="76" font-size="22">3</text>
+<text x="360" y="130">Tải thư mục</text><text x="360" y="150">cai-browser-extension</text>
+<circle cx="500" cy="70" r="34" fill="#e6f4ee"/><text x="500" y="76" font-size="22">4</text>
+<text x="500" y="130">Ghim biểu tượng</text><text x="500" y="150">Ê CAI</text>
+<circle cx="640" cy="70" r="34" fill="#0b6e4f"/><text x="640" y="76" font-size="22" fill="#ffffff">5</text>
+<text x="640" y="130">Bấm gọi CAI</text><text x="640" y="150">mở trang Bắt đầu</text>
+<path d="M118 70h64M258 70h64M398 70h64M538 70h64" stroke="#0b6e4f" stroke-width="3"/>
+<text x="360" y="200">Không đọc trang web, không đọc cookie, chỉ mở CAI trên máy của bạn.</text>
+</g></svg>

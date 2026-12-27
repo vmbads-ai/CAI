@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+# CAI -> agy narrow bridge. Runs as user mee via sudoers; never reads tokens/keyring directly.
+import argparse, hashlib, json, os, pwd, re, subprocess, sys, time
+from pathlib import Path
+
+ROOT = Path('/home/user/linux-setup')
+INBOX = ROOT / '.cai-agy' / 'inbox'
+TELEMETRY = ROOT / '.cai-agy' / 'telemetry.jsonl'
+AGY = '/home/user/.local/bin/agy'
+MODELS = {
+ 'gemini-helium-high','gemini-helium-xhigh','gemini-helium-medium','gemini-helium-low',
+ 'gemini-4-hydrogen-high','gemini-4-hydrogen-xhigh','gemini-4-hydrogen-medium','gemini-4-hydrogen-low'}
+MAX_PACKET = 16384
+MAX_OUTPUT = 65536
+SECRET_RE = re.compile(r'(BEGIN [A-Z ]*PRIVATE KEY|api[_-]?key\s*[:=]|access[_-]?token\s*[:=]|password\s*[:=])', re.I)
+
+def fail(msg, code=2):
+    print(f'cai-agy: {msg}', file=sys.stderr); raise SystemExit(code)
+
+p = argparse.ArgumentParser()
+p.add_argument('--model', required=True)
+p.add_argument('--packet', required=True)
+p.add_argument('--task-id', required=True)
+p.add_argument('--timeout', type=int, default=300)
+a = p.parse_args()
+
+if a.model not in MODELS: fail('model not allowlisted')
+if not re.fullmatch(r'[A-Za-z0-9._-]{1,64}', a.task_id): fail('bad task-id')
+if not (30 <= a.timeout <= 600): fail('timeout must be 30..600')
+packet = Path(a.packet)
+if packet.is_symlink() or not packet.is_file(): fail('packet must be regular non-symlink file')
+real = packet.resolve()
+if INBOX.resolve() not in real.parents: fail('packet outside inbox')
+data = real.read_bytes()
+if not data or len(data) > MAX_PACKET: fail('packet size must be 1..16384 bytes')
+try: text = data.decode('utf-8')
+except UnicodeDecodeError: fail('packet must be utf-8')
+if SECRET_RE.search(text): fail('packet looks like it contains a secret')
+
+guard = ('CAI packet. Plan/read-only: do not edit files, do not read secrets/tokens/keyring, '
+         'do not use paid services. Answer concisely with evidence/pass-fail.\n---\n')
+mee = pwd.getpwnam('mee')
+env = {'HOME':'/home/user','USER':'mee','LOGNAME':'mee',
+       'PATH':'/home/user/.local/bin:/usr/local/bin:/usr/bin:/bin','LANG':'C.UTF-8'}
+runtime = f'/run/user/{mee.pw_uid}'
+if os.path.isdir(runtime):
+    env['XDG_RUNTIME_DIR'] = runtime
+    if os.path.exists(runtime + '/bus'):
+        env['DBUS_SESSION_BUS_ADDRESS'] = 'unix:path=' + runtime + '/bus'
+cmd = [AGY, '-p', guard + text, '--model', a.model, '--mode', 'plan', '--sandbox',
+       '--print-timeout', f'{a.timeout}s', '--output-format', 'text']
+start = time.time(); exit_code = 124; out = b''; err = b''
+try:
+    r = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       timeout=a.timeout + 15)
+    exit_code, out, err = r.returncode, r.stdout, r.stderr
+except subprocess.TimeoutExpired as e:
+    out, err = e.stdout or b'', e.stderr or b''
+truncated = len(out) > MAX_OUTPUT
+sys.stdout.buffer.write(out[:MAX_OUTPUT])
+if err: sys.stderr.buffer.write(err[:4096])
+try:
+    TELEMETRY.parent.mkdir(parents=True, exist_ok=True)
+    rec = {'ts': int(start), 'task_id': a.task_id, 'model': a.model,
+           'packet_sha256': hashlib.sha256(data).hexdigest(), 'packet_bytes': len(data),
+           'duration_s': round(time.time() - start, 3), 'exit': exit_code,
+           'output_sha256': hashlib.sha256(out).hexdigest(), 'output_bytes': len(out),
+           'truncated': truncated}
+    with TELEMETRY.open('a') as f: f.write(json.dumps(rec, separators=(',', ':')) + '\n')
+except OSError:
+    pass
+raise SystemExit(exit_code)

@@ -1,0 +1,71 @@
+--- a/index.js
++++ b/index.js
+@@ -2681,11 +2681,11 @@
+         // WO-FALLBACK-REFRESH-RETRY-OFFLINE-LOCAL-01: local chỉ khi offline/network-down.
+         const offlineNow = isNetworkDownRecently();
+         const preferLocal = preferLocalBase && (isLocalLlamaKey(currentKey) || offlineNow) && netTransientCode !== "NETWORK_TRANSIENT";
+-        let pick = pickNext(sessionID, currentKey, { preferBig, preferLocal, estimatedTokens: rec.estimatedTokens || 0 });
++        let pick = pickNext(sessionID, currentKey, { preferBig, preferLocal, estimatedTokens: recTokens });
+         let next = pick.model;
+         // Online exhausted -> refresh providers + thử online đúng 1 lần (bounded).
+         if (!next && refreshOnlineOnce(sessionID)) {
+-          pick = pickNext(sessionID, currentKey, { preferBig, preferLocal: false, estimatedTokens: rec.estimatedTokens || 0 });
++          pick = pickNext(sessionID, currentKey, { preferBig, preferLocal: false, estimatedTokens: recTokens });
+           next = pick.model;
+         }
+         // Local chỉ khi offline/network-down (hoặc đã ở local), và context phải fits.
+@@ -2983,24 +2983,36 @@
+       // Hook "context" chỉ sửa bản sao đi ra (không đụng lịch sử đã lưu);
+       // chỉ nén khối kết quả tool; user prompt cuối + system instructions không chạm.
+       // Fail-open: mọi lỗi -> giữ nguyên ngữ cảnh gốc, không treo luồng chat.
+-      if (config.embedding.enabled) {
+-        try {
+-          register(await ctx.session.hook("context", async (event) => {
+-            try {
+-              const msgs = event?.messages;
+-              if (!Array.isArray(msgs) || msgs.length === 0) return;
+-              if (estimateMessagesTokens(msgs) <= config.embedding.triggerTokens) return; // fast path
+-              const query = lastUserTextOf(msgs);
+-              if (!query) return;
+-              const r = await compactMessagesWithEmbedding(msgs, query, config.embedding);
+-              if (r) {
+-                const sid = sessionIdOf(event) ?? "?";
+-                log(`embed-compact session ${sid}: est ${r.before} -> ${r.after} token (${r.compressed} khối tool nén qua ${EMBED_BASE})`);
+-              }
+-            } catch (error) { log(`embed-compact fail-open: ${error?.message ?? error}`); }
+-          }));
+-        } catch (error) { log(`embed context hook unavailable: ${error?.message ?? error}`); }
+-      }
++      // WS671: always measure the real outbound context, even when the
++      // embedding compactor is disabled. The measurement is what failover
++      // uses to decide whether a candidate model can hold the request.
++      try {
++        register(await ctx.session.hook("context", async (event) => {
++          try {
++            const msgs = event?.messages;
++            if (!Array.isArray(msgs) || msgs.length === 0) return;
++            const sid = sessionIdOf(event);
++            const before = estimateMessagesTokens(msgs);
++            if (sid) {
++              const rec = lastPrompt.get(sid);
++              if (rec) rec.contextTokens = before;
++              else lastPrompt.set(sid, { text: "", files: [], estimatedTokens: before, contextTokens: before, summary: "" });
++            }
++            if (!config.embedding.enabled) return;
++            if (before <= config.embedding.triggerTokens) return; // fast path
++            const query = lastUserTextOf(msgs);
++            if (!query) return;
++            const r = await compactMessagesWithEmbedding(msgs, query, config.embedding);
++            if (sid) {
++              const rec = lastPrompt.get(sid);
++              if (rec) rec.contextTokens = estimateMessagesTokens(msgs);
++            }
++            if (r) {
++              log(`embed-compact session ${sid ?? "?"}: est ${r.before} -> ${r.after} token (${r.compressed} khối tool nén qua ${EMBED_BASE})`);
++            }
++          } catch (error) { log(`context accounting/embed-compact fail-open: ${error?.message ?? error}`); }
++        }));
++      } catch (error) { log(`context hook unavailable: ${error?.message ?? error}`); }
+ 
+       // Tool tracking for replay-safety gate + secret restore on tool args.
+       if (typeof ctx.tool?.hook === "function") {

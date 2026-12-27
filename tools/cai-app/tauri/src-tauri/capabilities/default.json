@@ -1,0 +1,1 @@
+{"$schema":"../gen/schemas/desktop-schema.json","description":"Trang giao dien CAI khong duoc cap quyen IPC nao vao vo app.","identifier":"default","permissions":[],"windows":["main"]}

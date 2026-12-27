@@ -1,0 +1,127 @@
+{
+  "schema": "cai-shared-snapshot-v1",
+  "core_version": "ws642b-1",
+  "generated_by": "ws642b buildSharedSnapshot",
+  "routes": {
+    "heavy": {
+      "refs": [
+        "opencode/demo-coder-free"
+      ],
+      "requirements": {
+        "task_type": "CODING",
+        "context_required": 64000,
+        "required_capabilities": [
+          "read",
+          "write",
+          "test"
+        ]
+      }
+    },
+    "light": {
+      "refs": [
+        "opencode/demo-coder-free"
+      ],
+      "requirements": {
+        "task_type": "TESTING",
+        "context_required": 64000,
+        "required_capabilities": [
+          "read",
+          "test"
+        ]
+      }
+    }
+  },
+  "pins": [
+    {
+      "ref": "opencode/demo-coder-free",
+      "provider": "opencode",
+      "model_id": "demo-coder-free",
+      "model_version": "1.0.0",
+      "fingerprint": "53b76698db24f8dbf42a76e60d8c8705056457e324b07bb87a42845fdf318c29"
+    },
+    {
+      "ref": "opencode/demo-tester-free",
+      "provider": "opencode",
+      "model_id": "demo-tester-free",
+      "model_version": "1.1.0",
+      "fingerprint": "c6265b08eb6628b816ba51587b2f18a8a3a1314f79d0ad7f69ae6df149fd5ba1"
+    },
+    {
+      "ref": "opencode/demo-paid",
+      "provider": "opencode",
+      "model_id": "demo-paid",
+      "model_version": "3.0.0",
+      "fingerprint": "30054102f09c5d61a9dcd215894f2f3cba3c0f79428af1f2e8e887efd058b7ce"
+    }
+  ],
+  "entries": [
+    {
+      "provider": "opencode",
+      "model_id": "demo-coder-free",
+      "model_version": "1.0.0",
+      "status": "AVAILABLE",
+      "cost": "FREE",
+      "context_limit": 128000,
+      "capabilities": [
+        {
+          "name": "read",
+          "verified": true
+        },
+        {
+          "name": "write",
+          "verified": true
+        },
+        {
+          "name": "test",
+          "verified": true
+        }
+      ],
+      "key": "opencode/demo-coder-free@1.0.0",
+      "fingerprint": "53b76698db24f8dbf42a76e60d8c8705056457e324b07bb87a42845fdf318c29"
+    },
+    {
+      "provider": "opencode",
+      "model_id": "demo-tester-free",
+      "model_version": "1.1.0",
+      "status": "AVAILABLE",
+      "cost": "FREE",
+      "context_limit": 32000,
+      "capabilities": [
+        {
+          "name": "read",
+          "verified": true
+        },
+        {
+          "name": "test",
+          "verified": true
+        }
+      ],
+      "key": "opencode/demo-tester-free@1.1.0",
+      "fingerprint": "c6265b08eb6628b816ba51587b2f18a8a3a1314f79d0ad7f69ae6df149fd5ba1"
+    },
+    {
+      "provider": "opencode",
+      "model_id": "demo-paid",
+      "model_version": "3.0.0",
+      "status": "AVAILABLE",
+      "cost": "PAID",
+      "context_limit": 1000000,
+      "capabilities": [
+        {
+          "name": "read",
+          "verified": true
+        },
+        {
+          "name": "write",
+          "verified": true
+        },
+        {
+          "name": "test",
+          "verified": true
+        }
+      ],
+      "key": "opencode/demo-paid@3.0.0",
+      "fingerprint": "30054102f09c5d61a9dcd215894f2f3cba3c0f79428af1f2e8e887efd058b7ce"
+    }
+  ]
+}

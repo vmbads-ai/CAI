@@ -1,0 +1,47 @@
+{
+  "schema": "cai-hosted-free-benchmark-plan-v1",
+  "created_at": "2026-12-12",
+  "blocked_by": "OpenRouter free-models-per-day shared quota exhausted on 2026-12-12 (WS662 consumed it); rerun when pool refills",
+  "principles": [
+    "one allowlisted ref per run in isolated profile",
+    "sequential only",
+    "timeout always FAIL",
+    "stop on quota/429 for that provider pool, move to next provider",
+    "no paid fallback ever"
+  ],
+  "phases": [
+    {
+      "phase": 1,
+      "name": "screening READ+PLAN",
+      "models": [
+        "google/gemma-4-31b-it:free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "liquid/lfm-3-1.7b:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "kilo/meta/muse-ember-1.1:free"
+      ],
+      "tasks_per_model": 10,
+      "timeout_s": 180
+    },
+    {
+      "phase": 2,
+      "name": "CODING+REPAIR for top-2 by screening",
+      "tasks_per_model": 10,
+      "timeout_s": 300,
+      "rule": "only models with >=6/10 clean screening advance"
+    },
+    {
+      "phase": 3,
+      "name": "registry refresh",
+      "rule": "promote capabilities only from clean passes with identity token + evidence hash recorded; bump evidence_at"
+    }
+  ],
+  "stop_conditions": [
+    "429/free quota exhausted for the provider pool",
+    "any switch outside allowlist",
+    "provider error on 3 consecutive runs"
+  ],
+  "estimated_runs": 90
+}

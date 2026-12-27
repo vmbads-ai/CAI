@@ -1,0 +1,29 @@
+{
+  "task_id": "SAMPLE-001",
+  "title": "Summarize the local MVP handoff",
+  "description": "Read the local MVP handoff and produce a short summary",
+  "kind": "documentation",
+  "task_class": "LIGHT",
+  "work_package": "LOCAL-MVP",
+  "priority": "P2",
+  "assigned_to": "AUTO",
+  "dependencies": [],
+  "required_capabilities": [],
+  "required_tools": [],
+  "required_model_capabilities": [],
+  "resource_requirements": {
+    "ram_mb": 0,
+    "cpu_cores": 0,
+    "disk_mb": 0
+  },
+  "estimated_duration_min": 5,
+  "estimated_duration_max": 30,
+  "acceptance_criteria": "A short summary is recorded as task evidence in a future step",
+  "source": "local-task-sample",
+  "request_id": "req-sample-001",
+  "idempotency_key": "idem-sample-001",
+  "approval_ref": "owner-bundle-2026-12-23",
+  "file_ownership": [
+    "docs/LOCAL-MVP-HANDOFF.md"
+  ]
+}
