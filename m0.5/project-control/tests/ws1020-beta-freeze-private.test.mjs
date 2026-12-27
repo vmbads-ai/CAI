@@ -106,7 +106,15 @@ test('WS1020 secret that: huy dong goi; canary gia va email gia khong chan', asy
 
 test('WS1020 cay that: phan chia se quet sach, loai dung file rieng tu neu co', async () => {
   const { scanShareableFiles } = await import(path.join(ROOT, 'scripts/cai-beta-freeze.mjs'));
-  const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+  // Cay giai nen goi beta khong co .git: liet ke file tren dia thay git.
+  let tracked;
+  try {
+    tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+  } catch {
+    const walk = (b = '') => fs.readdirSync(path.join(ROOT, b), { withFileTypes: true })
+      .flatMap((e) => (e.isDirectory() ? walk(path.join(b, e.name)) : [path.join(b, e.name)]));
+    tracked = walk();
+  }
   const included = tracked.filter((f) => !isPrivateOnlyPath(f));
   assert.deepEqual(scanShareableFiles(ROOT, included), []);
   const excluded = tracked.filter((f) => isPrivateOnlyPath(f));
