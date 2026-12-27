@@ -209,6 +209,18 @@ export function buildBwrapArgs(input = {}) {
   return { ok: true, args, policy, command: resolved.command, commandKind: resolved.kind, systemBinds: SYSTEM_RUNTIME_BINDS, env: sandboxEnv };
 }
 
+// WS961 P1: bwrap --version chay duoc trong container/root nhung tao
+// namespace bi chan, loi goc bi nuot thanh assert chung chung o smoke.
+// Probe chay that mot lenh nho trong sandbox, tra nguyen dong loi goc.
+export function probeSandboxUsable(input = {}) {
+  const r = runSandboxedCommand({ ...input, command: input.command || 'node',
+    commandArgs: input.commandArgs || ['--version'], timeoutMs: input.timeoutMs || 15000 });
+  if (r.ok) return { ok: true };
+  const detail = String(r.stderr || r.detail || r.error || r.reason || 'không rõ nguyên nhân')
+    .trim().split('\n').filter(Boolean).slice(-2).join(' ') || 'không rõ nguyên nhân';
+  return { ok: false, reason: r.reason || 'SANDBOX_UNUSABLE', status: r.status ?? null, detail };
+}
+
 export function runSandboxedCommand(input = {}) {
   const bwrapPath = input.bwrapPath || 'bwrap';
   const avail = assertBwrapAvailable(bwrapPath);

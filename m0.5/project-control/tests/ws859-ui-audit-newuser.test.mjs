@@ -87,7 +87,7 @@ test('ws859: viec thuong noi ro dien tap + cuon toi tien do, Toi bi ket mot hand
   const started = drillAction(createDrill(), { type: 'start', task: 'Cài phần mềm này giúp tôi' });
   assert.match(started.notice, /việc mẫu \(làm thử trên máy, không sửa máy thật, không tốn lượt miễn phí\)/);
   const stuck = drillAction(createDrill(), { type: 'stuck', screen: 'bat-dau' });
-  assert.equal(stuck.notice, 'Đã soạn xong. Không có mật khẩu. Gửi cho người hỗ trợ.');
+  assert.match(stuck.notice, /Đã soạn xong gói Cần giúp đỡ.*Bạn thử trước:/); // WS961 goi day du hon
   assert.ok(!stuck.notice.includes('đừng tắt máy'));
   assert.equal(stuck.report.secretsIncluded, false);
 });

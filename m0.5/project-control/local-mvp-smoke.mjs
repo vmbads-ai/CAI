@@ -17,6 +17,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { runCoordinatorCycleWithModelAdapter } from './coordinator-model-executor.mjs';
+import { probeSandboxUsable } from './sandbox-profile.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const WRITABLE = '/tmp/cai-mvp-sandbox-test';
@@ -62,6 +63,15 @@ async function main() {
   const callsPath = path.join(WRITABLE, `ws571-calls-${process.pid}-${Date.now()}.txt`);
   try {
     fs.mkdirSync(WRITABLE, { recursive: true });
+    // WS961 P1: kiem sandbox dung duoc that truoc, loi thi bao nguyen
+    // nhan goc (root/container thieu quyen namespace...) thay vi assert
+    // chung chung o buoc sau.
+    const probe = probeSandboxUsable({ sourceDir: ROOT, writableDir: WRITABLE });
+    if (!probe.ok) {
+      throw new Error(`sandbox chưa dùng được trên máy này (${probe.reason}): ${probe.detail} `
+        + 'Thường gặp khi chạy bằng root hoặc trong container thiếu quyền tạo vùng cách ly; '
+        + 'bạn chạy lại bằng người dùng thường, hoặc cấp quyền tạo namespace cho container rồi thử lại.');
+    }
     const fake = writeFake(dir);
     const baseArgs = {
       machine: 'MACBOX',
@@ -98,8 +108,9 @@ async function main() {
       intentAuditDir: path.join(dir, 'audit-happy'),
       authorizeDispatch: async () => ({ decision: 'ALLOW', reason: 'SMOKE_ALLOW' }),
     });
+    assert.equal(r1.results[0].action, 'DONE',
+      `việc mẫu trong sandbox chưa xong, kết quả gốc: ${JSON.stringify(r1.results[0]).slice(0, 600)}`);
     assert.equal(fs.readFileSync(callsPath, 'utf8'), 'x');
-    assert.equal(r1.results[0].action, 'DONE');
     const done = readTask(ledger, 'T1');
     assert.equal(done.state, 'DONE_VERIFIED');
     assert.equal(done.evidence.length, 1);

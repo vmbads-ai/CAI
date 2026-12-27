@@ -12,9 +12,10 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-27 07:35 +07 (Asia/Ho_Chi_Minh)
-- Master: `0e96be6fa` (Merge pull request #160 from vmbads-ai/cai/ws959-repo-cleanup)
+- Ảnh chụp lúc: 2026-12-27 08:08 +07 (Asia/Ho_Chi_Minh)
+- Master: `58aac9ac1` (Merge pull request #161 from vmbads-ai/cai/ws960-catalog-client)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
+  - `cai/ws960-catalog-client d73b4bcd7`
   - `cai/ws959-repo-cleanup 36c3f49e5`
   - `cai/ws958-bundle-ready 8162a9b0f`
   - `cai/ws955-bundle-ready 931835df8`
@@ -26,7 +27,6 @@
   - `cai/ws951-nominatim-place 5c5f9c14e`
   - `cai/ws950-wikipedia-lookup 862d3be64`
   - `cai/ws949-ai-horde-anonymous e1b35defe`
-  - `cai/ws948-pollinations-image 80a54f648`
 <!-- CAI-HANDOFF-DYNAMIC:END -->
 
 ## 1. CAI là gì, phạm vi bản hiện tại
@@ -140,8 +140,12 @@
 
 ## 7. Hàng đợi việc còn mở (tại ảnh chụp)
 
-Đã merge gần nhất: PR #159 (gói gom WS942–WS957) và PR #160 (WS959
-dọn repo 2363 → 958 file, chỉ giữ cần thiết) — master `0e96be6fa`.
+Đã merge gần nhất: PR #161 (WS960 danh mục dịch vụ) trên master
+`58aac9ac1`. WS961 (2026-12-27) sửa 9 mục P1 beta: thiếu OpenCode/npm
+giữ nguyên nhân gốc, smoke sandbox báo lỗi gốc root/container,
+--help không mở máy chủ, nút Cần giúp đỡ + gói báo lỗi đầy đủ,
+kill -9 không mất tiến độ im lặng, sắp xếp file kiểm quyền trước +
+báo sao lưu đúng thật, tài liệu lần đầu khớp gói nén cai-slim.
 GitHub Actions hết hạn mức miễn phí nên các PR gần đây merge sau kiểm
 tra thay thế trên máy Owner (bản sao sạch đúng head, Node 18/26
 test:mvp + test đích + quét secret). `gh` đã đăng nhập sẵn trên máy

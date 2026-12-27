@@ -146,7 +146,7 @@ function writeHistory(dir, entries, repoRoot) {
   } catch (e) {
     try { fs.rmSync(tmp, { force: true }); } catch { /* ignore */ }
     return { ok: false, reason: e.code === 'EACCES' || e.code === 'EPERM' ? 'HISTORY_NOT_WRITABLE' : 'HISTORY_WRITE_FAILED',
-      notice: 'CAI chưa lưu được lịch sử trên máy này. Kết quả vẫn hiện ở trên; bạn bấm Tôi bị kẹt để CAI chỉ cách sửa.' };
+      notice: 'CAI chưa lưu được lịch sử trên máy này. Kết quả vẫn hiện ở trên; bạn bấm Cần giúp đỡ để CAI chỉ cách sửa.' };
   }
 }
 
@@ -263,7 +263,7 @@ export async function runFreeTask({
   }
   return finish({ status: 'failed', attempts,
     evidence: { sha256: lastVerify.sha256, checks: lastVerify.checks },
-    notice: 'Model miễn phí đã trả lời nhưng kiểm chứng chưa đạt nên CAI không nhận kết quả này. Bạn viết rõ hơn rồi giao lại, hoặc bấm Tôi bị kẹt.' });
+    notice: 'Model miễn phí đã trả lời nhưng kiểm chứng chưa đạt nên CAI không nhận kết quả này. Bạn viết rõ hơn rồi giao lại, hoặc bấm Cần giúp đỡ.' });
 }
 
 if (process.argv[1] && process.argv[1].endsWith('product-free-task.mjs')) {

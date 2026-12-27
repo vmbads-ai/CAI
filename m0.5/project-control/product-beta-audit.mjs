@@ -98,18 +98,21 @@ export const PLAIN_ERRORS = [
   ['disk', 'ENOSPC no space left on device'],
   ['no-git', 'git: command not found'],
   ['no-opencode', 'opencode: command not found'],
+  ['no-npm', 'npm: command not found'],
   ['permission', 'EACCES permission denied'],
 ];
 export function plainErrorNotice(raw = '') {
   const m = String(raw).toLowerCase();
   if (/enospc|no space/.test(m)) return { status: 'failed', paidFallback: false,
-    notice: 'Máy đã hết chỗ trống nên CAI dừng an toàn, không xóa gì của bạn. Bạn dọn bớt file lớn hoặc bấm Tôi bị kẹt để CAI chỉ chỗ dọn an toàn.' };
+    notice: 'Máy đã hết chỗ trống nên CAI dừng an toàn, không xóa gì của bạn. Bạn dọn bớt file lớn hoặc bấm Cần giúp đỡ để CAI chỉ chỗ dọn an toàn.' };
   if (/git.*not found|no git/.test(m)) return { status: 'failed', paidFallback: false,
     notice: 'Máy chưa có Git (công cụ tải bản sao CAI). CAI sẽ chỉ bạn cài Git một lần bằng hình minh họa, hoặc dùng bản tải dự phòng.' };
-  if (/opencode.*not found|no opencode/.test(m)) return { status: 'failed', paidFallback: false,
-    notice: 'Máy chưa có OpenCode. Bạn cài OpenCode chính thức trước, CAI sẽ hướng dẫn từng bước có hình minh họa.' };
+  if (/opencode/.test(m) && /(not found|enoent|không tìm thấy|đáng tin|chưa cài)/.test(m)) return { status: 'failed', paidFallback: false, reason: 'OPENCODE_MISSING',
+    notice: 'Máy chưa có OpenCode đáng tin. Bạn cài OpenCode chính thức trước, CAI sẽ hướng dẫn từng bước có hình minh họa; CAI không chuyển sang model trả tiền.' };
+  if (/\bnpm\b/.test(m) && /(not found|enoent|command not found)/.test(m)) return { status: 'failed', paidFallback: false, reason: 'NPM_MISSING',
+    notice: 'Máy chưa có npm (công cụ đi kèm Node.js). Bạn cài Node.js bản LTS từ nodejs.org, npm đi kèm sẵn, rồi đóng mở lại cửa sổ lệnh và thử lại.' };
   if (/eacces|permission denied/.test(m)) return { status: 'failed', paidFallback: false,
-    notice: 'CAI chưa được phép ghi vào thư mục này nên đã dừng, không sửa gì. Bạn chọn thư mục CAI của mình hoặc bấm Tôi bị kẹt.' };
+    notice: 'CAI chưa được phép ghi vào thư mục này nên đã dừng, không sửa gì. Bạn chọn thư mục CAI của mình hoặc bấm Cần giúp đỡ.' };
   if (/enotfound|network|econnrefused|offline/.test(m)) return { status: 'failed', paidFallback: false,
     notice: 'Mạng đang không ổn nên việc tạm dừng và đã được lưu. Có mạng lại CAI làm tiếp, không làm trùng, không mất việc.' };
   return classifySampleFailure(raw);

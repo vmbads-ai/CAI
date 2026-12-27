@@ -26,7 +26,7 @@ const plain = {
   GIT_MISSING: 'Máy chưa có Git (công cụ tải bản sao CAI). Cài Git một lần theo minh họa rồi thử lại.',
 };
 export function plainLifecycleError(code) {
-  return plain[code] ?? 'Có lỗi khi cài/cập nhật. Dữ liệu của bạn vẫn nguyên; bấm “Tôi bị kẹt” để xem cách sửa.';
+  return plain[code] ?? 'Có lỗi khi cài/cập nhật. Dữ liệu của bạn vẫn nguyên; bấm “Cần giúp đỡ” để xem cách sửa.';
 }
 
 // WS841 P1: duong dan theo platform THAT, khong ghim linux. Windows dung

@@ -121,6 +121,14 @@ export function organizePlan(rootDir, { repoRoot = '' } = {}) {
   }
   const moves = []; const blocked = []; const skipped = [];
   const plannedDest = new Set();
+  // WS961 P1: xem truoc phai kiem quyen ghi truoc khi nguoi dung xac
+  // nhan, khong de den luc chay moi loi. Bit quyen + access that.
+  let rootWritable = true;
+  try {
+    const rst = fs.statSync(root);
+    if ((rst.mode & 0o222) === 0) rootWritable = false;
+    fs.accessSync(root, fs.constants.W_OK);
+  } catch { rootWritable = false; }
   let names = [];
   try { names = fs.readdirSync(root).sort(); } catch {
     return { ok: false, reason: 'DIR_UNREADABLE', notice: 'CAI chưa đọc được thư mục này. Bạn kiểm tra quyền đọc giúp CAI.', moves, blocked, skipped };
@@ -139,6 +147,10 @@ export function organizePlan(rootDir, { repoRoot = '' } = {}) {
     if (SECRET_NAME_RE.test(name) || name.startsWith('.') || hasSecret(name)) {
       // WS855: ten file chua canary/secret thi che ten trong bao cao.
       blocked.push({ name: redactDiagnostics(name), reason: 'SECRET_FILE_BLOCKED', why: 'file ẩn hoặc chứa mật khẩu/chìa khóa, CAI không đọc, không di chuyển' });
+      continue;
+    }
+    if ((lst.mode & 0o444) === 0) {
+      blocked.push({ name, reason: 'PERMISSION_DENIED', why: 'file chưa cho phép đọc nên CAI không sao lưu/di chuyển được, để nguyên' });
       continue;
     }
     const guard = guardPath({ allowedRoot: root, targetPath: name });
@@ -169,6 +181,10 @@ export function organizePlan(rootDir, { repoRoot = '' } = {}) {
       size: lst.size, renamed: destName !== name,
       plain: `${name} → ${category}/${month}/${destName}${destName !== name ? ' (trùng tên nên CAI thêm hậu tố, không ghi đè)' : ''}`,
     });
+  }
+  if (!rootWritable) {
+    return { ok: false, reason: 'DIR_NOT_WRITABLE', root, moves, blocked, skipped,
+      notice: 'Thư mục này chưa cho phép ghi nên CAI chưa sắp xếp được, chưa di chuyển file nào. Bạn chọn thư mục của riêng bạn có quyền ghi, hoặc cấp quyền ghi cho thư mục này rồi xem trước lại.' };
   }
   return {
     ok: true, root, moves, blocked, skipped,
@@ -269,8 +285,15 @@ export function executeOrganize(rootDir, { confirmed = false, repoRoot = '', fre
     }
   } catch (e) {
     appendJournal(root, { id, action: 'execute-failed', moved: done.length, error: String(e.message || e).slice(0, 120) });
-    return { ok: false, reason: 'EXECUTE_FAILED', id, moved: done,
-      notice: `CAI gặp lỗi giữa chừng nên đã dừng, ${done.length} file đã di chuyển xong và vẫn còn bản sao lưu. Bạn bấm hoàn tác để đưa mọi thứ về như cũ.` };
+    // WS961 P1: truoc day bao "van con ban sao luu" ca khi chua di
+    // chuyen file nao/sao luu rong. Bao dung so file da sao luu that.
+    let backupFiles = 0;
+    try { backupFiles = fs.readdirSync(backupDir).length; } catch { backupFiles = 0; }
+    const notice = done.length
+      ? `CAI gặp lỗi giữa chừng nên đã dừng. ${done.length} file đã di chuyển xong và có ${backupFiles} bản sao lưu. Bạn bấm Hoàn tác để đưa mọi thứ về như cũ.`
+      : 'CAI gặp lỗi ngay từ đầu nên đã dừng, chưa di chuyển file nào và chưa có bản sao lưu nào. File gốc của bạn giữ nguyên; bạn kiểm tra quyền ghi/chỗ trống rồi thử lại.';
+    return { ok: false, reason: 'EXECUTE_FAILED', id, moved: done, backupFiles,
+      errorCode: String(e.code || e.message || 'EXECUTE_FAILED').slice(0, 80), notice };
   }
   manifest.status = 'done'; manifest.moves = done;
   try { writeJsonAtomic(manifestFile, manifest); } catch {

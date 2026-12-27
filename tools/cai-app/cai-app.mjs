@@ -17,6 +17,19 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
+// WS961 P1: --help truoc day bi coi la lenh open, mo luon may chu.
+if (args.includes('--help') || args.includes('-h') || args[0] === 'help') {
+  console.log([
+    'CAI — cách dùng:',
+    '  cai-app [open] [--background|--no-window] [--no-tray] [--no-update]  Mở CAI',
+    '  cai-app status [--json]     Xem CAI đang chạy chưa',
+    '  cai-app install [--autostart]  Cài biểu tượng CAI (tự mở khi đăng nhập nếu chọn)',
+    '  cai-app uninstall           Gỡ biểu tượng CAI, giữ nguyên dữ liệu của bạn',
+    '  cai-app update [--check]    Kiểm tra hoặc cập nhật CAI',
+    '  cai-app --help              Xem hướng dẫn này, không mở CAI',
+  ].join('\n'));
+  process.exit(0);
+}
 const command = ['open', 'status', 'install', 'uninstall', 'update'].includes(args[0])
   ? args[0] : 'open';
 const has = (flag) => args.includes(flag);

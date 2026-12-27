@@ -36,10 +36,10 @@ test('WS824 chay bo viec mau: ti le kiem chung, can thiep, het quota dung an toa
   assert.equal(blocked.status, 'blocked');
 });
 
-test('WS824 loi binh dan 8 loai + canary secret khong ro', () => {
+test('WS824 loi binh dan 9 loai (WS961 them thieu npm) + canary secret khong ro', () => {
   const plain = plainErrorAudit();
   assert.equal(plain.ok, true, JSON.stringify(plain.cases.filter((c) => !c.ok)));
-  assert.equal(plain.total, 8);
+  assert.equal(plain.total, 9); // WS961: + no-npm
   const canary = secretCanaryAudit();
   assert.equal(canary.ok, true, canary.checks.join('; '));
 });

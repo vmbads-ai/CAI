@@ -46,7 +46,7 @@ export function drillAction(state = createDrill(), action = {}) {
       }
       const r = sampleResult(s.task);
       return { ...s, status: 'done', result: r.text,
-        evidence: { sha256: r.sha256, checks: ['Kết quả có đủ 4 mục', 'Checksum khớp nội dung', 'Không sửa hệ thống thật', 'Không gửi dữ liệu ra ngoài'] },
+        evidence: { sha256: r.sha256, checks: ['Kết quả có đủ 4 mục', 'Dấu kiểm tra khớp nội dung', 'Không sửa hệ thống thật', 'Không gửi dữ liệu ra ngoài'] },
         notice: 'Đã xong. Kết quả và bằng chứng ở ngay dưới, bấm Hoàn tác nếu muốn bỏ kết quả mẫu này.' };
     }
     case 'stop':
@@ -58,7 +58,7 @@ export function drillAction(state = createDrill(), action = {}) {
         notice: 'Đã hoàn tác kết quả mẫu. Máy và dữ liệu của bạn không thay đổi gì.' };
     case 'stuck': {
       const report = stuckReport({ screen: action.screen ?? 'bat-dau', error: action.error ?? '', platform: action.platform ?? '' });
-      return { ...s, notice: 'Đã soạn xong. Không có mật khẩu. Gửi cho người hỗ trợ.', report };
+      return { ...s, notice: `Đã soạn xong gói Cần giúp đỡ, đã che mật khẩu và chìa khóa. Bạn thử trước: ${report.tryFirst[0]} Vẫn lỗi thì gửi nguyên gói này cho người hỗ trợ.`, report };
     }
     case 'quota-sim': {
       if (s.status !== 'running') return { ...s, notice: 'Bắt đầu việc mẫu trước rồi mới diễn tập hết quota được.' };

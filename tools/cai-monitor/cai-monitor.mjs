@@ -969,12 +969,39 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
     }
     if (req.url === '/api/drill') {
       const { createDrill, drillAction } = await loadDrill();
-      if (!drill) drill = createDrill();
+      // WS961 P1: tien do viec mau truoc day chi o bo nho, monitor bi
+      // kill -9/khoi dong lai la ve idle im lang. Nay luu ben canh so
+      // viec do (chi khi co thu muc that/prewarm, test khong ghi home)
+      // va bao ro khi nap lai tien do cu.
+      const drillFile = (resilienceDir || prewarm)
+        ? path.join(await getResDir(), 'viec-mau-tien-do.json') : null;
+      if (!drill) {
+        drill = createDrill();
+        if (drillFile) {
+          try {
+            const saved = JSON.parse(fs.readFileSync(drillFile, 'utf8'));
+            if (saved && typeof saved.status === 'string' && saved.status !== 'idle') {
+              drill = { ...createDrill(), ...saved,
+                notice: `CAI vừa khởi động lại. Tiến độ việc mẫu vẫn ở bước ${saved.step}/${saved.total} (${saved.status === 'done' ? 'đã xong' : 'đang dở'}), không bị đặt lại. ${saved.notice ?? ''}`.trim() };
+            }
+          } catch { /* chua co tien do cu */ }
+        }
+      }
+      const saveDrill = () => {
+        if (!drillFile) return;
+        try {
+          fs.mkdirSync(path.dirname(drillFile), { recursive: true, mode: 0o700 });
+          const tmp = `${drillFile}.${process.pid}.tmp`;
+          fs.writeFileSync(tmp, JSON.stringify(drill), { mode: 0o600 });
+          fs.renameSync(tmp, drillFile);
+        } catch { /* luu tien do la phu, khong chan viec mau */ }
+      };
       if (req.method !== 'POST') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(drill)); return; }
       readBody(req, res, 4096, async (body) => {
         let action = {};
         action = parseJsonObject(body);
         drill = drillAction(drill, action);
+        saveDrill();
         res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(drill));
       });
       return;

@@ -82,7 +82,7 @@ export function contrastRatio(fg, bg) {
 
 export const KEYBOARD_SHORTCUTS = [
   { keys: 'Alt+M', action: 'Bấm để nói (micro)' },
-  { keys: 'Alt+S', action: 'Tôi bị kẹt' },
+  { keys: 'Alt+S', action: 'Cần giúp đỡ' },
   { keys: 'Alt+V', action: 'Việc mẫu model miễn phí' },
   { keys: 'Alt++', action: 'Chữ to hơn' },
   { keys: 'Alt+-', action: 'Chữ nhỏ lại' },

@@ -390,7 +390,7 @@ export async function undoSandboxTuning({ sandboxDir } = {}) {
     checksumVerified: restored, realSystemTouched: false,
     notice: restored && extra.length === 0
       ? 'Đã hoàn tác về nguyên trạng, kiểm tra dấu vân tay nội dung khớp bản sao lưu.'
-      : 'Hoàn tác chưa khớp hoàn toàn; bản sao lưu vẫn còn, bạn bấm Tôi bị kẹt giúp CAI.' };
+      : 'Hoàn tác chưa khớp hoàn toàn; bản sao lưu vẫn còn, bạn bấm Cần giúp đỡ giúp CAI.' };
 }
 
 // ---------- Cai/go phan mem user-local chinh thuc trong thu muc cach ly ----------
@@ -571,7 +571,7 @@ export async function runSupervisedSandboxJob({ sandboxDir, scenario = 'ok', hea
   const notice = safeMode ? recoveryNotice('safe-mode')
     : paused === 'network' ? interruptionNotice('network').notice
     : paused === 'disk-full'
-      ? 'Ổ đĩa đã đầy nên CAI dừng an toàn, việc đã lưu tới bước xong gần nhất. Bạn dọn bớt chỗ trống hoặc bấm Tôi bị kẹt; CAI không xóa file của bạn để lấy chỗ.'
+      ? 'Ổ đĩa đã đầy nên CAI dừng an toàn, việc đã lưu tới bước xong gần nhất. Bạn dọn bớt chỗ trống hoặc bấm Cần giúp đỡ; CAI không xóa file của bạn để lấy chỗ.'
       : doneAll && failures > 0 ? `${RECOVERY_NOTICE} Yêu cầu đã làm tiếp đúng chỗ và xong, bước đã xong không bị làm lại.`
       : 'Việc đã xong và đã kiểm chứng.';
   return {

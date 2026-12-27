@@ -43,7 +43,7 @@ const OS_LABEL = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
 export function firstRunSteps(platform) {
   const os = OS_LABEL[platform] ?? 'máy của bạn';
   const raw = [
-    ['Chào bạn', 'Biết CAI giúp được gì và không tốn tiền.', 'Đọc mục cấp quyền ở đầu trang Bắt đầu này.', 'Bạn thấy ba nút Đồng ý, Chỉ xem không sửa và Thu hồi quyền.', 'Không thấy nút: phóng to cửa sổ hoặc bấm nút Tôi bị kẹt ở cuối trang.'],
+    ['Chào bạn', 'Biết CAI giúp được gì và không tốn tiền.', 'Đọc mục cấp quyền ở đầu trang Bắt đầu này.', 'Bạn thấy ba nút Đồng ý, Chỉ xem không sửa và Thu hồi quyền.', 'Không thấy nút: phóng to cửa sổ hoặc bấm nút Cần giúp đỡ ở cuối trang.'],
     [`Cài OpenCode trên ${os}`, 'OpenCode là nhà để CAI chạy; model free mặc định có sẵn, không cần chìa khóa (key).', 'Tải OpenCode Desktop chính thức đúng hệ máy rồi cài như phần mềm thường.', 'Mở được OpenCode.', 'Máy cảnh báo phần mềm lạ: chỉ tải từ trang chính thức OpenCode, xem hướng dẫn kèm theo.'],
     ['Mở OpenCode', 'Chuẩn bị dán câu lệnh lấy CAI.', 'Mở OpenCode Desktop.', 'Thấy ô gõ câu lệnh.', 'Không mở được: khởi động lại máy một lần rồi mở lại; vẫn lỗi thì xem mục Tìm trợ giúp trên trang CAI.'],
     ['Lấy CAI về máy', 'Clone nghĩa là tải một bản sao CAI chính thức về máy.', 'Dán câu lệnh trong hướng dẫn kèm theo vào OpenCode rồi bấm gửi.', 'OpenCode bắt đầu tải CAI và hiện tiến độ.', 'Thiếu Git (công cụ tải bản sao): xem hướng dẫn cài Git một lần kèm theo, hoặc dùng gói zip dự phòng trong hướng dẫn.'],
@@ -52,7 +52,7 @@ export function firstRunSteps(platform) {
     ['Kiểm tra bộ não AI miễn phí', 'Model là bộ não AI; bản mặc định miễn phí, không tự trừ tiền.', 'Bấm nút Làm việc mẫu thật (Alt+V) trên trang này.', 'CAI trả kết quả mẫu kèm bằng chứng và dấu vân tay nội dung.', 'Hết quota token: CAI dừng an toàn và báo chờ lượt hồi phục, không tự trừ tiền.'],
     ['Giao việc mẫu', 'Thử trọn vòng giao việc đến kết quả.', 'Bấm một nút việc thường để làm thử an toàn, hoặc viết việc thật ở mục Giao việc tự do rồi bấm Giao việc cho CAI.', 'Việc mẫu hiện tiến độ từng bước ngay trên trang; việc thật hiện kết quả kèm bằng chứng khi xong.', 'Chưa rõ ý: viết lại việc ngắn gọn, rõ kết quả bạn muốn.'],
     ['Xem tiến độ và kết quả', 'Biết việc xong chưa và bằng chứng ở đâu.', 'Xem mục Lịch sử việc trên trang này, bấm một mục để mở lại kết quả.', 'Thấy kết quả và bằng chứng kiểm chứng của việc đã xong.', 'Không tìm thấy: bấm Xem tất cả trong mục Lịch sử việc, hoặc tìm bằng từ thường không dấu.'],
-    ['Biết chỗ trợ giúp', 'Khi bị kẹt không phải tự mò.', 'Bấm thử nút Tôi bị kẹt ở cuối trang, hoặc tìm trong mục Tìm trợ giúp.', 'Thấy báo lỗi đã soạn xong, không có mật khẩu.', 'Mất mạng: mục Tìm trợ giúp vẫn tìm được trên máy, không gửi gì ra mạng.'],
+    ['Biết chỗ trợ giúp', 'Khi bị kẹt không phải tự mò.', 'Bấm thử nút Cần giúp đỡ ở cuối trang, hoặc tìm trong mục Tìm trợ giúp.', 'Thấy báo lỗi đã soạn xong, không có mật khẩu.', 'Mất mạng: mục Tìm trợ giúp vẫn tìm được trên máy, không gửi gì ra mạng.'],
     ['Thêm model riêng nếu muốn', 'Phần này không bắt buộc; mặc định đã chạy.', 'Để sau cũng được. Bản beta kín chưa có nút Cài đặt nâng cao trên trang này; thêm model riêng làm theo hướng dẫn kèm theo khi bạn muốn.', 'Đường mặc định miễn phí vẫn chạy khi chưa thêm model riêng.', 'Key sai: đường mặc định miễn phí vẫn chạy, không tự trừ tiền.'],
   ];
   return raw.map(([title, purpose, action, expected, ifError], i) => ({
@@ -120,7 +120,8 @@ export function doctor({ platform, probes = {} } = {}) {
   const checks = [
     ['opencode', 'OpenCode', 'Cài OpenCode Desktop chính thức đúng hệ máy.'],
     ['git', 'Git (công cụ tải bản sao CAI)', gitHelp[platform] ?? gitHelp.linux],
-    ['node', 'Phần chạy nền của CAI', 'Mở lại OpenCode để CAI tự kiểm tra; vẫn thiếu thì bấm Tôi bị kẹt.'],
+    ['node', 'Phần chạy nền của CAI (Node.js)', 'Cài Node.js bản LTS từ trang chính thức nodejs.org rồi mở lại CAI.'],
+    ['npm', 'npm (công cụ đi kèm Node.js để mở CAI bằng lệnh)', 'npm đi kèm sẵn khi cài Node.js bản LTS từ nodejs.org, không cài npm riêng từ nguồn lạ. Cài xong đóng mở lại cửa sổ lệnh; vẫn thiếu thì mở CAI bằng lệnh node trực tiếp theo hướng dẫn gói CAI.'],
     ['disk', 'Chỗ trống trên máy', 'Giải phóng ít nhất 2 GB rồi thử lại.'],
     ['network', 'Mạng', 'Không có mạng vẫn xem trợ giúp và việc cũ; việc cần model sẽ xếp hàng chờ.'],
   ].map(([id, label, fix]) => ({
@@ -191,7 +192,7 @@ export function quotaNotice({ resetAt = null, stoppedAt = '' } = {}) {
   };
 }
 
-export function stuckReport({ screen = '', error = '', platform = '' } = {}) {
+export function stuckReport({ screen = '', error = '', platform = '', version = '', step = '' } = {}) {
   // WS855: dong bo mau secret (canary/AKIA/JWT/mat-khau-la...) nhu trust.
   const clean = (s) => String(s).replace(/(api[_-]?key|token|secret|password|authorization)\s*[:=]\s*\S+/gi, '$1=[đã che]')
     .replace(/((?:password|mat[_ ]?khau|mật khẩu)\s+(?:la|là|is)\s+)\S+/gi, '$1[đã che]')
@@ -202,7 +203,19 @@ export function stuckReport({ screen = '', error = '', platform = '' } = {}) {
     .replace(/\b(?:hf|glpat|npm|pypi)[-_][A-Za-z0-9_-]{16,}\b/gi, '[đã che]')
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[đã che]')
     .slice(0, 500);
-  return { screen: clean(screen), error: clean(error), platform, secretsIncluded: false, message: 'Gói báo lỗi đã che mật khẩu và chìa khóa.' };
+  // WS961 P1: goi bao loi truoc day qua mong (chi man hinh/loi/he may).
+  // Nay kem buoc dang dung, ban CAI, viec thu truoc va dieu khong gui.
+  return { screen: clean(screen), error: clean(error), platform: clean(platform),
+    version: clean(version), step: clean(step), at: new Date().toISOString(),
+    secretsIncluded: false,
+    message: 'Gói báo lỗi đã che mật khẩu và chìa khóa.',
+    tryFirst: [
+      'Đóng rồi mở lại CAI, làm lại đúng bước vừa lỗi một lần.',
+      'Kiểm tra mạng và chỗ trống trên máy, rồi thử lại.',
+      'Đừng xóa thư mục sao lưu hay thư mục dữ liệu của bạn.',
+    ],
+    sendThis: 'Gửi nguyên gói này cho người hỗ trợ; gói không chứa mật khẩu, mã OTP hay chìa khóa.',
+    doNotSend: 'Không gửi thêm mật khẩu, mã OTP, chìa khóa hay file riêng tư cho bất kỳ ai.' };
 }
 
 export function recoveryNotice(phase) {

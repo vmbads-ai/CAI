@@ -8,9 +8,9 @@ không cần chìa khóa (key), không tự trừ tiền.
 
 ```mermaid
 flowchart LR
-  A[Cài OpenCode chính thức] --> B[Mở OpenCode]
-  B --> C[Dán câu lệnh lấy CAI]
-  C --> D[Đồng ý quyền một lần]
+  A[Nhận gói CAI đóng sẵn dạng file nén] --> B[Giải nén vào thư mục của bạn]
+  B --> C[Cài Node.js LTS, npm đi kèm]
+  C --> D[Mở CAI, đồng ý quyền một lần]
   D --> E[CAI tự thiết lập]
   E --> F[Giao việc mẫu]
   F --> G[Xem kết quả]
@@ -39,13 +39,19 @@ Mỗi bước đều có: việc này để làm gì → bạn cần làm → xo
 Trang bắt đầu trên máy hiện từng bước kèm minh họa đúng Windows/macOS/Linux.
 
 1. **Chào bạn** — bấm Bắt đầu. Đóng giữa chừng, mở lại đi tiếp đúng chỗ.
-2. **Cài OpenCode** — tải bản Desktop chính thức đúng hệ máy:
-   Windows bấm file cài đặt; macOS kéo vào Applications; Linux cài gói của hệ.
-   Chỉ tải từ trang chính thức, tránh phần mềm giả.
-3. **Mở OpenCode** — thấy ô gõ câu lệnh là đúng.
-4. **Lấy CAI về máy** — dán câu lệnh CAI được hướng dẫn, bấm gửi.
-   OpenCode clone repo CAI chính thức, lấy bản ổn định đã ghim.
-   Thiếu Git thì CAI chỉ cách cài Git một lần có minh họa, hoặc dùng gói zip dự phòng.
+2. **Nhận gói CAI đóng sẵn** — gói là file nén `cai-slim-<mã bản>.tar.gz`
+   kèm `MANIFEST.json` và `SHA256SUMS` để kiểm tra gói nguyên vẹn.
+   Đây là một trong hai cách nhận CAI hiện nay (cách còn lại: tải kho
+   công khai `github.com/vmbads-ai/CAI` bằng Git). Chưa có bản "ổn định"
+   (stable) để ghim. Với gói file nén, bạn không cần Git.
+3. **Giải nén gói** — giải nén vào một thư mục của riêng bạn. Gói kèm
+   OpenCode thì giải nén luôn phần OpenCode trong gói (giữ nguyên, không
+   cắt/gọt file đó); gói không kèm thì cài OpenCode chính thức riêng đúng
+   hệ máy, chỉ tải từ trang chính thức, tránh phần mềm giả.
+4. **Cài Node.js và mở CAI** — cài Node.js bản LTS từ nodejs.org (npm đi
+   kèm sẵn, không cài npm riêng từ nguồn lạ). Trong thư mục vừa giải nén,
+   chạy `npm run cai:app`; máy chưa có npm thì chạy thẳng
+   `node tools/cai-app/cai-app.mjs`. Thấy trang Bắt đầu của CAI là đúng.
 5. **Cấp quyền một lần** — CAI chỉ làm trong thư mục CAI và Việc của tôi,
    không tự đọc thư mục cá nhân, không đụng mật khẩu. Thu hồi trong Cài đặt.
    Muốn kiểm soát chi tiết từng quyền: bật mức **Nâng cao** trong Cài đặt.

@@ -60,7 +60,8 @@ Nói thật để bạn không kỳ vọng quá:
   miễn phí có mạng và dùng hằng ngày dài hạn — đang bổ sung dần.
 - **Không mạnh hơn model nền**: CAI điều phối và kiểm chứng, chất lượng câu
   trả lời vẫn phụ thuộc model miễn phí đang dùng; hết lượt miễn phí thì phải
-  chờ, không có đường tắt trả phí.
+  chờ lượt hồi phục. Phần cho bạn tự gắn API trả phí của chính bạn đang
+  được làm (xem mục dưới), chưa phải đường mặc định.
 - **Không thay bạn quyết việc quan trọng**: tiền bạc, pháp lý, bí mật, danh
   tính — CAI dừng lại hỏi bạn, không tự quyết.
 
@@ -95,6 +96,11 @@ bản dùng chính thức.
 - Nếu bạn tự nhập key riêng (không bắt buộc), key cất riêng trên máy bạn,
   không nằm trong nhật ký hay báo lỗi. Đừng đưa key vào báo lỗi hay biểu mẫu
   góp ý.
+- **API trả phí của chính bạn (đang làm, sắp có):** ai muốn dùng dịch vụ trả
+  phí của mình sẽ tự gắn key trong **⚙ Nâng cao**, tắt mặc định, tự chịu chi
+  phí, có trần chi phí và cảnh báo rõ trước khi bật; tuyến miễn phí vẫn đi
+  trước trừ khi bạn tự chọn ưu tiên trả phí. CAI không tự chuyển sang trả
+  phí khi bạn chưa bật.
 
 ## Trạng thái hiện tại: beta kín
 
@@ -107,22 +113,39 @@ cho CAI việc quan trọng duy nhất mà không có bản sao lưu riêng.
 Giọng nói và Đọc sách phân vai là phần đang thử trong beta, chỉ bật khi bạn
 chọn; micro không nghe lén — chỉ nghe khi bạn bấm nút hoặc bật rõ ràng.
 
+Kho code công khai này mở từ 27/12/2026 (bản sạch, không lịch sử cũ); bài
+giới thiệu: <https://vmbads-ai.github.io/cai-chinh-thuc-mo-public.html>.
+Bản Docker để triển khai gọn đang được làm và chờ gom vào bản chính, chưa
+build thử thật để đo kích thước nên chưa ghi vào cách bắt đầu ở trên.
+
 ## Bắt đầu trong 3 bước
 
-Máy cần **Linux**, **Node.js 18 trở lên** và **npm**.
+Máy cần **Linux** và **Node.js bản LTS** (npm đi kèm sẵn khi cài Node.js
+từ nodejs.org; máy chưa có npm thì xem cách mở bằng `node` trực tiếp ở dưới).
+CAI chưa có bản "ổn định" (stable) để ghim; hai cách nhận bản beta hiện nay:
 
-1. **Tải CAI về máy:**
+1. **Tải CAI về máy** — chọn một trong hai cách:
+   - Tải kho công khai bằng Git:
+
+     ```bash
+     git clone https://github.com/vmbads-ai/CAI.git
+     cd CAI
+     ```
+
+   - Hoặc dùng **gói đóng sẵn dạng file nén** `cai-slim-<mã bản>.tar.gz`
+     (kèm `MANIFEST.json`/`SHA256SUMS`): giải nén vào thư mục của bạn,
+     không cần Git. Gói kèm OpenCode thì giải nén luôn phần OpenCode trong
+     gói; gói không kèm và cách tải bằng Git thì cài OpenCode chính thức
+     riêng. Chi tiết: [`docs/user/GOI-CAI-GON.md`](docs/user/GOI-CAI-GON.md).
+
+2. **Mở CAI** trong thư mục vừa tải/giải nén:
 
    ```bash
-   git clone https://github.com/vmbads-ai/CAI.git
-   cd CAI
+   npm run cai:app
    ```
 
-2. **Mở CAI:**
-
-   ```bash
-   npm run cai:start
-   ```
+   Máy chưa có npm thì chạy thẳng `node tools/cai-app/cai-app.mjs`.
+   Thêm `--help` sau lệnh để xem hướng dẫn; lệnh đó không mở máy chủ.
 
 3. **Mở trang bắt đầu** trên trình duyệt của chính máy đó:
    <http://127.0.0.1:49380/bat-dau> — làm việc mẫu trước, rồi giao một việc
@@ -131,7 +154,7 @@ Máy cần **Linux**, **Node.js 18 trở lên** và **npm**.
 Hướng dẫn từng bước bằng lời thường:
 [`docs/user/HUONG-DAN-BAT-DAU.md`](docs/user/HUONG-DAN-BAT-DAU.md);
 trợ giúp thường gặp: [`docs/user/TRO-GIUP-KB.md`](docs/user/TRO-GIUP-KB.md).
-Blog giới thiệu: <https://vmbads-ai.github.io/>.
+Blog giới thiệu: <https://vmbads-ai.github.io/cai-chinh-thuc-mo-public.html>.
 
 ## Khi gặp trục trặc
 
@@ -159,7 +182,7 @@ key/provider thật cho đường kiểm tra offline.
 
 ## Yêu cầu
 
-- Node.js >= 18 (đã kiểm chứng cục bộ với Node v26.14.0 và trên GitHub Actions với cả Node 18 lẫn Node 26) và npm.
+- Node.js >= 18 và npm (đã kiểm tra cục bộ với Node 18 và Node 26).
 - `bwrap` trong `PATH` chỉ cho `mvp:smoke`/regression sandbox.
 - Không cần `npm install` cho riêng MVP path (`playwright` trong `package.json` phục vụ các phần khác của repo tại `node_modules`; không xoá khi chưa có quyết định riêng).
 
@@ -176,7 +199,7 @@ Workflow ngắn nhất (intake gate WS746: preview → gate ghi audit hash-chain
 
 Xem `docs/LOCAL-MVP-HANDOFF.md` để biết schema, output, exit codes và giới hạn hiện tại.
 
-## CAI CLI — lựa chọn chế độ thực thi (AUTO / BATCH / PROJECT)
+## Dòng lệnh CAI — chọn cách chạy việc (tự động / theo lô / theo dự án)
 
 Entrypoint `node m0.5/bin/cai.mjs modes` liệt kê 3 chế độ đã khóa và mặc định AUTO; `cai run --mode auto|batch|project` phân giải chế độ rồi ủy thác cho Core Runtime duy nhất (batch-engine WS701 / project-mode WS707 — không có engine thứ hai):
 
@@ -194,7 +217,7 @@ node m0.5/bin/cai.mjs run --mode project --project-id DEMO-1 --resume
 - BATCH tôn trọng scope (`--max-items` hoãn phần thừa ở READY) và acceptance trung thực (`DONE_VERIFIED` chỉ khi mọi requirement verified); PROJECT chạy milestone tuần tự với dependency gate và backlog bền vững, resume idempotent.
 - Chi tiết: `node m0.5/bin/cai.mjs run --help`; kiểm chứng tại `m0.5/project-control/tests/ws754-mode-selection.test.mjs` và `ws754-mode-e2e.test.mjs`.
 
-## Coding loop (offline, cách ly)
+## Vòng sửa code thử trong khu cách ly (không cần mạng)
 
 ```bash
 # 1) Chạy vòng coding trên workspace cô lập (mặc định dry-run; --apply chỉ ghi vào <ws>/applied)
@@ -210,7 +233,12 @@ node m0.5/project-control/local-coding-promotion.mjs promote --workspace /tmp/my
 
 Approval ở đây là tài liệu cục bộ kiểm tra tính nhất quán (hash-bound, hết hạn, dùng một lần) — **chưa phải xác thực danh tính Owner ở cấp production** (xem báo cáo WS625 §2). Đưa thay đổi vào `master` vẫn là bước Owner duyệt riêng qua PR như thường lệ.
 
-## Cognitive shadow planning (WS637, chỉ đề xuất)
+## Lập kế hoạch thử — chỉ đề xuất, chưa làm thật (WS637)
+
+Đây là phần kỹ thuật nội bộ, người dùng thường chưa cần tới: CAI đọc sổ
+việc trong khu cách ly, tự lập kế hoạch và xuất ra một bản đề xuất để kiểm
+tra trước. Nó không gửi việc đi và không chạy việc thật; chỉ khi kế hoạch
+được duyệt qua cổng quyền riêng thì việc mới được làm.
 
 ```bash
 # Quan sát isolated ledger + lập kế hoạch bằng self-planner hiện có -> proposal JSON
@@ -224,7 +252,7 @@ Với `--submit --workspace <isolated-dir>` (WS638), proposal hợp lệ (kèm b
 
 Chu trình autonomous coding hoàn chỉnh trên fixture (WS639, chỉ trong test): cùng task `READY` đó có thể được coding executor hiện có xử lý sau cổng ủy quyền — patch sai bị test sandbox phát hiện và release, **một** lần sửa trong biên (cùng files/testCommand) được retest và chỉ `DONE_VERIFIED` khi DF-3 evidence khớp hash. Production vẫn mặc định DENY; ALLOW chỉ tồn tại dưới dạng test stub scoped rõ ràng.
 
-## Model Registry (WS640, offline)
+## Sổ danh sách model (WS640, không gọi mạng)
 
 `model-registry.mjs` là catalog model thuần cục bộ (không gọi provider/API nào): mỗi entry gồm provider, model_id, **model_version bắt buộc**, status (`AVAILABLE`/`UNAVAILABLE`/`UNKNOWN`), cost (`FREE`/`PAID`/`UNKNOWN` — không bao giờ mặc định là miễn phí), context_limit và capabilities. Capability chỉ tính là *verified* khi có evidence `{path, sha256}` (và khớp hash trên đĩa khi truyền `--evidence-root`); kiểm tra mức dùng lại `validateCapabilityProfile` hiện có trên tập verified, chỉ model `FREE` + `AVAILABLE` + đúng version mới qua — và đó vẫn không phải authorization.
 
@@ -267,12 +295,3 @@ Ví dụ tối thiểu của hai file đầu vào:
 
 **CAI là trợ lý làm việc thật, không chỉ nói chuyện:** nhận việc → lập kế hoạch → thực thi → kiểm chứng → báo kết quả/bằng chứng, trong phạm vi bạn cấp quyền. Email/lịch/tài liệu/dịch vụ ngoài chỉ kết nối khi bạn tự chọn.
 
-## Giấy phép
-
-CAI được cấp phép theo **PolyForm Noncommercial License 1.0.0** —
-mở, miễn phí, tự do dùng, sửa và chia sẻ cho mục đích **phi thương
-mại**. **Kinh doanh phải xin phép Ethan trước bằng văn bản**; bản
-quyền thuộc về Ethan. Xem
-[`LICENSE`](LICENSE) và [`NOTICE`](NOTICE). Thành phần bên thứ ba giữ
-giấy phép riêng, liệt kê trong
-[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).

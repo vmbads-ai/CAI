@@ -52,13 +52,32 @@ export function verifySampleOutput(text = '') {
 
 export function classifySampleFailure(message = '') {
   const m = String(message).toLowerCase();
+  // WS961 P1: thieu OpenCode truoc day roi vao thong bao chung, mat
+  // nguyen nhan goc. Nhan dien ca loi spawn ENOENT lan thong bao
+  // "khong tim thay OpenCode dang tin" cua resolveOpenCodeBin.
+  if (/opencode/.test(m) && /(not found|enoent|không tìm thấy|chưa cài|đáng tin|command not found)/.test(m)) {
+    return { status: 'failed', paidFallback: false, reason: 'OPENCODE_MISSING',
+      notice: 'Máy chưa có OpenCode đáng tin để chạy việc mẫu nên CAI dừng an toàn, không sửa gì trên máy. Bạn cài OpenCode chính thức rồi mở lại CAI; CAI không xin chìa khóa và không chuyển sang model trả tiền.' };
+  }
+  if (/\bnpm\b/.test(m) && /(not found|enoent|command not found|không tìm thấy)/.test(m)) {
+    return { status: 'failed', paidFallback: false, reason: 'NPM_MISSING',
+      notice: 'Máy chưa có npm (công cụ đi kèm Node.js để mở CAI bằng lệnh npm). Bạn cài Node.js bản LTS từ trang chính thức nodejs.org (npm đi kèm sẵn, không cài npm riêng từ nguồn lạ), đóng mở lại cửa sổ lệnh rồi thử lại.' };
+  }
+  if (/\bgit\b/.test(m) && /(not found|enoent|command not found|không tìm thấy)/.test(m)) {
+    return { status: 'failed', paidFallback: false, reason: 'GIT_MISSING',
+      notice: 'Máy chưa có Git (công cụ tải bản sao chương trình). Bạn không cần Git nếu dùng gói CAI đóng sẵn dạng file nén; muốn tải bằng Git thì cài Git chính thức một lần rồi thử lại.' };
+  }
+  if (/eacces|eperm|permission denied/.test(m)) {
+    return { status: 'failed', paidFallback: false, reason: 'PERMISSION_DENIED',
+      notice: 'CAI chưa được phép đọc/ghi ở chỗ cần thiết nên đã dừng an toàn, không sửa gì. Bạn kiểm tra quyền của thư mục CAI, hoặc bấm Cần giúp đỡ để CAI chỉ đúng chỗ.' };
+  }
   if (/quota|rate.?limit|429|too many requests|usage limit|limit reached/.test(m)) {
     const n = quotaNotice({ stoppedAt: 'việc mẫu đầu tiên' });
     return { status: 'quota-paused', notice: `${n.title} ${n.detail} ${n.stoppedAt}`, paidFallback: false };
   }
   if (/auth|api.?key|unauthorized|401|403|login/.test(m)) {
     return { status: 'failed', paidFallback: false,
-      notice: 'Model miễn phí mặc định chưa sẵn sàng trên máy này. CAI không xin chìa khóa và không chuyển sang model trả tiền; bạn bấm Tôi bị kẹt để CAI chỉ cách sửa.' };
+      notice: 'Model miễn phí mặc định chưa sẵn sàng trên máy này. CAI không xin chìa khóa và không chuyển sang model trả tiền; bạn bấm Cần giúp đỡ để CAI chỉ cách sửa.' };
   }
   if (/enospc|no space|disk full|het dung luong|dia day/.test(m)) {
     return { status: 'failed', paidFallback: false,
@@ -69,7 +88,7 @@ export function classifySampleFailure(message = '') {
       notice: 'Mạng hoặc model miễn phí trả lời quá lâu. Việc mẫu đã dừng an toàn, bạn thử lại sau ít phút.' };
   }
   return { status: 'failed', paidFallback: false,
-    notice: 'Việc mẫu chưa chạy được. CAI đã dừng an toàn, không sửa gì trên máy; bạn bấm Tôi bị kẹt để xem cách sửa.' };
+    notice: 'Việc mẫu chưa chạy được. CAI đã dừng an toàn, không sửa gì trên máy; bạn bấm Cần giúp đỡ để xem cách sửa.' };
 }
 
 // Moi truong sach: bo moi bien key/token, HOME/XDG/AppData cach ly trong.
@@ -192,7 +211,7 @@ export async function runSampleTask({ runner = opencodeSampleRunner, model = DEF
   if (!v.ok) {
     return { status: 'failed', model, durationMs, keyUsed: false, dataClass: 'public', paidFallback: false,
       evidence: { sha256: v.sha256, checks: v.checks },
-      notice: 'Model miễn phí đã trả lời nhưng kiểm chứng chưa đạt, CAI không nhận kết quả này. Bạn thử lại hoặc bấm Tôi bị kẹt.' };
+      notice: 'Model miễn phí đã trả lời nhưng kiểm chứng chưa đạt, CAI không nhận kết quả này. Bạn thử lại hoặc bấm Cần giúp đỡ.' };
   }
   return { status: 'done_verified', model, durationMs, keyUsed: false, dataClass: 'public', paidFallback: false,
     result: v.text, evidence: { sha256: v.sha256, checks: v.checks },

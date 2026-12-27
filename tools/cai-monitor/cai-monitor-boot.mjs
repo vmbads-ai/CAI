@@ -124,6 +124,16 @@ export function createBootServer({ root, home, prewarm = true, coreLoader = null
 
 if ((process.argv[1] ?? '').endsWith('cai-monitor-boot.mjs')) {
   const root = process.env.CAI_ROOT ?? process.cwd();
+  // WS961 P1: --help truoc day mo luon may chu.
+  if (process.argv.includes('--help') || process.argv.includes('-h')) {
+    console.log([
+      'CAI — cách dùng:',
+      '  npm run cai:start     Mở CAI trên máy này rồi vào http://127.0.0.1:49380/bat-dau',
+      '  npm run cai:app       Mở ứng dụng CAI (khuyên dùng)',
+      '  node tools/cai-monitor/cai-monitor-boot.mjs --json   Xem trạng thái, không mở máy chủ',
+      '  node tools/cai-monitor/cai-monitor-boot.mjs --help   Xem hướng dẫn này, không mở máy chủ',
+    ].join('\n'));
+  } else
   if (process.argv.includes('--json')) {
     const m = await import('./cai-monitor.mjs');
     console.log(JSON.stringify(await m.collectStatus(root), null, 2));

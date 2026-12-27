@@ -79,7 +79,7 @@ function writeJsonAtomic(dir, fileName, data, repoRoot) {
   } catch (e) {
     try { fs.rmSync(tmp, { force: true }); } catch { /* ignore */ }
     return { ok: false, reason: e.code === 'EACCES' || e.code === 'EPERM' ? 'RESILIENCE_NOT_WRITABLE' : 'RESILIENCE_WRITE_FAILED',
-      notice: 'CAI chưa lưu được sổ việc dở trên máy này. Bạn bấm Tôi bị kẹt để CAI chỉ cách sửa.' };
+      notice: 'CAI chưa lưu được sổ việc dở trên máy này. Bạn bấm Cần giúp đỡ để CAI chỉ cách sửa.' };
   }
 }
 function readJsonFile(file) {
@@ -437,10 +437,14 @@ export function resilienceSummary(dir) {
   const byStatus = {};
   for (const j of jobs) byStatus[j.status] = (byStatus[j.status] ?? 0) + 1;
   const paused = jobs.filter((j) => j.status === 'paused');
+  // WS961 P1: bi kill -9 giua viec thi so con ghi status running;
+  // truoc day tom tat chi dem paused nen bao "khong co viec do" im lang.
+  const interrupted = jobs.filter((j) => j.status === 'running');
   return {
     ok: true, paidFallback: false,
     jobs: { total: jobs.length, byStatus,
-      paused: paused.length, safeMode: jobs.filter((j) => j.safeMode).length,
+      paused: paused.length, interrupted: interrupted.length,
+      safeMode: jobs.filter((j) => j.safeMode).length,
       doneVerified: jobs.filter((j) => j.status === 'done_verified').length },
     permission: { mode: p.mode, granted: p.granted === true, viewOnly: p.viewOnly === true, corrupt: corrupt === true,
       parts: { ...p.parts }, advancedOff: ADVANCED_TOGGLES.filter((k) => p.advanced[k] !== true) },
@@ -448,8 +452,9 @@ export function resilienceSummary(dir) {
     // ke ca khi khong co viec nao (thong bao sai). Nay chi trang thai
     // that: viec do dang cho (neu co) + file quyen hong (neu co).
     notices: [
+      ...(interrupted.length ? [`CAI vừa bị đóng đột ngột giữa ${interrupted.length} việc. Tiến độ đã lưu tới bước xong gần nhất; bạn bấm làm tiếp, CAI đi tiếp đúng chỗ, không làm lại bước đã xong.`] : []),
       paused.length ? `Có ${paused.length} việc đang dở, CAI sẽ làm tiếp đúng chỗ, không làm lại bước đã xong.`
-        : 'Không có việc dở nào đang chờ.',
+        : (interrupted.length ? 'Việc bị ngắt ở trên đang chờ bạn bấm làm tiếp.' : 'Không có việc dở nào đang chờ.'),
       ...(corrupt ? ['File quyền bị hỏng nên CAI coi như chưa cấp quyền; bạn bấm Đồng ý hoặc Chỉ xem, không sửa để chọn lại.'] : []),
     ],
     searchHint: stripAccents('gian doan quyen don gian nang cao'),
