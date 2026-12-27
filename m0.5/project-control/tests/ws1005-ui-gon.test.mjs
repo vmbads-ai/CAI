@@ -31,7 +31,7 @@ test('WS1005 man Tro chuyen gon: mascot nho, Bao loi nhat, goi y mot hang', () =
 
 test('WS1005 nut Them vao thu vien luon thay, mo khi du thong tin', () => {
   assert.match(html, /id="storyAddBtn" disabled>Thêm vào thư viện</);
-  assert.match(html, /id="storyAddHint"[^>]*>Chọn file, dán link hoặc dán nội dung truyện để thêm\.</);
+  assert.match(html, /id="storyAddHint"[^>]*>Chưa thêm được: chọn tệp, dán liên kết/);
   assert.match(html, /id="storyOpenAdded" hidden>Mở sách ngay</);
   assert.match(monitor, /put\(zAdd,grab\("storyAddRow"\)\)/);
   assert.match(monitor, /\.storyAddRow\{position:sticky/);

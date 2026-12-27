@@ -14,7 +14,7 @@ const html = renderStartHtml('linux');
 test('WS1007 trang chinh: bo hop San sang, hint 1 dong, dinh kem bieu tuong, Thu ngay 2x2', () => {
   assert.match(monitor, /id="caiStatus" role="status" hidden>Sẵn sàng/);
   assert.match(monitor, /#resultBox:not\(\.hasResult\):not\(:has\(\.chatRow\)\)\{display:none\}/);
-  assert.match(monitor, /Chạm micro để nói\.<\/small>/);
+  assert.doesNotMatch(monitor, /Chạm micro để nói/);
   assert.doesNotMatch(html, /Nhắn cho CAI không sửa máy hay file; việc thật CAI hỏi phép trước/);
   assert.match(monitor, /id="attach" aria-label="Đính kèm file, hình hoặc tài liệu" title="Đính kèm">📎<\/button>/);
   assert.match(monitor, /#suggestRow\{display:grid;grid-template-columns:1fr 1fr/);
