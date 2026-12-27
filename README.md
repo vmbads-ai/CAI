@@ -116,8 +116,8 @@ chọn; micro không nghe lén — chỉ nghe khi bạn bấm nút hoặc bật 
 
 Kho code công khai này mở từ 27/12/2026 (bản sạch, không lịch sử cũ); bài
 giới thiệu: <https://vmbads-ai.github.io/cai-chinh-thuc-mo-public.html>.
-Bản Docker để triển khai gọn đang được làm và chờ gom vào bản chính, chưa
-build thử thật để đo kích thước nên chưa ghi vào cách bắt đầu ở trên.
+Bản Docker để triển khai gọn đã vào bản chính (cách khác ở mục Bắt đầu);
+chưa build thử thật trên máy có quyền Docker để đo kích thước image.
 
 ## Bắt đầu trong 3 bước
 
@@ -137,7 +137,7 @@ CAI chưa có bản "ổn định" (stable) để ghim; hai cách nhận bản b
      (kèm `MANIFEST.json`/`SHA256SUMS`): giải nén vào thư mục của bạn,
      không cần Git. Gói kèm OpenCode thì giải nén luôn phần OpenCode trong
      gói; gói không kèm và cách tải bằng Git thì cài OpenCode chính thức
-     riêng. Chi tiết: [`docs/user/GOI-CAI-GON.md`](docs/user/GOI-CAI-GON.md).
+     riêng. Chi tiết: [Gói CAI gọn](docs/user/BAT-DAU.md#goi-cai-gon).
 
 2. **Mở CAI** trong thư mục vừa tải/giải nén:
 
@@ -150,11 +150,17 @@ CAI chưa có bản "ổn định" (stable) để ghim; hai cách nhận bản b
 
 3. **Mở trang bắt đầu** trên trình duyệt của chính máy đó:
    <http://127.0.0.1:49380/bat-dau> — làm việc mẫu trước, rồi giao một việc
+
+
    nhỏ trong tab **Nhiệm vụ** và đọc màn hình xin quyền trước khi đồng ý.
 
+**Cách khác — Docker** (không cần cài Node.js, chỉ phần lõi + giao diện web,
+không có khay hệ thống/micro): `docker compose up -d --build` rồi mở
+http://127.0.0.1:49380/bat-dau. Chi tiết: [docs/user/DOCKER.md](docs/user/DOCKER.md).
+
 Hướng dẫn từng bước bằng lời thường:
-[`docs/user/HUONG-DAN-BAT-DAU.md`](docs/user/HUONG-DAN-BAT-DAU.md);
-trợ giúp thường gặp: [`docs/user/TRO-GIUP-KB.md`](docs/user/TRO-GIUP-KB.md).
+[Cửa 1 — Bắt đầu](docs/user/BAT-DAU.md#huong-dan-bat-dau);
+trợ giúp thường gặp: [Cửa 3 — Trợ giúp một cửa](docs/user/TRO-GIUP-MOT-CUA.md#tro-giup-kb). Tài liệu người dùng gom 5 cửa, mục lục: [docs/user/README.md](docs/user/README.md).
 Blog giới thiệu: <https://vmbads-ai.github.io/cai-chinh-thuc-mo-public.html>.
 
 ## Khi gặp trục trặc

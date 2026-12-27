@@ -12,8 +12,8 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-27 10:41 +07 (Asia/Ho_Chi_Minh)
-- Master: `a0c1ba0dd` (Merge pull request #178 from vmbads-ai/cai/ws973-logo-sunny)
+- Ảnh chụp lúc: 2026-12-27 11:35 +07 (Asia/Ho_Chi_Minh)
+- Master: `f1aaa06c6` (Merge pull request #183 kho riêng tư, WS975 gom)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
   - `cai/ws973-logo-sunny 97a27be18`
   - `cai/ws972-handoff 088654083`
@@ -188,10 +188,18 @@ cần bấm thử trên máy Owner.
 
 Chặn phát hành/limit đã biết trong gói gom:
 
-- VieNeu-TTS: provenance 33 giọng bản Rust chưa khớp upstream 23 giọng —
-  chặn phát hành/bundle mặc định/tuyên bố sạch cho tới khi có bảng
-  provenance hoặc allowlist giọng được phép; hiện chỉ gói tải riêng tùy
-  chọn, clone tắt mặc định, fallback giọng cũ.
+- VieNeu-TTS (WS975C): đã bật allowlist 20 giọng khớp tên preset
+  upstream Apache-2.0/consent theo model card, tắt 13 giọng chỉ bản
+  Rust có chưa rõ nguồn gốc/giấy phép (không picker/phân vai/gợi ý),
+  clone tắt mặc định. Trước phát hành còn phải hash-check embedding
+  20 giọng upstream vs Rust v0.2.8; lệch thì tắt. Evidence
+  docs/WS975C-EVIDENCE.md.
+- Docker WS964 đã vào bản chính nhưng CHƯA build thật (muse-cai không
+  quyền docker): Ethan chạy một lệnh `bash scripts/cai-docker-test.sh`.
+- Catalog: collector vào repo tools/cai-catalog-collector/, timer
+  cảnh báo hạn hằng ngày (còn <=3 ngày), ký lại trước 2027-01-07
+  (hạn 2027-01-10); timer thu thập/ký/đẩy chỉ bật trên VPS có khóa
+  ký + deploy key riêng, chưa bật.
 - Đọc truyện: PDF ảnh/scan cần OCR **chưa hỗ trợ** (báo rõ cho người
   dùng, không đoán chữ); DOC cũ cần công cụ ngoài (antiword/catdoc)
   chưa có trên máy Owner thì báo lưu lại docx/txt; PRC KF8 phức tạp có

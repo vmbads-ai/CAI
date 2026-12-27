@@ -1,0 +1,11 @@
+.git
+node_modules
+*.AppImage
+*.tar.gz
+*.log
+.env
+.env.*
+!.env.example
+.local-trial
+.cai-*
+coverage

@@ -17,7 +17,7 @@ test('WS922 script chan strip hong va khai bao phan loai bo', () => {
   assert.match(src, /KHONG strip/);
   assert.ok(SLIM_EXCLUDES.includes('reports'));
   assert.ok(SLIM_EXCLUDES.includes('m0.5/project-control/tests'));
-  assert.match(read('docs/user/GOI-CAI-GON.md'), /Không cắt\/gọt/);
+  assert.match(read('docs/user/BAT-DAU.md'), /Không cắt\/gọt/);
 });
 
 test('WS922 dong goi that tren repo tam: loai reports/tests, giu ma chay', () => {

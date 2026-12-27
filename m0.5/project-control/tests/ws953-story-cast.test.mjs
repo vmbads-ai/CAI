@@ -23,9 +23,9 @@ test('WS953 phan vai: dan, Ten noi, gach thoai, ngoac kep, chuong', () => {
 });
 
 test('WS953 voiceMap nguoi dung sua duoc, nho theo truyen', () => {
-  const r = parseStoryCast(STORY_SAMPLE, { voiceMap: { Lan: 'truc_ly', Minh: 'hai_dang' } });
+  const r = parseStoryCast(STORY_SAMPLE, { voiceMap: { Lan: 'truc_ly', Minh: 'minh_duc' } });
   assert.equal(r.characters.find((c) => c.name === 'Lan').voiceId, 'truc_ly');
-  assert.equal(r.characters.find((c) => c.name === 'Minh').voiceId, 'hai_dang');
+  assert.equal(r.characters.find((c) => c.name === 'Minh').voiceId, 'minh_duc');
 });
 
 test('WS953 ghi nho vi tri: luu ben, restart doc lai, doi noi dung tim doan gan nhat', () => {

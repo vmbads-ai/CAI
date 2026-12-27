@@ -84,13 +84,13 @@ test('ws857: body JSON null/mang/chuoi khong con 500 o route POST nao', async (t
 });
 
 test.skip('ws857: docs/KB khong hua nut khong ton tai, chi xem ghi ro chan that [WS959: report/evidence da loai khoi cay hien tai, con trong lich su Git]', () => {
-  const cap = fs.readFileSync(path.join(ROOT, 'docs/user/CAP-NHAT-QUAY-LUI.md'), 'utf8');
+  const cap = fs.readFileSync(path.join(ROOT, 'docs/user/CAI-DAT-VA-NANG-CAO.md'), 'utf8');
   // WS920: cap nhat that qua ung dung thong nhat, khong con cau chua co nut.
   assert.match(cap, /cai:app -- update/); assert.ok(!cap.includes('chưa có nút Cập nhật'));
   assert.match(cap, /git rev-parse --short HEAD/);
   assert.match(cap, /git pull/); assert.match(cap, /git checkout/);
   assert.ok(!cap.includes('bấm "Cập nhật"')); assert.ok(!cap.includes('Cài đặt → "Quay lui'));
-  const quyen = fs.readFileSync(path.join(ROOT, 'docs/user/GIAN-DOAN-QUYEN.md'), 'utf8');
+  const quyen = fs.readFileSync(path.join(ROOT, 'docs/user/TRO-CHUYEN-VA-NHIEM-VU.md'), 'utf8');
   assert.match(quyen, /chặn thật/); assert.match(quyen, /chưa có nút bật mức Nâng cao/);
   const kb = fs.readFileSync(path.join(ROOT, 'm0.5/project-control/product-kb-access.mjs'), 'utf8');
   assert.match(kb, /chưa có nút Cập nhật/);

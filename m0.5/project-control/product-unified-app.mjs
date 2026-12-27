@@ -388,7 +388,7 @@ export function updateUnifiedApp({ root, homeDir = null } = {}) {
   if (!check.fastForward) {
     return { ...check, ok: false, reason: 'NOT_FAST_FORWARD', notice: check.notice };
   }
-  // Ghi ma ban cu truoc khi keo de quay lui duoc (docs/user/CAP-NHAT-QUAY-LUI.md).
+  // Ghi ma ban cu truoc khi keo de quay lui duoc (docs/user/CAI-DAT-VA-NANG-CAO.md).
   writeUpdateState(homeDir, { ...check, updatingFrom: check.head });
   try {
     git(root, ['pull', '--ff-only', 'origin', 'master']);

@@ -75,11 +75,11 @@ test('ws867 canary khong lot goi chan doan; telemetry mac dinh tren may, chi tru
 });
 
 test('ws867 runbook su co du muc crash/key lo/paid/dung beta/consent va BETA-NOI-BO co link', async () => {
-  const runbook = await fs.readFile(path.join(ROOT, 'docs/user/RUNBOOK-SU-CO.md'), 'utf8');
+  const runbook = await fs.readFile(path.join(ROOT, 'docs/user/TRO-GIUP-MOT-CUA.md'), 'utf8');
   for (const needle of ['crash', 'chìa khóa bị lộ', 'bị trừ tiền', 'Dừng beta ngay', 'đồng ý', 'số liệu', 'che mật khẩu', 'tài khoản riêng', 'ZERO-PAYMENT']) {
     assert.ok(runbook.toLowerCase().includes(needle.toLowerCase()), `runbook thieu muc: ${needle}`);
   }
   assert.ok(!runbook.includes(CANARY));
-  const beta = await fs.readFile(path.join(ROOT, 'docs/user/BETA-NOI-BO.md'), 'utf8');
-  assert.ok(beta.includes('RUNBOOK-SU-CO.md'), 'BETA-NOI-BO link runbook');
+  const beta = await fs.readFile(path.join(ROOT, 'docs/user/TRO-GIUP-MOT-CUA.md'), 'utf8');
+  assert.ok(beta.includes('#runbook-su-co'), 'BETA-NOI-BO link runbook');
 });

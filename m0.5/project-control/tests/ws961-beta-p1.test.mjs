@@ -159,8 +159,8 @@ test('WS961-8 xem truoc kiem quyen ghi truoc; loi dau bao chua co sao luu', () =
 
 test('WS961-9 tai lieu lan dau khop goi nen that, khong hua clone ban on dinh', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  const guide = fs.readFileSync(path.join(ROOT, 'docs/user/HUONG-DAN-BAT-DAU.md'), 'utf8');
-  const pack = fs.readFileSync(path.join(ROOT, 'docs/user/GOI-CAI-GON.md'), 'utf8');
+  const guide = fs.readFileSync(path.join(ROOT, 'docs/user/BAT-DAU.md'), 'utf8');
+  const pack = fs.readFileSync(path.join(ROOT, 'docs/user/BAT-DAU.md'), 'utf8');
   for (const doc of [readme, guide]) {
     assert.match(doc, /cai-slim-/);
     assert.match(doc, /không cần\s+Git/);

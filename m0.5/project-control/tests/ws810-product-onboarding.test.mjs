@@ -113,8 +113,8 @@ test('WS810 trang bat dau co micro lon, viec thuong, toi bi ket; WS861 o nhap ke
 });
 
 test('WS810 tai lieu nguoi dung co minh hoa so do + vi du tron vong', () => {
-  const guide = fs.readFileSync(path.join(ROOT, 'docs/user/HUONG-DAN-BAT-DAU.md'), 'utf8');
-  const kb = fs.readFileSync(path.join(ROOT, 'docs/user/TRO-GIUP-KB.md'), 'utf8');
+  const guide = fs.readFileSync(path.join(ROOT, 'docs/user/BAT-DAU.md'), 'utf8');
+  const kb = fs.readFileSync(path.join(ROOT, 'docs/user/TRO-GIUP-MOT-CUA.md'), 'utf8');
   assert.match(guide, /```mermaid/);
   assert.match(guide, /Ví dụ trọn vòng/);
   assert.match(guide, /Windows/); assert.match(guide, /macOS/);

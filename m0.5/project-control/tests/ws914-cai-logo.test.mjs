@@ -30,7 +30,7 @@ test('WS914 PNG logo/icon dung kich thuoc', () => {
 
 test('WS914 logo gan vao README, huong dan, popup va manifest tien ich', () => {
   assert.match(read('README.md'), /cai-logo\.svg" alt="Logo CAI"/);
-  assert.ok(read('docs/user/HUONG-DAN-BAT-DAU.md').includes('images/cai-logo.svg'));
+  assert.ok(read('docs/user/BAT-DAU.md').includes('images/cai-logo.svg'));
   assert.match(read('tools/cai-browser-extension/popup.html'), /icon128\.png" alt="Logo CAI"/);
   const manifest = JSON.parse(read('tools/cai-browser-extension/manifest.json'));
   assert.equal(manifest.icons['128'], 'icon128.png');

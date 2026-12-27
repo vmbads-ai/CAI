@@ -1,0 +1,17 @@
+[Unit]
+Description=CAI catalog collector (collect free APIs, publish signed catalog)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=cai-worker
+WorkingDirectory=%h/cai-catalog-collector
+Environment=CAI_CATALOG_OUT=%h/cai-catalog-collector/out/catalog.json
+Environment=CAI_CATALOG_SIGNING_KEY=%h/.cai-catalog/signing-key.pem
+ExecStart=/usr/bin/node src/collector.mjs
+ExecStart=%h/cai-catalog-collector/deploy/push-catalog.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=%h/cai-catalog-collector %h/cai-catalog-repo
+MemoryMax=256M

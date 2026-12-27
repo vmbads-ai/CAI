@@ -93,7 +93,7 @@ test("ws832: monitor /api/kb tim khong dau, /bat-dau co muc tro giup, API cu ngu
 });
 
 test("ws832: huong dan nguoi dung co anh tung muc kem chu thich/mo ta thay the", () => {
-  const doc = fs.readFileSync(path.join(ROOT, "docs/user/TIM-TRO-GIUP-DE-TIEP-CAN.md"), "utf8");
+  const doc = fs.readFileSync(path.join(ROOT, "docs/user/TRO-GIUP-MOT-CUA.md"), "utf8");
   for (const img of ["01-bat-dau-linux.png", "02-giao-viec-linux.png", "03-lich-su-linux.png",
     "04-viec-do-quyen-linux.png", "05-sap-xep-web-linux.png", "06-toi-bi-ket-linux.png",
     "07-tro-giup-kb-linux.png"]) {
@@ -101,6 +101,6 @@ test("ws832: huong dan nguoi dung co anh tung muc kem chu thich/mo ta thay the",
   }
   assert.ok((doc.match(/!\[.+\]\(images\//g) ?? []).length >= 7, "mo ta thay the tung anh");
   assert.ok(doc.includes("không dấu") && doc.includes("Tab") && doc.includes("200%"));
-  const kb = fs.readFileSync(path.join(ROOT, "docs/user/TRO-GIUP-KB.md"), "utf8");
-  assert.ok(kb.includes("TIM-TRO-GIUP-DE-TIEP-CAN.md"));
+  const kb = fs.readFileSync(path.join(ROOT, "docs/user/TRO-GIUP-MOT-CUA.md"), "utf8");
+  assert.ok(kb.includes("#tim-tro-giup-de-tiep-can"));
 });

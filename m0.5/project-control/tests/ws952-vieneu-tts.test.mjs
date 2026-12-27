@@ -8,13 +8,13 @@ import {
   downloadVieneuPack, deleteVieneuPack,
 } from '../product-vieneu-tts.mjs';
 
-test('ws952 ghim ban/SHA, 33 giong, 6 goi y can bang, clone tat', () => {
+test('ws952 ghim ban/SHA, 20 giong allowlist WS975C, 6 goi y can bang, clone tat', () => {
   assert.equal(VIENEU_PIN.version, 'v0.2.8');
   assert.equal(VIENEU_PIN.commit, 'ce1050160097a3ce7b9dddb4010910bd7901f3fb');
   assert.match(VIENEU_PIN.sha256, /^[0-9a-f]{64}$/);
   assert.equal(VIENEU_PIN.cloneDefaultOff, true);
-  assert.equal(VIENEU_VOICES.length, 33);
-  assert.equal(new Set(VIENEU_VOICES.map((v) => v.id)).size, 33);
+  assert.equal(VIENEU_VOICES.length, 20);
+  assert.equal(new Set(VIENEU_VOICES.map((v) => v.id)).size, 20);
   assert.equal(VIENEU_SUGGESTED.length, 6);
   const sug = VIENEU_SUGGESTED.map((id) => VIENEU_VOICES.find((v) => v.id === id));
   assert.deepEqual([...new Set(sug.map((v) => v.region))].sort(), ['bac', 'nam', 'trung']);
@@ -23,9 +23,9 @@ test('ws952 ghim ban/SHA, 33 giong, 6 goi y can bang, clone tat', () => {
 });
 
 test('ws952 chia doan luan phien 2-3 giong khong rot/trung', () => {
-  const segs = splitVieneuSegments('Doan mot. Doan hai. Doan ba. Doan bon.', ['hai_dang', 'quang_son', 'thuy_dung']);
+  const segs = splitVieneuSegments('Doan mot. Doan hai. Doan ba. Doan bon.', ['minh_duc', 'quang_son', 'thuy_dung']);
   assert.equal(segs.length, 4);
-  assert.deepEqual(segs.map((s) => s.voiceId), ['hai_dang', 'quang_son', 'thuy_dung', 'hai_dang']);
+  assert.deepEqual(segs.map((s) => s.voiceId), ['minh_duc', 'quang_son', 'thuy_dung', 'minh_duc']);
   assert.equal(segs.map((s) => s.text).join(' '), 'Doan mot. Doan hai. Doan ba. Doan bon.');
   assert.equal(splitVieneuSegments('Mot cau.', ['giong-la']).length, 1);
 });
@@ -49,13 +49,13 @@ test('ws952 streaming chunk phat ngay, nhieu giong, khong clone', async () => {
   const calls = []; const chunks = [];
   const tools = { ready: true, bin: '/fake/vieneu', home: '/fake/home' };
   const r = await streamVieneuSpeech('Doan mot. Doan hai.', {
-    voiceIds: ['hai_dang', 'thuy_dung'], tools, spawnFn: fakeSpawn(calls),
+    voiceIds: ['minh_duc', 'thuy_dung'], tools, spawnFn: fakeSpawn(calls),
     onChunk: (b) => chunks.push(b.length),
   });
   assert.equal(r.ok, true);
   assert.equal(r.chunks, 4);
   assert.deepEqual(chunks, [9600, 9600, 9600, 9600]);
-  assert.deepEqual(r.voicesUsed, ['hai_dang', 'thuy_dung']);
+  assert.deepEqual(r.voicesUsed, ['minh_duc', 'thuy_dung']);
   assert.ok(r.firstAudioMs !== null);
   for (const c of calls) {
     assert.deepEqual(c.args.slice(0, 4), ['stream', '--raw-stdout', '--model', 'q8']);

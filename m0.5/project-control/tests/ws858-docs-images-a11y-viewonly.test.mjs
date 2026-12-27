@@ -31,14 +31,29 @@ const NEW_IMAGES = {
   'TINH-CACH-CA-KHIA-DOI-TEN.md': '23-tinh-cach-doi-ten-linux.png',
 };
 
-test('ws858: 21/21 doc user (WS929 them GOI-CAI-GON) co anh that, alt ro, 0 anh mo coi, 0 link hong', () => {
+test('ws858: 5 cua tai lieu (WS975-B gop 21 doc) co anh that, alt ro, 0 anh mo coi, 0 link hong', () => {
+  const DOORS = ['BAT-DAU.md','TRO-CHUYEN-VA-NHIEM-VU.md','TRO-GIUP-MOT-CUA.md','CAI-DAT-VA-NANG-CAO.md','DOC-SACH-VA-GIONG.md'];
+  const DOOR_OF = {
+  "AUDIT-CONG-BETA.md": "TRO-GIUP-MOT-CUA.md",
+  "BETA-LINUX.md": "BAT-DAU.md",
+  "BETA-NOI-BO.md": "TRO-GIUP-MOT-CUA.md",
+  "CAP-NHAT-QUAY-LUI.md": "CAI-DAT-VA-NANG-CAO.md",
+  "GIAN-DOAN-QUYEN.md": "TRO-CHUYEN-VA-NHIEM-VU.md",
+  "GIAO-VIEC-TU-DO.md": "TRO-CHUYEN-VA-NHIEM-VU.md",
+  "GIONG-NOI-TREN-MAY.md": "DOC-SACH-VA-GIONG.md",
+  "KICH-BAN-BETA-KIN-15-PHUT.md": "BAT-DAU.md",
+  "MAY-CUA-TOI.md": "TRO-CHUYEN-VA-NHIEM-VU.md",
+  "QUYET-DINH-BETA-KIN.md": "TRO-GIUP-MOT-CUA.md",
+  "SAP-XEP-FILE-WEB.md": "TRO-CHUYEN-VA-NHIEM-VU.md",
+  "TINH-CACH-CA-KHIA-DOI-TEN.md": "CAI-DAT-VA-NANG-CAO.md"
+};
   const docs = fs.readdirSync(USER_DOCS).filter((f) => f.endsWith('.md'));
-  assert.equal(docs.length, 21);
+  assert.equal(docs.length, 28, '21 trang chuyen huong + 5 cua + muc luc + DOCKER (WS964)');
   const referenced = new Set();
-  for (const doc of docs) {
+  for (const doc of [...DOORS, 'README.md']) {
     const md = fs.readFileSync(path.join(USER_DOCS, doc), 'utf8');
     const images = [...md.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)];
-    assert.ok(images.length >= 1, doc + ' chua co anh minh hoa');
+    if (DOORS.includes(doc)) assert.ok(images.length >= 1, doc + ' chua co anh minh hoa');
     for (const [, alt, src] of images) {
       assert.ok(alt.trim().length >= 20, doc + ' alt qua ngan: ' + alt);
       assert.ok(fs.existsSync(path.join(USER_DOCS, src)), doc + ' anh khong ton tai: ' + src);
@@ -51,7 +66,7 @@ test('ws858: 21/21 doc user (WS929 them GOI-CAI-GON) co anh that, alt ro, 0 anh 
     }
   }
   for (const [doc, img] of Object.entries(NEW_IMAGES)) {
-    const md = fs.readFileSync(path.join(USER_DOCS, doc), 'utf8');
+    const md = fs.readFileSync(path.join(USER_DOCS, DOOR_OF[doc]), 'utf8');
     assert.ok(md.includes(`](images/${img})`), doc + ' thieu anh ' + img);
     const buf = fs.readFileSync(path.join(USER_DOCS, 'images', img));
     assert.ok(buf.length > 5000, img + ' qua nho ' + buf.length);
@@ -59,8 +74,14 @@ test('ws858: 21/21 doc user (WS929 them GOI-CAI-GON) co anh that, alt ro, 0 anh 
     assert.ok(buf.readUInt32BE(16) >= 600 && buf.readUInt32BE(20) >= 150, img + ' kich thuoc nho');
     assert.match(md, /Ảnh thật (trên )?Linux/, doc + ' chu thich phai noi anh that Linux');
   }
-  const onDisk = fs.readdirSync(path.join(USER_DOCS, 'images'));
-  assert.deepEqual(onDisk.filter((f) => !referenced.has(f)), [], 'anh mo coi');
+  // Tai san thuong hieu (logo/favicon/ban goc) dung o README + trang
+  // thuong hieu, khong bat buoc gan trong 5 cua; chi anh minh hoa mo coi moi loi.
+  const brand = ['README.md', 'docs/THUONG-HIEU-CAI.md']
+    .filter((f) => fs.existsSync(path.join(ROOT, f)))
+    .map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+  const onDisk = fs.readdirSync(path.join(USER_DOCS, 'images'))
+    .filter((f) => fs.statSync(path.join(USER_DOCS, 'images', f)).isFile());
+  assert.deepEqual(onDisk.filter((f) => !referenced.has(f) && !brand.includes(f)), [], 'anh mo coi');
 });
 
 test('ws858: moi o nhap co aria-label, ban phim/trinh doc DOM du ten', () => {

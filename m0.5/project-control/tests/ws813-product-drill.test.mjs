@@ -51,11 +51,11 @@ test('WS813 giao dien /bat-dau noi nut that + anh Linux trong docs', () => {
   }
   const img = path.join(ROOT, 'docs/user/images/bat-dau-linux.png');
   assert.ok(fs.existsSync(img) && fs.statSync(img).size > 10000, 'anh chup that Linux');
-  const guide = fs.readFileSync(path.join(ROOT, 'docs/user/HUONG-DAN-BAT-DAU.md'), 'utf8');
-  const kb = fs.readFileSync(path.join(ROOT, 'docs/user/TRO-GIUP-KB.md'), 'utf8');
+  const guide = fs.readFileSync(path.join(ROOT, 'docs/user/BAT-DAU.md'), 'utf8');
+  const kb = fs.readFileSync(path.join(ROOT, 'docs/user/TRO-GIUP-MOT-CUA.md'), 'utf8');
   assert.match(guide, /images\/bat-dau-linux\.png/);
   assert.match(kb, /images\/bat-dau-linux\.png/);
-  assert.ok(fs.existsSync(path.join(ROOT, 'docs/user/BETA-NOI-BO.md')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'docs/user/TRO-GIUP-MOT-CUA.md')));
 });
 
 test('WS813 API drill loopback tron vong qua HTTP that', async () => {

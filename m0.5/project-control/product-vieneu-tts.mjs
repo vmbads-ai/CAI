@@ -2,8 +2,11 @@
 // Ethan nghe thu dat (streaming + 3 giong luan phien) 2026-12-27.
 // Ghim v0.2.8/commit/SHA, model q8, clone TAT mac dinh (khong tai
 // tai nguyen clone, khong lenh clone trong CAI). Code Apache-2.0,
-// model pnnbao-ump/VieNeu-TTS-v3-Turbo Apache-2.0, giong preset co
-// dong y theo model card. Khong dong goi vao ban chinh (~260MB),
+// model pnnbao-ump/VieNeu-TTS-v3-Turbo Apache-2.0. WS975C: chi bat
+// 20 giong khop ten preset upstream (consent theo model card, cho
+// hash-check embedding truoc phat hanh); 13 giong chi ban Rust co
+// chua ro provenance/consent -> TAT, khong hien picker/phan vai.
+// Khong dong goi vao ban chinh (~260MB),
 // tai tu nguon chinh thuc khi nguoi dung bam, ngoai tuyen sau tai.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,9 +29,9 @@ export const VIENEU_PIN = Object.freeze({
   cloneDefaultOff: true,
 });
 
-// 33 giong preset catalog v0.2.8 (vung/gioi tinh nguyen catalog).
+// 33 giong preset catalog Rust v0.2.8 (vung/gioi tinh nguyen catalog).
 const V = (id, name, region, gender) => Object.freeze({ id, name, region, gender });
-export const VIENEU_VOICES = Object.freeze([
+export const VIENEU_CATALOG_VOICES = Object.freeze([
   V('adam_bua', 'Adam bựa', 'bac', 'male'), V('thien_minh', 'Thiện Minh', 'bac', 'male'),
   V('hai_dang', 'Hải Đăng', 'bac', 'male'), V('thien_tam_duc', 'Thiền Tâm Đức', 'bac', 'male'),
   V('huu_duc', 'Hữu Đức', 'bac', 'male'), V('minh_duc', 'Minh Đức', 'bac', 'male'),
@@ -48,8 +51,31 @@ export const VIENEU_VOICES = Object.freeze([
   V('kim_thanh', 'Kim Thanh', 'nam', 'female'), V('my_duyen', 'Mỹ Duyên', 'nam', 'female'),
   V('thuc_doan', 'Thục Đoan', 'nam', 'female'),
 ]);
-// ~6 giong goi y can bang mien/gioi tinh cho man doi giong (Sunny UX).
-export const VIENEU_SUGGESTED = Object.freeze(['hai_dang', 'truc_ly', 'quang_son', 'ngoc_tran', 'gia_huy', 'thuy_dung']);
+// WS975C allowlist fail-closed: 20 giong khop ten 23 preset upstream
+// pnnbao-ump/VieNeu-TTS-v3-Turbo (Apache-2.0, consent theo model card).
+// Khop ten chua chac cung embedding: truoc phat hanh phai hash-check
+// voices_v3_turbo.json upstream vs catalog Rust v0.2.8, lech thi tat.
+export const VIENEU_ALLOWLIST = Object.freeze([
+  'mai_anh', 'minh_duc', 'ngoc_huyen', 'ngoc_linh', 'pham_tuyen',
+  'quynh_anh', 'thanh_binh', 'truc_ly', 'xuan_vinh', 'doan_trang',
+  'ngoc_tran', 'quang_son', 'adam', 'kim_thanh', 'minh_triet',
+  'my_duyen', 'thai_son', 'thuy_dung', 'thuc_doan', 'duc_tri',
+]);
+const ALLOW = new Set(VIENEU_ALLOWLIST);
+export const VIENEU_VOICES = Object.freeze(
+  VIENEU_CATALOG_VOICES.filter((v) => ALLOW.has(v.id))
+    .map((v) => Object.freeze({ ...v, enabled: true, license: 'Apache-2.0', provenance: 'upstream-preset-name-match' })),
+);
+// 13 giong chi ban Rust co: chua ro nguon goc/giay phep/consent -> tat,
+// khong hien trong picker, khong phan vai Doc sach, khong goi y. Mo lai
+// chi khi co provenance+consent tung giong hoac hash khop preset upstream.
+export const VIENEU_DISABLED_VOICES = Object.freeze(
+  VIENEU_CATALOG_VOICES.filter((v) => !ALLOW.has(v.id))
+    .map((v) => Object.freeze({ ...v, enabled: false, reason_vi: 'Chưa rõ nguồn gốc/giấy phép — tạm tắt' })),
+);
+// ~6 giong goi y can bang mien/gioi tinh, chi trong allowlist (WS975C
+// bo hai_dang/gia_huy chua ro provenance khoi goi y).
+export const VIENEU_SUGGESTED = Object.freeze(['minh_duc', 'truc_ly', 'quang_son', 'ngoc_tran', 'thai_son', 'thuy_dung']);
 
 export function pickVieneuVoice({ voiceId = null, region = 'nam', gender = 'female' } = {}) {
   return VIENEU_VOICES.find((v) => v.id === voiceId)
@@ -98,10 +124,10 @@ export function vieneuStatus(opts = {}) {
   return {
     ready: d.ready, version: VIENEU_PIN.version, commit: VIENEU_PIN.commit,
     approxBytes: VIENEU_PIN.approxBytes, offlineAfterDownload: true,
-    cloneDefaultOff: true, streaming: true, enhancedGatedExcluded: true, voicesProvenance: "33 giong ban Rust chua khop upstream 23 giong: noi bo dung duoc, phat hanh can bang provenance/consent tung giong hoac allowlist", sampleRate: VIENEU_PIN.sampleRate,
+    cloneDefaultOff: true, streaming: true, enhancedGatedExcluded: true, voicesProvenance: "WS975C: bat 20 giong khop ten preset upstream Apache-2.0/consent theo model card (cho hash-check embedding truoc phat hanh); tat 13 giong chi ban Rust co chua ro nguon goc/giay phep", disabledVoices: VIENEU_DISABLED_VOICES, sampleRate: VIENEU_PIN.sampleRate,
     voices: VIENEU_VOICES, suggested: VIENEU_SUGGESTED,
     notice: d.ready
-      ? 'Giọng VieNeu đã sẵn sàng trên máy, đọc phát ngay và dùng ngoại tuyến. Lưu ý: 33 giọng bản này chưa khớp danh sách gốc 23 giọng, chưa tuyên bố sạch giấy phép để phát hành.'
+      ? 'Giọng VieNeu đã sẵn sàng trên máy, đọc phát ngay và dùng ngoại tuyến. Chỉ bật 20 giọng khớp danh sách gốc; 13 giọng chưa rõ nguồn gốc/giấy phép đã tạm tắt.'
       : 'Chưa tải gói giọng VieNeu (khoảng 260 MB). Tải xong dùng ngoại tuyến; chưa tải thì CAI dùng giọng cũ.',
   };
 }

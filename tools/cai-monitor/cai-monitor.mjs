@@ -2059,7 +2059,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.error('CAI chưa mở được trên máy này: ' + (err?.message ?? err));
       process.exit(1);
     });
-    server.listen(port, '127.0.0.1', () =>
-      console.log('CAI Monitor: http://127.0.0.1:' + port + '/ (loopback only)'));
+    const host = ['127.0.0.1', '0.0.0.0', '::1', '::'].includes(process.env.CAI_MONITOR_HOST) ? process.env.CAI_MONITOR_HOST : '127.0.0.1'; // WS964 Docker
+    server.listen(port, host, () =>
+      console.log('CAI Monitor: http://127.0.0.1:' + port + '/bat-dau'));
   }
 }

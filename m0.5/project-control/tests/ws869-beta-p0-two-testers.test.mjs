@@ -94,7 +94,7 @@ test('ws869 key xoa/thu hoi/doi + chinh sach plain 0600 noi ro gioi han', async 
 });
 
 test.skip('ws869 goi beta 2 nguoi + evidence du muc 1-7, form Bat dau la duong chinh [WS959: report/evidence da loai khoi cay hien tai, con trong lich su Git]', async () => {
-  const pack = await fs.readFile(path.join(ROOT, 'docs/user/BETA-KIN-2-NGUOI.md'), 'utf8');
+  const pack = await fs.readFile(path.join(ROOT, 'docs/user/BAT-DAU.md'), 'utf8');
   for (const needle of ['git rev-parse HEAD', '6/6', '10/10', 'Debian 13',
     '2 CPU', 'Clone qua mạng', 'ba miền Bắc/Trung/Nam', 'hồ sơ riêng',
     '0600', 'chưa mã hóa', 'trang Bắt đầu', 'thử nghiệm/chưa kiểm chứng',

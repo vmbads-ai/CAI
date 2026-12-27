@@ -149,14 +149,14 @@ test('ws853: KB co anh loi that Linux 4 trang thai, alt day du, file ton tai', (
   assert.equal(searchKb('nau com ngon').reason, 'NO_MATCH');
   assert.equal(searchKb('thoi tiet ngay mai').ok, false);
   assert.ok(searchKb('quota').results.every((r) => r.score >= 2));
-  const doc = read('docs/user/TRO-GIUP-KB.md');
+  const doc = read('docs/user/TRO-GIUP-MOT-CUA.md');
   for (const image of Object.values(want)) {
     assert.ok(doc.includes(`](${image})`), `TRO-GIUP-KB chua gan ${image}`);
   }
 });
 
 test('ws853: kich ban beta kin 15 phut tung phut + mau phan hoi, khong tu moi', () => {
-  const doc = read('docs/user/KICH-BAN-BETA-KIN-15-PHUT.md');
+  const doc = read('docs/user/BAT-DAU.md');
   for (let m = 0; m < 15; m++) {
     assert.ok(doc.includes(`Phút ${m}–${m + 1}`), `thieu Phút ${m}–${m + 1}`);
   }
@@ -164,8 +164,8 @@ test('ws853: kich ban beta kin 15 phut tung phut + mau phan hoi, khong tu moi', 
     'mật khẩu', 'OTP', 'hết quota', 'Hoàn tác', 'Dừng buổi thử']) {
     assert.ok(doc.includes(s), `kich ban thieu: ${s}`);
   }
-  const beta = read('docs/user/BETA-NOI-BO.md');
-  assert.ok(beta.includes('KICH-BAN-BETA-KIN-15-PHUT.md'), 'BETA-NOI-BO link kich ban');
+  const beta = read('docs/user/TRO-GIUP-MOT-CUA.md');
+  assert.ok(beta.includes('BAT-DAU.md#kich-ban-beta-kin-15-phut'), 'BETA-NOI-BO link kich ban');
   assert.ok(beta.includes('PolyForm'), 'BETA-NOI-BO cap nhat giay phep WS851');
 });
 

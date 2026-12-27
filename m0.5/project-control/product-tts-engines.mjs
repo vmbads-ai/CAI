@@ -36,7 +36,7 @@ export const TTS_ENGINES = Object.freeze({
   }),
   vieneu: Object.freeze({
     id: 'vieneu', label: 'Giọng ba miền (VieNeu)', isDefault: false,
-    version: 'v0.2.8', license: 'Apache-2.0 (33 giọng chưa khớp upstream 23, phát hành cần provenance)',
+    version: 'v0.2.8', license: 'Apache-2.0 (bật 20 giọng khớp upstream, tắt 13 chưa rõ nguồn gốc — WS975C)',
     approxBytes: 260 * 1024 * 1024, modelSha256: null,
     note: 'Giọng Bắc/Trung/Nam rõ, chậm và nặng hơn hai bộ kia.',
     voices: VIENEU_VOICES, suggested: VIENEU_SUGGESTED,

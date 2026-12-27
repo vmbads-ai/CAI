@@ -2405,6 +2405,21 @@ export async function routeFreeProvider({ provider = 'tavily', query, messages,
 // loi du lieu dau vao/secret/mang thi dung ngay, khong thu mu,
 // khong paid fallback. Trace ghi thu tu + ly do loi thuong.
 const AUTO_FALLBACK_RE = /(NO_KEY|PAYMENT_STATE|FREE_CAP_REACHED|RATE_LIMITED|LEDGER|RECHECK_EXPIRED|TERMS_REVIEW_STALE|ROUTE_DENIED|USE_DENIED|OPERATION_DENIED)/;
+// WS975: loi mang/5xx cua MOT provider (may chu do, DNS rieng)
+// thi chuyen tuyen free ke, khong dung o nguon dau. Nhung 2 loi
+// mang lien tiep = nhieu kha nang mat mang tai may: dung ngay
+// bao binh dan, khong thu het 7 nguon x 30 giay timeout.
+// 4xx (401/403...) giu dung: loi khoa/quyen can nguoi xem.
+export const QUOTA_EXHAUSTED_MESSAGE =
+  'Đã hết quota token. CAI tạm dừng và chờ lượt hồi phục.';
+export const NETWORK_DOWN_MESSAGE =
+  'CAI chưa nối được mạng tới các dịch vụ miễn phí. '
+  + 'Việc của bạn đã lưu nguyên; kiểm tra mạng rồi thử lại.';
+const isNetworkFail = (r) => /_NETWORK_ERROR$/.test(String(r?.reason || ''));
+const isServerFail = (r) => /_HTTP_ERROR$/.test(String(r?.reason || ''))
+  && Number(r?.status) >= 500;
+const isQuotaFail = (r) => /(RATE_LIMITED|FREE_CAP_REACHED)$/
+  .test(String(r?.reason || ''));
 export async function routeFreeProviderAuto({ providers, query,
   messages, purpose = 'plan', operation, texts, documents, use,
   model, dataDir, apiKey, apiKeys = {}, keyDir, fetchFn,
@@ -2512,7 +2527,12 @@ export async function routeFreeProviderAuto({ providers, query,
       model: r.model, explanation: r.explanation })),
     attempts: [] };
   if (!ordering.ordered.length) {
+    const allQuota = allExcluded.length > 0 && allExcluded.every(
+      (x) => /het quota/.test(x.explanation));
     return { ok: false, reason: 'NO_ELIGIBLE_FREE_PROVIDER',
+      ...(allQuota ? { quota_exhausted: true,
+        user_message: QUOTA_EXHAUSTED_MESSAGE,
+        notice: QUOTA_EXHAUSTED_MESSAGE } : {}),
       network_calls: 0, paid_fallback: false,
       learned_recorded: false,
       learned_reason: 'khong co goi mang (khong provider nao '
@@ -2524,6 +2544,8 @@ export async function routeFreeProviderAuto({ providers, query,
   }
   let totalNetwork = 0;
   let last = null;
+  const failures = [];
+  let consecutiveNetwork = 0;
   for (const cand of ordering.ordered) {
     const r = await routeFreeProvider({ provider: cand.provider,
       query, messages, purpose, operation, texts, documents, use,
@@ -2542,10 +2564,22 @@ export async function routeFreeProviderAuto({ providers, query,
             .map((x) => x.explanation).join(' ') : ''),
         trace: { ...(r.trace || {}), routing } };
     }
-    if (!AUTO_FALLBACK_RE.test(String(r.reason || ''))) break;
+    failures.push(r);
+    consecutiveNetwork = isNetworkFail(r) ? consecutiveNetwork + 1 : 0;
+    if (consecutiveNetwork >= 2) break;
+    if (!AUTO_FALLBACK_RE.test(String(r.reason || ''))
+      && !isNetworkFail(r) && !isServerFail(r)) break;
   }
   routing.chosen_provider = null;
+  const quotaOut = failures.length > 0 && failures.every(isQuotaFail);
+  const networkDown = consecutiveNetwork >= 2;
   return { ...last, network_calls: totalNetwork, routing,
+    ...(quotaOut ? { quota_exhausted: true,
+      user_message: QUOTA_EXHAUSTED_MESSAGE,
+      notice: QUOTA_EXHAUSTED_MESSAGE } : {}),
+    ...(networkDown ? { network_down: true,
+      user_message: NETWORK_DOWN_MESSAGE,
+      notice: NETWORK_DOWN_MESSAGE } : {}),
     routing_explanation: 'Da thu theo thu tu mem ('
       + ordering.ordered.map((r) => r.provider).join(' -> ')
       + ') nhung chua duoc; khong chuyen sang dich vu tra phi. '

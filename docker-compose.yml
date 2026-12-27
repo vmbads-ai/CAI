@@ -1,0 +1,48 @@
+# CAI Docker: mot lenh chay  ->  docker compose up -d --build
+# Mo http://127.0.0.1:49380/bat-dau tren chinh may nay.
+# Cong chi mo o 127.0.0.1 cua may chu: nguoi ngoai mang khong vao duoc.
+# Dung doi thanh 49380:49380 tru khi ban hieu ro va tu chiu trach nhiem.
+services:
+  cai:
+    build:
+      context: .
+      target: cai
+    image: cai:local
+    container_name: cai
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:49380:49380"
+    volumes:
+      - cai-config:/home/cai/.config/cai
+      - cai-data:/home/cai/.local/share/cai
+      - cai-workspace:/home/cai/workspace
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # Ban kem OpenCode (nang hon): docker compose --profile opencode up -d --build cai-opencode
+  # Chi chay mot trong hai ban, vi cung dung cong 49380.
+  cai-opencode:
+    profiles: ["opencode"]
+    build:
+      context: .
+      target: cai-opencode
+    image: cai:opencode
+    container_name: cai-opencode
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:49380:49380"
+    volumes:
+      - cai-config:/home/cai/.config/cai
+      - cai-data:/home/cai/.local/share/cai
+      - cai-workspace:/home/cai/workspace
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  cai-config:
+  cai-data:
+  cai-workspace:

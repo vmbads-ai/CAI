@@ -35,16 +35,16 @@ test('WS846 THIRD-PARTY day du thanh phan + giay phep', () => {
 });
 
 test('WS846 goi quyet dinh Ethan: 3 lua chon LICENSE + invite/public + stable + WS831, co khuyen nghi', () => {
-  const d = read('docs/user/QUYET-DINH-BETA-KIN.md');
+  const d = read('docs/user/TRO-GIUP-MOT-CUA.md');
   for (const s of ['MIT', 'Apache-2.0', 'Giữ kín', 'invite', 'public', 'stable', 'WS831', 'Khuyến nghị', 'không tự chốt']) {
     assert.ok(d.toLowerCase().includes(s.toLowerCase()), `trang quyet dinh thieu ${s}`);
   }
 });
 
 test('WS846 checklist beta cap nhat bang chung WS826-844, noi that chua kiem chung', () => {
-  const b = read('docs/user/BETA-NOI-BO.md');
+  const b = read('docs/user/TRO-GIUP-MOT-CUA.md');
   for (const s of ['6/6', 'WS838', 'WS831', 'rollback', 'Giới hạn beta kín', 'Mẫu phản hồi']) assert.ok(b.includes(s), `checklist thieu ${s}`);
-  const a = read('docs/user/AUDIT-CONG-BETA.md');
+  const a = read('docs/user/TRO-GIUP-MOT-CUA.md');
   assert.ok(a.includes('đạt 6/6') && a.includes('Chưa kiểm chứng'), 'audit cong beta cap nhat + trung thuc');
   assert.ok(!a.includes('Chưa kiểm chứng trên máy Windows/macOS sạch |'), 'khong con bang cu WS824');
 });

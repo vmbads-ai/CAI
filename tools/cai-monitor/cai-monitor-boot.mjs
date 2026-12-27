@@ -37,6 +37,14 @@ export async function readBootMachineCache(home) {
   } catch { return null; }
 }
 
+// WS964 Docker: mac dinh chi nghe loopback nhu cu. Trong container phai
+// nghe 0.0.0.0 thi cong moi ra duoc may chu, nhung compose chi mo cong o
+// 127.0.0.1 cua may chu va cong Host/Origin loopback van chan yeu cau la.
+export function monitorListenHost(env = process.env) {
+  const h = String(env.CAI_MONITOR_HOST ?? '');
+  return ['127.0.0.1', '0.0.0.0', '::1', '::'].includes(h) ? h : '127.0.0.1';
+}
+
 function sendRaw(socket, status, contentType, body) {
   const buf = Buffer.from(body, 'utf8');
   socket.end('HTTP/1.1 ' + status + '\r\ncontent-type: ' + contentType
@@ -152,7 +160,7 @@ if ((process.argv[1] ?? '').endsWith('cai-monitor-boot.mjs')) {
       console.error('CAI chưa mở được trên máy này: ' + (err?.message ?? err));
       process.exit(1);
     });
-    server.listen(port, '127.0.0.1', () =>
-      console.log('CAI Monitor: http://127.0.0.1:' + port + '/ (loopback only)'));
+    server.listen(port, monitorListenHost(), () =>
+      console.log('CAI Monitor: http://127.0.0.1:' + port + '/bat-dau'));
   }
 }
