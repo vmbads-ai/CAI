@@ -556,7 +556,7 @@ const WORK_CLIENT_JS = '(function(){var msg=document.getElementById("workMsg"),b
 
 // WS988: nut bao loi noi moi trang, bat loi gan nhat da loc, xem truoc +
 // tick dong y moi luu/gui (hop cho tren may)/xuat. Khong tu gui ra ngoai.
-const BUG_REPORT_CLIENT_JS = `(function(){
+const BUG_REPORT_CLIENT_JS = String.raw`(function(){
 if(window.__caiBugReport)return;window.__caiBugReport=1;
 var events=[];
 function clean(t){return String(t==null?"":t).slice(0,500)
@@ -600,11 +600,11 @@ function ready(){
  "<button type=button id=bugExport>Xuất file</button><button type=button id=bugClose>Đóng</button>"+
  "<p><small>Gửi báo lỗi đưa vào hộp chờ trên máy này để bản test thu thập; CAI không tự gửi dữ liệu ra ngoài. Muốn gửi ngay cho người hỗ trợ, bạn Xuất file rồi gửi file đó.</small></p>";
  document.body.appendChild(fab);document.body.appendChild(panel);
- var desc=document.getElementById(\"bugDesc\"),agree=document.getElementById(\"bugAgree\"),
- preview=document.getElementById(\"bugPreview\"),msg=document.getElementById(\"bugMsg\");
+ var desc=document.getElementById("bugDesc"),agree=document.getElementById("bugAgree"),
+ preview=document.getElementById("bugPreview"),msg=document.getElementById("bugMsg");
  function draw(){preview.textContent=JSON.stringify(build(desc.value,agree.checked),null,2);}
  fab.onclick=function(){panel.hidden=!panel.hidden;fab.setAttribute("aria-expanded",panel.hidden?"false":"true");if(!panel.hidden){draw();desc.focus();}};
- document.getElementById(\"bugClose\").onclick=function(){panel.hidden=true;fab.setAttribute("aria-expanded","false");fab.focus();};
+ document.getElementById("bugClose").onclick=function(){panel.hidden=true;fab.setAttribute("aria-expanded","false");fab.focus();};
  desc.addEventListener("input",draw);agree.addEventListener("change",draw);
  function needAgree(){if(agree.checked)return true;msg.textContent="Bạn xem trước rồi tick đồng ý giúp CAI nhé.";agree.focus();return false;}
  function post(action){if(!needAgree())return;msg.textContent="Đang lưu báo lỗi…";
@@ -613,9 +613,9 @@ function ready(){
   .then(function(r){return r.json();}).then(function(r){msg.textContent=r.notice||(r.ok?"Đã lưu báo lỗi.":"Chưa lưu được báo lỗi.");
    if(r.report)preview.textContent=JSON.stringify(r.report,null,2);})
   .catch(function(){msg.textContent="Chưa nối được CAI để lưu. Bạn bấm Xuất file để giữ báo lỗi nhé.";});}
- document.getElementById(\"bugSave\").onclick=function(){post("save");};
- document.getElementById(\"bugSend\").onclick=function(){post("submit");};
- document.getElementById(\"bugExport\").onclick=function(){if(!needAgree())return;
+ document.getElementById("bugSave").onclick=function(){post("save");};
+ document.getElementById("bugSend").onclick=function(){post("submit");};
+ document.getElementById("bugExport").onclick=function(){if(!needAgree())return;
   var blob=new Blob([JSON.stringify(build(desc.value,true),null,2)],{type:"application/json"});
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);
   a.download="cai-bao-loi-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";a.click();
