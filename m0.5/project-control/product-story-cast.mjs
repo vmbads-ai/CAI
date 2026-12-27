@@ -142,6 +142,9 @@ export function saveStoryPosition(dir, pos) {
     chapter: pos.chapter ?? 1, segmentIndex: pos.segmentIndex ?? 0,
     segmentText: String(pos.segmentText ?? '').slice(0, 200),
     offsetSeconds: pos.offsetSeconds ?? 0, voiceMap: pos.voiceMap ?? {},
+    totalSegments: pos.totalSegments ?? all[pos.hash]?.totalSegments ?? null,
+    charsDone: pos.charsDone ?? all[pos.hash]?.charsDone ?? null,
+    totalChars: pos.totalChars ?? all[pos.hash]?.totalChars ?? null,
     speakerEdits: pos.speakerEdits ?? all[pos.hash]?.speakerEdits ?? {},
     narratorVoiceId: pos.narratorVoiceId ?? null,
     updatedAt: new Date().toISOString(),
@@ -161,7 +164,7 @@ export function resolveResumePosition(segments, saved, currentHash) {
   if (saved.hash === currentHash) {
     const idx = Math.min(Math.max(0, saved.segmentIndex ?? 0), segments.length - 1);
     return { segmentIndex: idx, exact: true, chapter: segments[idx].chapter ?? saved.chapter ?? 1,
-      notice: `Đọc tiếp từ chương ${segments[idx].chapter ?? saved.chapter ?? 1} đoạn ${idx + 1}` };
+      notice: `Nghe tiếp từ chương ${segments[idx].chapter ?? saved.chapter ?? 1} đoạn ${idx + 1}` };
   }
   const needle = String(saved.segmentText ?? '').trim();
   if (needle) {

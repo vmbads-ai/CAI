@@ -92,7 +92,7 @@ test('WS1005 May tinh vao Nang cao, menu chinh khong con, duong dan cu mo dung',
 
 test('WS1005 Nang cao tab tren dau, nho tab, phim mui ten', () => {
   assert.match(monitor, /advTabs/);
-  assert.match(monitor, /Máy tính của tôi.*Dịch vụ AI và khóa.*Tự học.*File và web.*Báo lỗi và dữ liệu/s);
+  assert.match(monitor, /Máy tính của tôi.*Dịch vụ AI và khóa.*Tự học.*Báo lỗi và dữ liệu/s);
   assert.match(monitor, /cai-adv-tab/);
   assert.match(monitor, /ArrowRight/);
   assert.match(monitor, /caiShowAdvTab/);

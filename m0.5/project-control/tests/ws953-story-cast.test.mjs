@@ -40,7 +40,7 @@ test('WS953 ghi nho vi tri: luu ben, restart doc lai, doi noi dung tim doan gan 
   assert.equal(loaded.voiceMap.Lan, 'truc_ly');
   const resume = resolveResumePosition(r.segments, loaded, r.hash);
   assert.equal(resume.segmentIndex, 3);
-  assert.match(resume.notice, /Đọc tiếp từ chương 1 đoạn 4/);
+  assert.match(resume.notice, /Nghe tiếp từ chương 1 đoạn 4/);
   // File doi noi dung: hash khac, tim doan gan nhat theo text
   const changed = parseStoryCast('Chương 1: Mở đầu mới hoàn toàn khác.\n' + STORY_SAMPLE);
   const resume2 = resolveResumePosition(changed.segments, loaded, changed.hash);

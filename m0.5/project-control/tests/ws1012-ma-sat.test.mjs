@@ -14,7 +14,7 @@ test('WS1012 Thu ngay nhan ngan gon', () => {
 });
 test('WS1012 Nghe truyen trong gop mot khoi', () => {
   assert.match(html, /storyMerged/);
-  assert.match(html, /zone\.appendChild\(add\)/);
+  assert.match(html, /storyAddToggle/); // WS1015: them truyen gon cuoi, khong gop vao thu vien
 });
 test('WS1012 Cai dat bo trung May tinh cua toi, hang mot dong', () => {
   assert.match(html, /advDupHead/);
