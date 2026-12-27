@@ -1130,6 +1130,9 @@ function expectedManifest() {
   files.delete('m0.5/project-control/tests/ws966-integrity-triage.test.mjs');
   files.delete('m0.5/redbox-adapter/SCOPE-NOTE.md');
   files.delete('m0.5/redbox-connector/SCOPE-NOTE.md');
+  files.delete('docs/evidence/WS968-EVIDENCE.md');
+  files.delete('m0.5/project-control/product-rsi-learning.mjs');
+  files.delete('m0.5/project-control/tests/ws968-rsi-learning.test.mjs');
   files.delete('docs/user/BETA-KIN-2-NGUOI.md');
   files.delete('m0.5/project-control/tests/ws869-beta-p0-two-testers.test.mjs');
   files.delete('m0.5/project-control/tests/ws868-clean-vm-current-head.test.mjs');

@@ -56,9 +56,9 @@ test.skip('WS743 manifest exactness (§A.2-3, as reconciled by WS743A): 43 paths
   assert.equal(new Set([...REG3, ...deliverables]).size, 43);
   for (const p of all) assert.ok(fs.existsSync(path.join(ROOT, p)), `manifest file missing: ${p}`);
   // SHA256 anchors recorded in COMMIT-REVIEW (drift guards for review).
-  assert.ok(sha(path.join(ROOT, 'package.json')).startsWith('5ebc570acd6efef18427790c663f04c5b85c871fd8395c4bbc4578b4800afe25'));
+  assert.ok(sha(path.join(ROOT, 'package.json')).startsWith('11caa0b2d3a70a36dac89795d548734943eccd6da0a9f65bcfd4520e6aadc17b'));
   // WS748: ws600 anchor moved (post-baseline deletions added; new sha 4fb30376c003).
-  assert.ok(sha(path.join(PC, 'tests/ws600-owner-initial-commit-decision.test.mjs')).startsWith('c35319a1aea479b4bc5184a890792d1f37ff403ce8e6951a0ddebfc0d49984c5'));
+  assert.ok(sha(path.join(PC, 'tests/ws600-owner-initial-commit-decision.test.mjs')).startsWith('30082bd778ee0b7b1a28e376e1d7a52c325bbabc09ad696531370fc09bac5923'));
   assert.ok(sha(path.join(ROOT, 'reports/CAI-WORK-742-FINAL-REPORT.md')).startsWith('4ed01e796ccb'));
   assert.ok(sha(path.join(PC, 'tests/ws742-commit-readiness.test.mjs')).startsWith('5d33476055f7faca9479214ce1513b10e102b582cfb90bc92a50cff0cc7af2a2'));
   // FORBIDDEN set stays out.
