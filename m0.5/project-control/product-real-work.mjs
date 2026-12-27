@@ -52,7 +52,10 @@ function guardRoot(rootDir, repoRoot = '') {
   }
   const root = path.resolve(String(rootDir));
   const forbidden = ['/', '/etc', '/usr', '/bin', '/sbin', '/var', '/sys', '/proc', '/dev', '/boot', '/root'];
-  if (forbidden.includes(root) || forbidden.some((f) => f !== '/' && root.startsWith(f + path.sep))) {
+  // WS967d: so khop khong phan biet hoa/thuong (fs macOS/Windows: /ETC = /etc).
+  const isForbidden = (x) => { const lx = x.toLowerCase();
+    return forbidden.includes(lx) || forbidden.some((f) => f !== '/' && lx.startsWith(f + path.sep)); };
+  if (isForbidden(root)) {
     return { ok: false, reason: 'DIR_SYSTEM', notice: 'Đây là thư mục hệ thống nên CAI không sắp xếp ở đây. Bạn chọn thư mục của riêng bạn giúp CAI.' };
   }
   try { if (fs.lstatSync(root).isSymbolicLink()) {
@@ -62,7 +65,7 @@ function guardRoot(rootDir, repoRoot = '') {
   try { real = fs.realpathSync(root); } catch {
     return { ok: false, reason: 'DIR_NOT_FOUND', notice: 'CAI chưa thấy thư mục này. Bạn kiểm tra lại đường dẫn giúp CAI.' };
   }
-  if (forbidden.includes(real) || forbidden.some((f) => f !== '/' && real.startsWith(f + path.sep))) {
+  if (isForbidden(real)) {
     return { ok: false, reason: 'DIR_SYSTEM', notice: 'Đây là thư mục hệ thống nên CAI không sắp xếp ở đây. Bạn chọn thư mục của riêng bạn giúp CAI.' };
   }
   if (repoRoot) {
@@ -74,7 +77,7 @@ function guardRoot(rootDir, repoRoot = '') {
   }
   // WS855: khong sap xep trong thu muc khoa/dang nhap rieng tu ke ca
   // khi duoc chon thang (sao luu se nhan ban noi dung nhay cam).
-  if (/(^|\/)\.(ssh|gnupg|aws|kube|docker)(\/|$)/.test(real)) {
+  if (/(^|\/)\.(ssh|gnupg|aws|kube|docker)(\/|$)/i.test(real)) {
     return { ok: false, reason: 'DIR_SENSITIVE', notice: 'Đây là thư mục chứa chìa khóa đăng nhập riêng tư nên CAI không sắp xếp ở đây. Bạn chọn thư mục của riêng bạn giúp CAI.' };
   }
   let st;
@@ -97,6 +100,17 @@ function symlinkComponent(root, rel) {
     if (lst.isSymbolicLink() || !lst.isDirectory()) return part;
   }
   return null;
+}
+// WS967d: duong dan tu so (manifest/registry) phai la tuong doi sach,
+// nam trong root va thu muc cha khong phai symlink (so gia chua ../ hoac
+// cha la loi tat keo/xoa file ngoai). Tra rel chuan hoa hoac null.
+function safeRecordRel(root, rel, requiredPrefix = '') {
+  if (typeof rel !== 'string' || !rel || rel.includes('\\') || path.isAbsolute(rel)) return null;
+  const norm = path.posix.normalize(rel);
+  if (norm === '.' || norm.startsWith('../') || norm.split('/').includes('..')) return null;
+  if (requiredPrefix && !norm.startsWith(requiredPrefix)) return null;
+  if (symlinkComponent(root, path.posix.dirname(norm))) return null;
+  return norm;
 }
 function stateDirBlocked(root) {
   return symlinkComponent(root, STATE_DIR) || symlinkComponent(root, ORGANIZE_DIR);
@@ -150,6 +164,13 @@ export function organizePlan(rootDir, { repoRoot = '' } = {}) {
     }
     if (lst.isDirectory()) { skipped.push({ name, why: 'thư mục con, để nguyên' }); continue; }
     if (!lst.isFile()) { skipped.push({ name, why: 'không phải file thường' }); continue; }
+    // WS967d: hardlink (nlink>1) co the la ten thu hai cua file nhay cam
+    // ngoai thu muc (vd khoa rieng); sao luu/di chuyen se nhan ban noi
+    // dung do. Chan, de nguyen.
+    if (lst.nlink > 1) {
+      blocked.push({ name, reason: 'HARDLINK_BLOCKED', why: 'file có nhiều tên trỏ chung một nội dung (có thể là file nhạy cảm nơi khác), CAI không đụng vào' });
+      continue;
+    }
     if (SECRET_NAME_RE.test(name) || name.startsWith('.') || hasSecret(name)) {
       // WS855: ten file chua canary/secret thi che ten trong bao cao.
       blocked.push({ name: redactDiagnostics(name), reason: 'SECRET_FILE_BLOCKED', why: 'file ẩn hoặc chứa mật khẩu/chìa khóa, CAI không đọc, không di chuyển' });
@@ -177,7 +198,7 @@ export function organizePlan(rootDir, { repoRoot = '' } = {}) {
     const ext = path.extname(name);
     const stem = ext ? name.slice(0, -ext.length) : name;
     let destName = name; let n = 2;
-    while (plannedDest.has(path.join(destDirRel, destName))
+    while (plannedDest.has(path.join(destDirRel, destName).toLowerCase())
       || fs.existsSync(path.join(root, destDirRel, destName))) {
       destName = `${stem}-${n}${ext}`; n += 1;
     }
@@ -187,7 +208,7 @@ export function organizePlan(rootDir, { repoRoot = '' } = {}) {
       blocked.push({ name, reason: 'SYMLINK_BLOCKED', why: 'thư mục đích là lối tắt trỏ ra ngoài thư mục bạn chọn, CAI không di chuyển file này' });
       continue;
     }
-    plannedDest.add(path.join(destDirRel, destName));
+    plannedDest.add(path.join(destDirRel, destName).toLowerCase()); // WS967d va cham hoa/thuong
     moves.push({
       from: name, to: path.join(destDirRel, destName), category, month,
       size: lst.size, renamed: destName !== name,
@@ -279,16 +300,36 @@ export function executeOrganize(rootDir, { confirmed = false, repoRoot = '', fre
     for (const m of plan.moves) {
       const src = path.join(root, m.from);
       const slst = fs.lstatSync(src);
-      if (slst.isSymbolicLink() || !slst.isFile()) throw new Error('SRC_CHANGED_SYMLINK');
-      const before = sha256Buf(fs.readFileSync(src));
-      const backupFile = path.join(backupDir, m.from);
-      fs.copyFileSync(src, backupFile);
-      try { fs.chmodSync(backupFile, 0o600); } catch { /* best effort */ }
-      if (sha256Buf(fs.readFileSync(backupFile)) !== before) throw new Error('BACKUP_CHECKSUM_MISMATCH');
+      if (slst.isSymbolicLink() || !slst.isFile() || slst.nlink > 1) throw new Error('SRC_CHANGED_SYMLINK');
+      // WS967d race: mo O_NOFOLLOW + doi chieu inode, doc/sao luu qua fd
+      // (file bi thay bang symlink sau lstat khong keo noi dung ngoai vao
+      // ban sao luu); kiem lai thanh phan dich sau mkdir, ngay truoc khi
+      // di chuyen; link+unlink la nguyen tu khong ghi de dich vua xuat hien.
+      const fd = fs.openSync(src, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+      let before;
+      try {
+        const fst = fs.fstatSync(fd);
+        if (!fst.isFile() || fst.ino !== slst.ino || fst.dev !== slst.dev || fst.nlink > 1) {
+          throw new Error('SRC_CHANGED_SYMLINK');
+        }
+        const data = fs.readFileSync(fd);
+        before = sha256Buf(data);
+        const backupFile = path.join(backupDir, m.from);
+        fs.writeFileSync(backupFile, data, { mode: 0o600, flag: 'wx' });
+        if (sha256Buf(fs.readFileSync(backupFile)) !== before) throw new Error('BACKUP_CHECKSUM_MISMATCH');
+      } finally { fs.closeSync(fd); }
       const dest = path.join(root, m.to);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      if (fs.existsSync(dest)) throw new Error('DEST_EXISTS_NO_OVERWRITE');
-      fs.renameSync(src, dest);
+      if (symlinkComponent(root, path.dirname(m.to))) throw new Error('SYMLINK_BLOCKED');
+      const slst2 = fs.lstatSync(src);
+      if (slst2.isSymbolicLink() || slst2.ino !== slst.ino) throw new Error('SRC_CHANGED_SYMLINK');
+      try { fs.linkSync(src, dest); fs.unlinkSync(src); }
+      catch (e) {
+        if (e.code === 'EEXIST') throw new Error('DEST_EXISTS_NO_OVERWRITE');
+        if (e.code !== 'EXDEV' && e.code !== 'EPERM') throw e;
+        if (fs.existsSync(dest)) throw new Error('DEST_EXISTS_NO_OVERWRITE');
+        fs.renameSync(src, dest);
+      }
       const after = sha256Buf(fs.readFileSync(dest));
       if (after !== before) throw new Error('MOVE_CHECKSUM_MISMATCH');
       done.push({ from: m.from, to: m.to, category: m.category, sha256: before, size: m.size });
@@ -364,6 +405,11 @@ export function undoOrganize(rootDir, id, { repoRoot = '' } = {}) {
       continue;
     }
     const cur = path.join(root, ...toNorm.split('/'));
+    // WS967d: thu muc cha cua dich la symlink thi file o ngoai bi keo ve
+    // (truoc day chi kiem file cuoi). Kiem moi thanh phan cha.
+    if (symlinkComponent(root, path.dirname(toNorm))) {
+      restored.push({ from: m.to, to: m.from, missing: true, invalid: true }); continue;
+    }
     try { if (fs.lstatSync(cur).isSymbolicLink()) throw new Error('SYMLINK'); }
     catch (e) {
       if (e.message === 'SYMLINK') { restored.push({ from: m.to, to: m.from, missing: true, invalid: true }); continue; }
@@ -485,6 +531,10 @@ export function homeConsolidationPlan(homeDir, { repoRoot = '', procRoot = '/pro
       skipped.push({ name, why: 'không đúng loại đã chốt, để nguyên' });
       continue;
     }
+    if (lst.isFile() && lst.nlink > 1) { // WS967d hardlink nhu organize
+      blocked.push({ name, reason: 'HARDLINK_BLOCKED', why: 'file có nhiều tên trỏ chung một nội dung, CAI không đụng vào' });
+      continue;
+    }
     if (repoReal && (repoReal === full || repoReal.startsWith(full + path.sep))) {
       blocked.push({ name, reason: 'DIR_IN_REPO', why: 'mục này chứa chương trình CAI đang chạy, để nguyên' });
       continue;
@@ -555,6 +605,12 @@ export function executeHomeConsolidation(homeDir, { confirmed = false, repoRoot 
       if (destExists) throw new Error('DEST_EXISTS_NO_OVERWRITE');
       if (isBusy(src, busyCwdPaths(procRoot, selfPid))) throw new Error('IN_USE');
       fs.mkdirSync(path.dirname(dest), { recursive: true });
+      // WS967d: kiem lai sau mkdir (race doi thu muc dich thanh symlink/
+      // dich vua xuat hien) ngay truoc rename.
+      if (symlinkComponent(root, path.dirname(m.to))) throw new Error('SYMLINK_BLOCKED');
+      if (fs.lstatSync(src).isSymbolicLink()) throw new Error('SRC_CHANGED_SYMLINK');
+      try { fs.lstatSync(dest); throw new Error('DEST_EXISTS_NO_OVERWRITE'); } catch (e) {
+        if (e.message === 'DEST_EXISTS_NO_OVERWRITE') throw e; /* dich trong */ }
       fs.renameSync(src, dest);
       const rec = { from: m.from, to: m.to, group: m.group, symlinkBack: false };
       if (m.symlinkBack) {
@@ -617,6 +673,9 @@ export function undoHomeConsolidation(homeDir, id, { repoRoot = '' } = {}) {
       continue;
     }
     const cur = path.join(root, ...toNorm.split('/'));
+    if (symlinkComponent(root, path.dirname(toNorm))) { // WS967d cha la symlink
+      restored.push({ from: m.to, to: m.from, missing: true, invalid: true }); continue;
+    }
     const target = path.join(root, m.from);
     let curLst = null;
     try { curLst = fs.lstatSync(cur); } catch { /* dich khong con */ }
@@ -1341,8 +1400,14 @@ export function restoreQuarantined(homeDir, ids, { repoRoot = '' } = {}) {
       const quar = loadQuarantine(root);
       for (const item of quar.items) {
         if (!wanted.has(item.id) || item.status !== 'quarantined') continue;
-        const src = path.join(root, ...String(item.quarantinePath).split('/'));
-        const dest = path.join(root, ...String(item.originalPath).split('/'));
+        const srcRel = safeRecordRel(root, item.quarantinePath, `${ORGANIZE_DIR}/cach-ly/`);
+        const destRel = safeRecordRel(root, item.originalPath);
+        if (!srcRel || !destRel) {
+          blocked.push({ id: item.id, name: item.name, why: 'đường dẫn trong sổ không hợp lệ hoặc qua lối tắt, dừng để an toàn' });
+          continue;
+        }
+        const src = path.join(root, ...srcRel.split('/'));
+        const dest = path.join(root, ...destRel.split('/'));
         let destExists = false;
         try { fs.lstatSync(dest); destExists = true; } catch { /* trong */ }
         let srcExists = false;
@@ -1353,6 +1418,11 @@ export function restoreQuarantined(homeDir, ids, { repoRoot = '' } = {}) {
           continue;
         }
         fs.mkdirSync(path.dirname(dest), { recursive: true });
+        if (symlinkComponent(root, path.posix.dirname(destRel))
+          || fs.lstatSync(src).isSymbolicLink()) {
+          blocked.push({ id: item.id, name: item.name, why: 'đường khôi phục qua lối tắt, dừng để an toàn' });
+          continue;
+        }
         fs.renameSync(src, dest);
         if (item.removedSymlink) {
           try { fs.symlinkSync(dest, path.join(root, item.removedSymlink)); } catch { /* loi tat phu */ }
@@ -1431,7 +1501,8 @@ export function executeQuarantinePurge(homeDir, { approvedIds = [], repoRoot = '
         }
         const full = path.join(root, ...String(item.quarantinePath).split('/'));
         const relCheck = relInsideHome(root, full);
-        if (!relCheck || !relCheck.rel.startsWith(`${ORGANIZE_DIR}/cach-ly/`)) {
+        if (!relCheck || !relCheck.rel.startsWith(`${ORGANIZE_DIR}/cach-ly/`)
+          || !safeRecordRel(root, item.quarantinePath, `${ORGANIZE_DIR}/cach-ly/`)) {
           blocked.push({ id, name: item.name, why: 'đường dẫn cách ly không hợp lệ, dừng để an toàn' });
           continue;
         }
@@ -1786,8 +1857,14 @@ export function restoreRepoQuarantined(repoRoot, ids) {
   const restored = []; const blocked = [];
   for (const item of state.items) {
     if (!wanted.has(item.id) || item.status !== 'quarantined') continue;
-    const src = path.join(root, ...String(item.quarantinePath).split('/'));
-    const dest = path.join(root, ...String(item.path).split('/'));
+    const srcRel = safeRecordRel(root, item.quarantinePath, `${REPO_LIFECYCLE_DIR}/cach-ly/`);
+    const destRel = safeRecordRel(root, item.path);
+    if (!srcRel || !destRel) {
+      blocked.push({ id: item.id, path: item.path, why: 'đường dẫn trong sổ không hợp lệ hoặc qua lối tắt, dừng để an toàn' });
+      continue;
+    }
+    const src = path.join(root, ...srcRel.split('/'));
+    const dest = path.join(root, ...destRel.split('/'));
     let srcExists = false; let destExists = false;
     try { fs.lstatSync(src); srcExists = true; } catch { /* mat */ }
     try { fs.lstatSync(dest); destExists = true; } catch { /* trong */ }
@@ -1797,6 +1874,11 @@ export function restoreRepoQuarantined(repoRoot, ids) {
       continue;
     }
     fs.mkdirSync(path.dirname(dest), { recursive: true });
+    if (symlinkComponent(root, path.posix.dirname(destRel))
+      || fs.lstatSync(src).isSymbolicLink()) {
+      blocked.push({ id: item.id, path: item.path, why: 'đường khôi phục qua lối tắt, dừng để an toàn' });
+      continue;
+    }
     fs.renameSync(src, dest);
     item.status = 'restored';
     item.restoredAt = new Date().toISOString();
@@ -1819,7 +1901,9 @@ export function isPrivateIp(ip) {
       || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
       || (a === 100 && b >= 64 && b <= 127)
       || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19))
-      || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113) || a >= 224;
+      || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113) || a >= 224
+      || (a === 192 && b === 88 && c === 99) || (a === 192 && b === 31 && c === 196)
+      || (a === 192 && b === 175 && c === 48); // WS967d dai dac biet 6to4-relay/AMT/AS112
   }
   if (net.isIPv6(s)) {
     // Mo rong thanh 8 nhom 16-bit (ke ca duoi IPv4) roi xet theo tien to.
@@ -1843,6 +1927,11 @@ export function isPrivateIp(ip) {
     if (g.every((x) => x === 0)) return true; // ::
     if (g.slice(0, 7).every((x) => x === 0) && g[7] === 1) return true; // ::1
     if ((g[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+    if ((g[0] & 0xffc0) === 0xfec0) return true; // WS967d fec0::/10 site-local (cu)
+    if (g[0] === 0x2001 && g[1] === 0x0000) return true; // WS967d Teredo 2001::/32 nhung IPv4
+    if (g[0] === 0x2001 && g[1] === 0x0002) return true; // 2001:2::/48 benchmarking
+    if (g[0] === 0x2001 && (g[1] & 0xfff0) === 0x0020) return true; // 2001:20::/28 ORCHIDv2
+    if (g[0] === 0x5f00) return true; // 5f00::/16 SRv6 SID
     if ((g[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local
     if ((g[0] & 0xff00) === 0xff00) return true; // multicast
     if (g[0] === 0x2001 && g[1] === 0x0db8) return true; // documentation

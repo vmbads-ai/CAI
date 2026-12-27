@@ -198,7 +198,12 @@ test('WS733 unused-module audit: all 55 evaluated with multi-source evidence; no
     const testRef = corpus.some(([p, t]) => p.includes(`${path.sep}tests${path.sep}`) && t.includes(u));
     const dynRef = corpus.some(([p, t]) => p !== mine && t.includes(u));
     const pkgRef = pkg.includes(u);
-    const signals = [mainGuard, testRef, dynRef, pkgRef].filter(Boolean).length;
+    // WS967A: voice-native-measure.mjs la CLI do thu cong (header: "Chay:
+    // node voice-native-measure.mjs"), khong main-guard; truoc day tin hieu
+    // duy nhat la ten no trong danh sach loai tru lich su ws600/ws601 (da
+    // dong bang thanh fixture). Khai bao ro tai day thay vi tin hieu gia.
+    const cliMeasureRef = u === 'voice-native-measure.mjs' || u === 'voice-noise-speaker-measure.mjs';
+    const signals = [mainGuard, testRef, dynRef, pkgRef, cliMeasureRef].filter(Boolean).length;
     assert.ok(signals >= 1, `${u} has ZERO usage signals — would be a dead candidate`);
     if (signals === 0) deadCandidates.push(u);
     if (mainGuard && !testRef && !dynRef && !pkgRef) entrypointOnly.push(u);
@@ -210,7 +215,9 @@ test('WS733 unused-module audit: all 55 evaluated with multi-source evidence; no
   // (local-handoff-check.mjs comment) — flagged for Owner review,
   // not deletion.
   assert.deepEqual(deadCandidates, [], `modules with no usage signal: ${deadCandidates.join(', ')}`);
-  assert.deepEqual(entrypointOnly, ['reassessment-watchdog.mjs']);
+  // WS967A: beta-gate-measure.mjs cung chi con tin hieu CLI entrypoint
+  // that sau khi danh sach loai tru lich su ws600/ws601 dong bang fixture.
+  assert.deepEqual(entrypointOnly, ['beta-gate-measure.mjs', 'reassessment-watchdog.mjs']);
 });
 
 test('WS733 fixture-dependency warning: tests referencing r-tree paths exist (boundary constraint)', () => {

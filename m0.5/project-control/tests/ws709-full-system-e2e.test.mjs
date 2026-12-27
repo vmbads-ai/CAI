@@ -120,7 +120,9 @@ test('WS709 registration audit: tiers, package.json, manifests cover stack modul
     const frag = `ws${n}-`;
     assert.ok(mvp.includes(frag) || n === 709 ? true : mvp.includes(frag), `test:mvp must include ws${n}`);
   }
-  for (const manifest of ['ws600-owner-initial-commit-decision.test.mjs', 'ws601-post-initial-commit-invariants.test.mjs', 'ws686-closure-release.test.mjs']) {
+  // WS967A: ws600/ws601 la fixture lich su dong bang (hash), khong con la
+  // manifest dang ky module; chi ws686 con vai tro manifest hien tai.
+  for (const manifest of ['ws686-closure-release.test.mjs']) {
     const txt = fs.readFileSync(path.join(PC, 'tests', manifest), 'utf8');
     for (const f of ['project-mode.mjs', 'autonomous-operations.mjs']) {
       assert.ok(txt.includes(f), `${manifest} must register ${f}`);

@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { probeSandbox, sandboxDevOff, wrapArgv } from './sandbox-bwrap.mjs';
 
 const META = new Set(['|', '<', '$', '`', '(', ')', '{', '}', '*', '?', '~', '#', '\n', '\r']);
 
@@ -215,18 +216,22 @@ function validateSegmentPaths(seg, cwd) {
   return true;
 }
 
-export async function runCommandChain(input, { cwd, signal = null } = {}) {
+export async function runCommandChain(input, { cwd, signal = null, sandbox, timeoutMs = 10 * 60 * 1000, maxOutputBytes = 4 * 1024 * 1024 } = {}) {
   const parsed = parseCommandChain(input);
   if (!parsed.ok) return { code: -1, out: '', reason: parsed.reason };
-  return runSegments(parsed.segments, { cwd, signal });
+  if (!sandboxDevOff(sandbox)) {
+    const probe = await probeSandbox(sandbox);
+    if (!probe.ok) return { code: -1, out: '', reason: probe.reason, detail: probe.detail };
+  }
+  return runSegments(parsed.segments, { cwd, signal, sandbox, timeoutMs, maxOutputBytes });
 }
-async function runSegments(segments, { cwd, signal = null } = {}) {
+async function runSegments(segments, { cwd, signal = null, sandbox, timeoutMs, maxOutputBytes } = {}) {
   let out = '', lastCode = 0;
   for (const seg of segments) {
     if (seg.joiner === '&&' && lastCode !== 0) continue;
     if (seg.joiner === '||' && lastCode === 0) continue;
     if (seg.group) {
-      const r = await runSegments(seg.group, { cwd, signal });
+      const r = await runSegments(seg.group, { cwd, signal, sandbox, timeoutMs, maxOutputBytes });
       out += r.out; lastCode = r.code;
       if (r.reason) return { code: -1, out, reason: r.reason };
       continue;
@@ -240,13 +245,25 @@ async function runSegments(segments, { cwd, signal = null } = {}) {
     }
     const env = { PATH: process.env.PATH || '/usr/bin:/bin', LANG: process.env.LANG || 'C.UTF-8', LC_ALL: process.env.LC_ALL || 'C.UTF-8', TZ: process.env.TZ || 'UTC', HOME: cwd };
     const r = await new Promise((resolve) => {
-      let buf = '';
-      const child = spawn(seg.argv[0], seg.argv.slice(1), { cwd, env, shell: false, ...(signal ? { signal } : {}) });
-      child.stdout.on('data', (d) => { buf += d; });
-      child.stderr.on('data', (d) => { buf += d; });
-      child.on('error', () => resolve({ code: -1, buf }));
-      child.on('close', (c) => resolve({ code: c ?? -1, buf }));
+      let buf = '', timedOutSeg = false, truncatedSeg = false, done = false;
+      const wrapped = sandboxDevOff(sandbox)
+        ? { file: seg.argv[0], args: seg.argv.slice(1) }
+        : wrapArgv(seg.argv, { cwd, env, sandbox });
+      const child = spawn(wrapped.file, wrapped.args, { cwd, env, shell: false, ...(signal ? { signal } : {}) });
+      const finish = (code) => { if (!done) { done = true; clearTimeout(timer); resolve({ code, buf, timedOutSeg, truncatedSeg }); } };
+      const timer = timeoutMs > 0 ? setTimeout(() => { timedOutSeg = true; try { child.kill('SIGKILL'); } catch {} }, timeoutMs) : null;
+      const onData = (d) => {
+        if (buf.length >= maxOutputBytes) return;
+        buf += d;
+        if (buf.length > maxOutputBytes) { buf = buf.slice(0, maxOutputBytes); truncatedSeg = true; try { child.kill('SIGKILL'); } catch {} }
+      };
+      child.stdout.on('data', onData);
+      child.stderr.on('data', onData);
+      child.on('error', () => finish(-1));
+      child.on('close', (c) => finish(timedOutSeg || truncatedSeg ? -1 : (c ?? -1)));
     });
+    if (r.timedOutSeg) return { code: -1, out, timedOut: true };
+    if (r.truncatedSeg) return { code: -1, out: out + r.buf, truncated: true, reason: 'COMMAND_OUTPUT_LIMIT' };
     lastCode = r.code;
     if (seg.redirect) {
       const abs = pathInsideCwd(cwd, seg.redirect.path);
@@ -262,7 +279,13 @@ async function runSegments(segments, { cwd, signal = null } = {}) {
 
 // WS966 bo sung: ban dong bo, cung phan tich/schema/kiem duong dan
 // nhu ban bat dong bo, cho kiem chung sua chua (truoc day sh -c).
-export function runCommandChainSync(input, { cwd, timeoutMs = 30000, env = null } = {}) {
+export function runCommandChainSync(input, { cwd, timeoutMs = 30000, env = null, sandbox, maxOutputBytes = 4 * 1024 * 1024 } = {}) {
+  if (!sandboxDevOff(sandbox)) {
+    const canaryEnv = { PATH: '/usr/bin:/bin', HOME: cwd };
+    const w = wrapArgv(['true'], { cwd, env: canaryEnv, sandbox });
+    const canary = spawnSync(w.file, w.args, { cwd, env: canaryEnv, shell: false, timeout: 10000, encoding: 'utf8' });
+    if (canary.error || canary.status !== 0) return { code: -1, out: '', reason: 'SANDBOX_UNAVAILABLE' };
+  }
   const parsed = parseCommandChain(input);
   if (!parsed.ok) return { code: -1, out: '', reason: parsed.reason };
   let out = ''; let lastCode = 0;
@@ -282,10 +305,14 @@ export function runCommandChainSync(input, { cwd, timeoutMs = 30000, env = null 
         return { code: lastCode, out, exited: true };
       }
       const childEnv = env || { PATH: process.env.PATH || '/usr/bin:/bin', LANG: process.env.LANG || 'C.UTF-8', LC_ALL: process.env.LC_ALL || 'C.UTF-8', TZ: process.env.TZ || 'UTC', HOME: cwd };
-      const res = spawnSync(seg.argv[0], seg.argv.slice(1), {
+      const wrapped = sandboxDevOff(sandbox)
+        ? { file: seg.argv[0], args: seg.argv.slice(1) }
+        : wrapArgv(seg.argv, { cwd, env: childEnv, sandbox });
+      const res = spawnSync(wrapped.file, wrapped.args, {
         cwd, env: childEnv, shell: false, timeout: timeoutMs, encoding: 'utf8',
+        maxBuffer: maxOutputBytes,
       });
-      const buf = `${res.stdout || ''}${res.stderr || ''}`;
+      const buf = `${res.stdout || ''}${res.stderr || ''}`.slice(0, maxOutputBytes);
       lastCode = res.error ? -1 : (res.status ?? -1);
       if (seg.redirect) {
         const abs = pathInsideCwd(cwd, seg.redirect.path);

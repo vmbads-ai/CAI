@@ -305,10 +305,14 @@ export function limitStatus(limit, now = new Date()) {
     ok: 'còn thoải mái', warn: 'sắp chạm limit', critical: 'gần hết limit',
     exhausted: 'đã hết limit', expired: 'đã qua giờ reset, cần ghi lại số mới',
   }[level];
+  // WS967d: used_percent tu so dang ky bi sua thanh chuoi payload truoc
+  // day vao thang HTML dashboard (XSS). Ep so + kep 0..100 o nguon.
+  const usedPercent = Number.isFinite(Number(limit.used_percent))
+    ? Math.min(100, Math.max(0, Math.round(Number(limit.used_percent) * 10) / 10)) : 0;
   return {
     level, level_vn: levelVn,
-    used_percent: limit.used_percent,
-    remaining_percent: Math.max(0, Math.round((100 - limit.used_percent) * 10) / 10),
+    used_percent: usedPercent,
+    remaining_percent: Math.max(0, Math.round((100 - usedPercent) * 10) / 10),
     reset_at: limit.reset_at, remaining_ms: remainingMs,
     countdown: formatCountdown(remainingMs),
     acknowledged: limit.acknowledged === true,
@@ -449,9 +453,9 @@ export function renderDashboardHtml(statuses, now = new Date()) {
     const limitRow = (kind) => {
       const l = s.limits[kind];
       if (l.level === 'none') return `<p>Limit ${LIMIT_KIND_VN[kind]}: chưa ghi. Ghi bằng lệnh <code>limit ${escapeHtml(s.name)} ${kind === 'week' ? 'tuan' : 'thang'} --da-dung &lt;%&gt; --reset &lt;giờ&gt;</code></p>`;
-      const width = Math.min(100, Math.max(0, l.used_percent));
+      const width = Number.isFinite(Number(l.used_percent)) ? Math.min(100, Math.max(0, Number(l.used_percent))) : 0;
       const cls = l.needs_attention ? 'attn' : 'ok';
-      return `<div class="limit ${cls}"><p><strong>${LIMIT_KIND_VN[kind]}</strong>: đã dùng ${l.used_percent}% · còn ${l.remaining_percent}% · ${escapeHtml(l.level_vn)}${l.acknowledged ? ' · đã đánh dấu đã biết' : ''}</p>`
+      return `<div class="limit ${cls}"><p><strong>${LIMIT_KIND_VN[kind]}</strong>: đã dùng ${escapeHtml(l.used_percent)}% · còn ${escapeHtml(l.remaining_percent)}% · ${escapeHtml(l.level_vn)}${l.acknowledged ? ' · đã đánh dấu đã biết' : ''}</p>`
         + `<div class="bar"><div class="fill" style="width:${width}%"></div></div>`
         + `<p>Còn <strong>${escapeHtml(l.countdown)}</strong> tới reset (${escapeHtml(l.reset_at)})</p></div>`;
     };

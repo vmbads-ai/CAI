@@ -10,6 +10,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import dns from 'node:dns/promises';
+import dnsCb from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -55,6 +58,8 @@ export function htmlTitle(html) {
 // --- Zip reader toi thieu (store + deflate), chuan ZIP mo. ---
 export function unzipEntries(buf) {
   const entries = new Map();
+  // WS967d: cap tong giai nen + so entry (zip bomb nhieu entry 64MB).
+  let totalOut = 0; const MAX_TOTAL_OUT = 128 * 1024 * 1024; const MAX_ENTRIES = 2000;
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) {
     if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
@@ -62,7 +67,7 @@ export function unzipEntries(buf) {
   if (eocd < 0) throw new Error('ZIP_KHONG_HOP_LE');
   const count = buf.readUInt16LE(eocd + 10);
   let off = buf.readUInt32LE(eocd + 16);
-  for (let n = 0; n < count && off + 46 <= buf.length; n++) {
+  for (let n = 0; n < count && n < MAX_ENTRIES && off + 46 <= buf.length; n++) {
     if (buf.readUInt32LE(off) !== 0x02014b50) break;
     const method = buf.readUInt16LE(off + 10);
     const compSize = buf.readUInt32LE(off + 20);
@@ -77,9 +82,15 @@ export function unzipEntries(buf) {
       const start = localOff + 30 + lName + lExtra;
       const comp = buf.subarray(start, start + compSize);
       try {
-        entries.set(name, method === 0 ? Buffer.from(comp)
-          : method === 8 ? zlib.inflateRawSync(comp, { maxOutputLength: 64 * 1024 * 1024 }) : null);
-      } catch { entries.set(name, null); }
+        const data = method === 0 ? Buffer.from(comp)
+          : method === 8 ? zlib.inflateRawSync(comp, { maxOutputLength: 64 * 1024 * 1024 }) : null;
+        totalOut += data?.length ?? 0;
+        if (totalOut > MAX_TOTAL_OUT) throw new Error('ZIP_TONG_QUA_LON');
+        entries.set(name, data);
+      } catch (e) {
+        if (e.message === 'ZIP_TONG_QUA_LON') throw e;
+        entries.set(name, null);
+      }
     }
     off += 46 + nameLen + extraLen + commentLen;
   }
@@ -260,25 +271,66 @@ export async function extractStoryFile(name, buf, { tmpDir = null } = {}) {
 }
 
 // --- Link web: chan SSRF/IP rieng, gioi han dung luong + chuyen huong. ---
-function isPrivateIp(ip) {
-  if (net.isIPv4(ip)) {
-    const [a, b, c] = ip.split('.').map(Number);
-    return a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31)
-      || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127)
+export function isPrivateIp(ip) {
+  // WS967d: dong bo day du voi product-real-work (truoc chi bat vai tien
+  // to IPv6: ::, fec0, NAT64/6to4/Teredo nhung IPv4 noi bo lot qua khi
+  // DNS tra ve cac dia chi do).
+  const str = String(ip ?? '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (net.isIPv4(str)) {
+    const [a, b, c] = str.split('.').map(Number);
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254)
+      || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+      || (a === 100 && b >= 64 && b <= 127)
       || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19))
-      || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113)
-      || a >= 224;
+      || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113) || a >= 224
+      || (a === 192 && b === 88 && c === 99) || (a === 192 && b === 31 && c === 196)
+      || (a === 192 && b === 175 && c === 48);
   }
-  const s = String(ip).toLowerCase();
-  return s === '::1' || s.startsWith('fe80') || s.startsWith('fc') || s.startsWith('fd') || s.startsWith('::ffff:127.');
+  if (net.isIPv6(str)) {
+    let t = str;
+    const v4 = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(t);
+    if (v4) {
+      const hi = ((+v4[1] << 8) | +v4[2]).toString(16);
+      const lo = ((+v4[3] << 8) | +v4[4]).toString(16);
+      t = t.slice(0, v4.index) + hi + ':' + lo;
+    }
+    const [left, right] = t.split('::');
+    const lg = left ? left.split(':').filter(Boolean) : [];
+    const rg = right ? right.split(':').filter(Boolean) : [];
+    const groups = t.includes('::')
+      ? [...lg, ...Array(Math.max(0, 8 - lg.length - rg.length)).fill('0'), ...rg]
+      : lg;
+    if (groups.length !== 8) return true;
+    const g = groups.map((x) => parseInt(x, 16));
+    if (g.some((x) => !Number.isFinite(x))) return true;
+    const embeddedV4 = [g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255].join('.');
+    if (g.every((x) => x === 0)) return true;
+    if (g.slice(0, 7).every((x) => x === 0) && g[7] === 1) return true;
+    if ((g[0] & 0xffc0) === 0xfe80) return true;
+    if ((g[0] & 0xffc0) === 0xfec0) return true;
+    if (g[0] === 0x2001 && g[1] === 0x0000) return true;
+    if (g[0] === 0x2001 && g[1] === 0x0002) return true;
+    if (g[0] === 0x2001 && (g[1] & 0xfff0) === 0x0020) return true;
+    if (g[0] === 0x5f00) return true;
+    if ((g[0] & 0xfe00) === 0xfc00) return true;
+    if ((g[0] & 0xff00) === 0xff00) return true;
+    if (g[0] === 0x2001 && g[1] === 0x0db8) return true;
+    if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
+    if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return isPrivateIp(embeddedV4);
+    if (g[0] === 0x0064 && g[1] === 0xff9b) return isPrivateIp(embeddedV4);
+    if (g[0] === 0x2002) return isPrivateIp([g[1] >> 8, g[1] & 255, g[2] >> 8, g[2] & 255].join('.'));
+    return false;
+  }
+  return true;
 }
 export async function assertPublicUrl(raw) {
   let u;
   try { u = new URL(String(raw ?? '')); } catch { return { ok: false, reason: 'LINK_KHONG_HOP_LE' }; }
   if (!['http:', 'https:'].includes(u.protocol)) return { ok: false, reason: 'LINK_KHONG_HOP_LE' };
   if (u.username || u.password) return { ok: false, reason: 'LINK_CO_MAT_KHAU' };
-  const host = u.hostname.toLowerCase();
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return { ok: false, reason: 'LINK_NOI_BO' };
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host.includes('%')) return { ok: false, reason: 'LINK_NOI_BO' }; // zone id IPv6
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return { ok: false, reason: 'LINK_NOI_BO' };
   if (net.isIP(host)) {
     if (isPrivateIp(host)) return { ok: false, reason: 'LINK_NOI_BO' };
   } else {
@@ -287,15 +339,53 @@ export async function assertPublicUrl(raw) {
   }
   return { ok: true, url: u };
 }
-export async function extractStoryUrl(raw, { fetchImpl = fetch } = {}) {
+// WS967d: tai that bang lookup ghim dia chi da kiem tra (nhu research):
+// DNS tra cong khai luc kiem tra roi doi sang noi bo luc noi (rebinding)
+// thi lookup o day chan truoc khi noi. fetchImpl tiem tu test giu nguyen.
+function fetchPinned(url, { timeoutMs = 20000, maxBytes = 6 * 1024 * 1024 } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const lookup = (hostname, options, callback) => {
+      if (typeof options === 'function') { callback = options; options = {}; }
+      dnsCb.lookup(hostname, { all: true, verbatim: true }, (err, addresses) => {
+        if (err) return callback(err);
+        if (!addresses.length || addresses.some((a) => isPrivateIp(a.address))) {
+          const e = new Error('SSRF_DNS_PRIVATE'); e.code = 'SSRF_DNS_PRIVATE';
+          return callback(e);
+        }
+        if (options && options.all) return callback(null, addresses);
+        return callback(null, addresses[0].address, addresses[0].family);
+      });
+    };
+    const lib = u.protocol === 'https:' ? https : http;
+    const req = lib.request(u, { method: 'GET', lookup, timeout: timeoutMs,
+      headers: { 'user-agent': 'CAI-story-reader/1.0', accept: 'text/html,text/plain' } }, (res) => {
+      const chunks = []; let total = 0;
+      res.on('data', (c) => { total += c.length;
+        if (total > maxBytes) { req.destroy(); reject(new Error('TRANG_QUA_LON')); return; }
+        chunks.push(c); });
+      res.on('error', reject);
+      res.on('end', () => { const buf = Buffer.concat(chunks);
+        resolve({ status: res.statusCode, ok: res.statusCode >= 200 && res.statusCode < 300,
+          headers: { get: (n) => res.headers[String(n).toLowerCase()] ?? null },
+          arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length) }); });
+    });
+    req.on('timeout', () => { req.destroy(); reject(new Error('TIMEOUT')); });
+    req.on('error', reject);
+    req.end();
+  });
+}
+export async function extractStoryUrl(raw, { fetchImpl = null } = {}) {
   let current = String(raw ?? '');
   for (let hop = 0; hop <= 3; hop++) {
     const checked = await assertPublicUrl(current);
     if (!checked.ok) return { ok: false, reason: checked.reason, notice: 'Link nay tro vao mang noi bo hoac khong hop le, CAI khong tai.' };
     let res;
     try {
-      res = await fetchImpl(checked.url, { redirect: 'manual', signal: AbortSignal.timeout(20000),
-        headers: { 'user-agent': 'CAI-story-reader/1.0', accept: 'text/html,text/plain' } });
+      res = fetchImpl
+        ? await fetchImpl(checked.url, { redirect: 'manual', signal: AbortSignal.timeout(20000),
+          headers: { 'user-agent': 'CAI-story-reader/1.0', accept: 'text/html,text/plain' } })
+        : await fetchPinned(checked.url);
     } catch { return { ok: false, reason: 'TAI_LOI', notice: 'Chua tai duoc link nay, kiem tra mang roi thu lai.' }; }
     if ([301, 302, 303, 307, 308].includes(res.status)) {
       const loc = res.headers.get('location');

@@ -70,8 +70,13 @@ export function defaultAuthorizer() {
 }
 
 /** Kiểm ALLOW thật: ràng buộc + hạn. Trả {ok} hoặc {ok:false, reason}. */
-export function validateAllow(decision, { requestId, taskId, traceId, now = Date.now() } = {}) {
-  if (!decision || typeof decision !== 'object') return { ok: false, reason: 'NO_DECISION' };
+export function validateAllow(decision, { requestId, taskId, traceId, now = Date.now(),
+  actionId = null, workerId = null, scope = null, profile = null, provider = null } = {}) {
+  if (!decision || typeof decision !== 'object' || Array.isArray(decision)) return { ok: false, reason: 'NO_DECISION' };
+  // WS967d: grant da thu hoi thi du decision con ghi ALLOW cung chan.
+  if (decision.revoked === true || decision.revoked_at || decision.revokedAt) {
+    return { ok: false, reason: 'ALLOW_REVOKED' };
+  }
   const d = String(decision.decision || decision.status || '').toUpperCase();
   // WS966 triage fail-closed: bat buoc decision ALLOW ro rang va
   // granted===true nhat quan; granted:true don le khong phai grant.
@@ -90,16 +95,55 @@ export function validateAllow(decision, { requestId, taskId, traceId, now = Date
   if (boundTrace !== null && boundTrace !== traceId) return { ok: false, reason: 'ALLOW_TRACE_MISMATCH' };
   const exp = decision.expires_at ?? decision.expiresAt ?? null;
   if (exp === null) return { ok: false, reason: 'ALLOW_WITHOUT_EXPIRY' };
+  if (typeof exp !== 'string' || !Number.isFinite(Date.parse(exp))) {
+    return { ok: false, reason: 'ALLOW_EXPIRY_INVALID' };
+  }
   if (!(Date.parse(exp) > now)) return { ok: false, reason: 'ALLOW_EXPIRED' };
   // WS759 clock skew: ALLOW sống quá lâu hoặc cấp ở tương lai xa đều
   // không đáng tin (đồng hồ lệch / grant bịa) -> fail-closed.
   if (Date.parse(exp) - now > ALLOW_MAX_TTL_MS) return { ok: false, reason: 'ALLOW_TTL_TOO_LONG' };
   const issued = decision.issued_at ?? decision.issuedAt ?? null;
-  if (issued !== null && Date.parse(issued) - now > CLOCK_SKEW_MS) return { ok: false, reason: 'ALLOW_ISSUED_IN_FUTURE' };
-  if (!decision.decision_id && !decision.grant_id && !decision.approval_id) {
+  if (issued !== null) {
+    // WS967d: issued_at hong/qua cu (grant cu duoc keo han) truoc day
+    // van qua vi NaN so sanh false. Bat buoc parse duoc, khong tuong
+    // lai xa, tuoi grant va cua so issued->expires trong tran TTL.
+    const issuedMs = typeof issued === 'string' ? Date.parse(issued) : NaN;
+    if (!Number.isFinite(issuedMs)) return { ok: false, reason: 'ALLOW_ISSUED_INVALID' };
+    if (issuedMs - now > CLOCK_SKEW_MS) return { ok: false, reason: 'ALLOW_ISSUED_IN_FUTURE' };
+    if (now - issuedMs > ALLOW_MAX_TTL_MS + CLOCK_SKEW_MS) return { ok: false, reason: 'ALLOW_ISSUED_TOO_OLD' };
+    if (Date.parse(exp) - issuedMs > ALLOW_MAX_TTL_MS + CLOCK_SKEW_MS) {
+      return { ok: false, reason: 'ALLOW_TTL_TOO_LONG' };
+    }
+    if (Date.parse(exp) <= issuedMs) return { ok: false, reason: 'ALLOW_EXPIRY_INVALID' };
+  }
+  const decisionId = decision.decision_id || decision.grant_id || decision.approval_id;
+  if (typeof decisionId !== 'string' || !decisionId.trim()) {
     return { ok: false, reason: 'ALLOW_WITHOUT_DECISION_ID' };
   }
-  return { ok: true, decision_id: decision.decision_id || decision.grant_id || decision.approval_id };
+  // WS967d rang buoc pham vi: grant co khai action/worker/scope/profile/
+  // provider thi phai khop yeu cau hien tai (grant scope hep khong dung
+  // cheo sang viec/provider khac). Grant khong khai giu hanh vi cu cua
+  // authorizer (rang request/task/trace o tren van bat buoc).
+  const bound = [
+    ['action_id', decision.action_id ?? decision.actionId ?? decision.kind ?? null, actionId, 'ALLOW_ACTION_MISMATCH'],
+    ['worker_id', decision.worker_id ?? decision.workerId ?? null, workerId, 'ALLOW_WORKER_MISMATCH'],
+    ['profile', decision.profile ?? null, profile, 'ALLOW_PROFILE_MISMATCH'],
+    ['provider', decision.provider ?? null, provider, 'ALLOW_PROVIDER_MISMATCH'],
+  ];
+  for (const [field, declared, expected, reason] of bound) {
+    if (declared === null || expected === null) continue;
+    // action khai dang ngan ('dispatch') hoac day du ('cai.core.dispatch')
+    // deu khop; khai khac han moi chan.
+    const okBound = String(declared) === String(expected)
+      || (field === 'action_id' && String(expected).endsWith('.' + String(declared)));
+    if (!okBound) return { ok: false, reason };
+  }
+  const declaredScope = decision.scope ?? decision.scopes ?? null;
+  if (declaredScope !== null && scope !== null) {
+    const scopes = Array.isArray(declaredScope) ? declaredScope.map(String) : [String(declaredScope)];
+    if (!scopes.includes(String(scope))) return { ok: false, reason: 'ALLOW_SCOPE_MISMATCH' };
+  }
+  return { ok: true, decision_id: decisionId };
 }
 
 function loadLedger(resolved) {
@@ -153,7 +197,7 @@ export async function dispatchCreatedTask({
       reason: 'claim CREATED task for worker under Core Runtime',
     });
   } catch { decision = { decision: 'NOT_GRANTED', reason: 'AUTHORIZER_ERROR' }; }
-  const allow = validateAllow(decision, { requestId, taskId, traceId });
+  const allow = validateAllow(decision, { requestId, taskId, traceId, actionId: 'cai.core.dispatch', workerId, scope: 'cai.core.dispatch' });
 
   const intent = appendIntentRecord(dispatchAuditDir, {
     intent_id: intentId, request_id: requestId, task_id: taskId,
@@ -954,7 +998,7 @@ export async function executeLeasedTask({
         reason: `re-authorize ${phase} under lease`,
       });
     } catch { decision = { decision: 'NOT_GRANTED', reason: 'AUTHORIZER_ERROR' }; }
-    return validateAllow(decision, { requestId, taskId, traceId });
+    return validateAllow(decision, { requestId, taskId, traceId, actionId: 'cai.core.execute', workerId, scope: 'cai.core.execute' });
   };
   const preAuth = await reauthorize('pre-execute');
   if (!preAuth.ok) return blocked('AUTHORIZATION_NOT_GRANTED', `execute denied fail-closed: ${preAuth.reason}`, 'BLOCKED', { reason: preAuth.reason });

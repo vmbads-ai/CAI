@@ -10,8 +10,9 @@
 // token/chi phi uoc tinh, khong noi dung, khong key.
 import fs from 'node:fs';
 import dns from 'node:dns';
+import https from 'node:https';
 import net from 'node:net';
-import { FileLock } from './task-board.mjs';
+import { FencedFileLock } from './fencing-lock.mjs';
 import { isPrivateIp } from './product-real-work.mjs';
 import path from 'node:path';
 import { rotateKeyEntry, deleteKeyEntry } from './product-key-entry.mjs';
@@ -71,6 +72,11 @@ export function validateUserPaidBaseUrl(baseUrl) {
   try { u = new URL(String(baseUrl ?? '')); } catch { return null; }
   if (u.protocol !== 'https:' || u.username || u.password) return null;
   if (PRIVATE_HOST_RE.test(u.hostname)) return null;
+  // WS967d: IPv6 literal noi bo ([fd00::1], [fe80::1], mapped) truoc day
+  // luu duoc vi regex chi bat ::1. Bo ngoac + isPrivateIp day du.
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host.includes('%')) return null; // zone id
+  if (net.isIP(host) && isPrivateIp(host)) return null;
   const clean = (u.origin + u.pathname).replace(/\/+$/, '');
   if (clean.length > 200) return null;
   return clean;
@@ -190,8 +196,42 @@ function estimateUsd(cfg, messages, maxTokens) {
 // Goi chat OpenAI-compatible bang key cua nguoi dung. owner phai
 // la 'user' ro rang: duong Ethan/du an (owner khac/thieu) DENY
 // truoc mang, giu nguyen ZERO-PAYMENT cho du an.
+// WS967d: duong that ghim DNS da kiem tra vao lookup cua https.request
+// (fetch thuong tu phan giai lai -> rebinding gui key vao mang noi bo).
+// fetchFn tiem tu test giu nguyen hanh vi. Body tra ve cap 2MB.
+function pinnedPaidFetch(url, { headers, body, timeoutMs }) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const lookup = (hostname, options, callback) => {
+      if (typeof options === 'function') { callback = options; options = {}; }
+      dns.lookup(hostname, { all: true, verbatim: true }, (err, addresses) => {
+        if (err) return callback(err);
+        if (!addresses.length || addresses.some((a) => isPrivateIp(a.address))) {
+          const e = new Error('SSRF_DNS_PRIVATE'); e.code = 'SSRF_DNS_PRIVATE';
+          return callback(e);
+        }
+        if (options && options.all) return callback(null, addresses);
+        return callback(null, addresses[0].address, addresses[0].family);
+      });
+    };
+    const req = https.request(u, { method: 'POST', lookup, timeout: timeoutMs, headers }, (res) => {
+      const chunks = []; let total = 0;
+      res.on('data', (c) => { total += c.length;
+        if (total > 2 * 1024 * 1024) { req.destroy(); reject(new Error('RESPONSE_TOO_LARGE')); return; }
+        chunks.push(c); });
+      res.on('error', reject);
+      res.on('end', () => { const text = Buffer.concat(chunks).toString('utf8');
+        resolve({ status: res.statusCode, ok: res.statusCode >= 200 && res.statusCode < 300,
+          headers: { get: (n) => res.headers[String(n).toLowerCase()] ?? null },
+          json: async () => JSON.parse(text) }); });
+    });
+    req.on('timeout', () => { req.destroy(); reject(new Error('TIMEOUT')); });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
 export async function routeUserPaidChat({ dataDir, keyDir, messages,
-  maxTokens = 512, owner, fetchFn = fetch, dnsLookup = null, timeoutMs = 60000,
+  maxTokens = 512, owner, fetchFn = null, dnsLookup = null, timeoutMs = 60000,
   now = Date.now() } = {}) {
   const deny = (reason, notice) => ({ ok: false, reason, notice,
     network_calls: 0, paid_fallback: false, cost_class: 'USER_PAID' });
@@ -224,7 +264,7 @@ export async function routeUserPaidChat({ dataDir, keyDir, messages,
   const est = estimateUsd(cfg, messages, outCap);
   // WS966: giu cho uoc tinh duoi khoa truoc khi goi mang, hai luot
   // song song khong cung vuot tran; settle dieu chinh chenh lech sau.
-  const lock = new FileLock(path.join(dataDir, 'user-paid-api.lock'), { timeoutMs: 5000 });
+  const lock = new FencedFileLock(path.join(dataDir, 'user-paid-api.lock'), { timeoutMs: 5000 });
   if (!lock.acquire().ok) return deny('USER_PAID_BUSY', 'CAI đang xử lý một lượt API trả phí khác, bạn thử lại sau ít giây.');
   try {
     const fresh = readConfig(dataDir, now);
@@ -234,12 +274,13 @@ export async function routeUserPaidChat({ dataDir, keyDir, messages,
         'Đã chạm trần chi phí bạn đặt cho tháng này nên CAI dừng, không gọi thêm. Bạn tăng trần trong Nâng cao nếu muốn tiếp tục.');
     }
     fresh.spentUsd = round6(fresh.spentUsd + est);
-    saveConfig(dataDir, fresh);
+    lock.guardWrite(() => saveConfig(dataDir, fresh));
     Object.assign(cfg, fresh);
   } finally { lock.release(); }
   // SSRF: host phan giai ra IP noi bo thi chan truoc mang (nhu research).
   try {
-    const host = new URL(cfg.baseUrl).hostname;
+    const host = new URL(cfg.baseUrl).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (host.includes('%')) throw new Error('private');
     if (net.isIP(host)) { if (isPrivateIp(host)) throw new Error('private'); }
     else {
       const addrs = dnsLookup ? await dnsLookup(host) : await dns.promises.lookup(host, { all: true });
@@ -253,13 +294,16 @@ export async function routeUserPaidChat({ dataDir, keyDir, messages,
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   let charged = est;
   try {
-    const res = await fetchFn(`${cfg.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model: cfg.model, messages, max_tokens: outCap }),
-      signal: ctrl.signal, redirect: 'manual',
-    });
+    const paidBody = JSON.stringify({ model: cfg.model, messages, max_tokens: outCap });
+    const paidHeaders = { 'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}` };
+    // Khong retry: loi mang/HTTP tinh uoc tinh vao tran, dung ngay.
+    const res = fetchFn
+      ? await fetchFn(`${cfg.baseUrl}/chat/completions`, {
+        method: 'POST', headers: paidHeaders, body: paidBody,
+        signal: ctrl.signal, redirect: 'manual' })
+      : await pinnedPaidFetch(`${cfg.baseUrl}/chat/completions`,
+        { headers: paidHeaders, body: paidBody, timeoutMs });
     if ([301, 302, 303, 307, 308].includes(res.status)) {
       settleReserve(dataDir, cfg, est, charged, now, null);
       return { ok: false, reason: 'USER_PAID_REDIRECT_BLOCKED', status: res.status, network_calls: 1, paid_fallback: false, cost_class: 'USER_PAID', notice: 'Nhà cung cấp chuyển hướng sang địa chỉ khác nên CAI dừng để an toàn, không gửi key theo.' };
@@ -276,10 +320,16 @@ export async function routeUserPaidChat({ dataDir, keyDir, messages,
     }
     const usage = data?.usage;
     let tokens = null;
-    if (Number.isFinite(usage?.prompt_tokens) && Number.isFinite(usage?.completion_tokens)) {
+    // WS967d: usage am truoc day hoan tien tran (spent ve 0, goi tiep
+    // vuot tran); usage khong lo lam tran vo nghia. Chi nhan so nguyen
+    // >=0 trong gioi han hop ly, sai thi tinh uoc tinh da giu cho.
+    if (Number.isInteger(usage?.prompt_tokens) && Number.isInteger(usage?.completion_tokens)
+      && usage.prompt_tokens >= 0 && usage.completion_tokens >= 0
+      && usage.prompt_tokens <= 10_000_000 && usage.completion_tokens <= 10_000_000) {
       tokens = { in: usage.prompt_tokens, out: usage.completion_tokens };
       charged = (tokens.in * cfg.priceInPer1M
         + tokens.out * cfg.priceOutPer1M) / 1e6;
+      if (!Number.isFinite(charged) || charged < 0) { tokens = null; charged = est; }
     }
     settleReserve(dataDir, cfg, est, charged, now, tokens);
     const text = data?.choices?.[0]?.message?.content ?? '';
@@ -297,12 +347,12 @@ export async function routeUserPaidChat({ dataDir, keyDir, messages,
 }
 function round6(n) { return Math.round(n * 1e6) / 1e6; }
 function settleReserve(dataDir, cfg, reserved, usd, now, tokens) {
-  const lock = new FileLock(path.join(dataDir, 'user-paid-api.lock'), { timeoutMs: 5000 });
+  const lock = new FencedFileLock(path.join(dataDir, 'user-paid-api.lock'), { timeoutMs: 5000 });
   if (lock.acquire().ok) {
     try {
       const fresh = readConfig(dataDir, now);
       fresh.spentUsd = Math.max(0, round6(fresh.spentUsd - reserved + usd));
-      saveConfig(dataDir, fresh);
+      lock.guardWrite(() => saveConfig(dataDir, fresh));
       cfg.spentUsd = fresh.spentUsd;
     } finally { lock.release(); }
   }

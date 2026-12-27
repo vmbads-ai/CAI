@@ -419,7 +419,7 @@ test('WS791-P3 unproven non-dependency output is skipped, never materialized as 
   fs.writeFileSync(path.join(dir, 'out/x.txt'), 'PRESEEDED-JUNK\n');
   const reqs = [
     { id: 'R1', text: 'failing producer X', depends_on: [], command: 'mkdir -p out && printf "x\\n" > out/x.txt && exit 3', file_ownership: ['out/x.txt'], acceptance: null },
-    { id: 'R2', text: 'independent consumer Y', depends_on: [], command: 'mkdir -p out && if [ -f out/x.txt ]; then printf "saw\\n" > out/y.txt; else printf "absent\\n" > out/y.txt; fi', file_ownership: ['out/y.txt'], acceptance: null },
+    { id: 'R2', text: 'independent consumer Y', depends_on: [], command: 'mkdir -p out && test -f out/x.txt && printf "saw\\n" > out/y.txt || printf "absent\\n" > out/y.txt', file_ownership: ['out/y.txt'], acceptance: null },
   ];
   const { ledgerPath } = setup(dir, 'WS791-P3', reqs);
   const staged = makeStagedExecutorForLedger(ledgerPath, dir);

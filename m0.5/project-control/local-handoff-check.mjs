@@ -69,6 +69,9 @@ export const HANDOFF_TIERS = Object.freeze({
     'm0.5/project-control/batch-ledger.mjs',
     'm0.5/project-control/batch-engine.mjs',
     'm0.5/project-control/command-allowlist.mjs',
+    // WS967-B: sandbox bwrap + fencing lock (command-allowlist/paid dung).
+    'm0.5/project-control/sandbox-bwrap.mjs',
+    'm0.5/project-control/fencing-lock.mjs',
     'm0.5/project-control/batch-run.mjs',
     // CAI-WORK-702 offline continuity / auto-resume.
     'm0.5/project-control/batch-continuity.mjs',

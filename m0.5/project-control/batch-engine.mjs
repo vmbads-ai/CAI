@@ -345,14 +345,15 @@ export function publishIfFenced(board, { taskId, owner, lease, staged, root, bac
  * the DF-3 evidence artifact. Non-zero exit = failure (retryable); no
  * command = unknown (fail-closed, never a silent pass).
  */
-export function makeShellExecutor({ cwd = process.cwd(), artifactDir = 'artifacts' } = {}) {
+export function makeShellExecutor({ cwd = process.cwd(), artifactDir = 'artifacts', sandbox } = {}) {
   return async function shellExecutor(task, { signal } = {}) {
     if (!task.command) return { ok: false, unknown: true, reason: 'NO_COMMAND_CONFIGURED' };
     const dir = path.join(cwd, artifactDir);
     fs.mkdirSync(dir, { recursive: true });
     const rel = path.join(artifactDir, `${task.task_id}.log`);
     const abs = path.join(cwd, rel);
-    const { code, out, timedOut } = await runCommandChain(task.command, { cwd, signal });
+    const { code, out, timedOut, reason } = await runCommandChain(task.command, { cwd, signal, sandbox });
+    if (reason === 'SANDBOX_UNAVAILABLE') return { ok: false, reason };
     fs.writeFileSync(abs, out);
     if (signal?.aborted || timedOut) return { ok: false, reason: 'EXEC_ABORTED' };
     if (code !== 0) return { ok: false, reason: `COMMAND_EXIT_${code}`, outputs: [`artifact:${rel}`] };
@@ -370,7 +371,7 @@ export function makeShellExecutor({ cwd = process.cwd(), artifactDir = 'artifact
  * `stagingRoot` should live under `cwd` (the evidence root) so staging
  * evidence paths resolve during validation.
  */
-export function makeStagedShellExecutor({ cwd = process.cwd(), stagingRoot = path.join(cwd, '.staging'), artifactDir = 'artifacts', inputPaths = [], optionalInputPaths = [] } = {}) {
+export function makeStagedShellExecutor({ cwd = process.cwd(), stagingRoot = path.join(cwd, '.staging'), artifactDir = 'artifacts', inputPaths = [], optionalInputPaths = [], sandbox } = {}) {
   return async function stagedShellExecutor(task, { signal, lease } = {}) {
     if (!task.command) return { ok: false, unknown: true, reason: 'NO_COMMAND_CONFIGURED' };
     const token = lease?.fencingToken ?? 0;
@@ -404,7 +405,8 @@ export function makeStagedShellExecutor({ cwd = process.cwd(), stagingRoot = pat
       materialized.push(rel);
     }
     const relToCwd = (abs) => path.relative(cwd, abs);
-    const { code, out, timedOut } = await runCommandChain(task.command, { cwd: workAbs, signal });
+    const { code, out, timedOut, reason } = await runCommandChain(task.command, { cwd: workAbs, signal, sandbox });
+    if (reason === 'SANDBOX_UNAVAILABLE') return { ok: false, reason, stagingDir: relToCwd(stageAbs) };
     const logRel = path.join(artifactDir, `${task.task_id}.log`);
     const logAbs = path.join(stageAbs, logRel);
     fs.mkdirSync(path.dirname(logAbs), { recursive: true });

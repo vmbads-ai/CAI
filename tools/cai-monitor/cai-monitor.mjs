@@ -401,7 +401,7 @@ export function renderHtml() {
     + '<body><main><h1>CAI Monitor</h1><p><a href="/bat-dau">Mở trang Bắt đầu của CAI</a></p>'
     + '<div class="card" id="main" role="status" aria-live="polite">Đang đo…</div><div class="grid" id="svc" aria-live="polite"></div>'
     + '<p role="status"><small>Chỉ loopback/Tailscale · không key/secret · tự cập nhật 30 giây · mặt xem chính: CAI Control Room</small></p></main>'
-    + '<script>const esc=(v)=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");async function tick(){try{const s=await(await fetch("/api/status")).json();'
+    + '<script>const esc=(v)=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");async function tick(){try{const s=await(await fetch("/api/status")).json();'
     + 'document.getElementById("main").innerHTML="<span class=\\"dot "+esc(s.light)+"\\"></span><b>"+esc(s.state)+"</b> — "+esc(s.task)'
     + '+"<br>Model: "+esc(s.model)+" · Tiến độ: "+(s.percent??"—")+"%<br>Heartbeat: "+esc(s.heartbeat_at??"chưa có")'
     + '+(s.heartbeat_age_sec!=null?" ("+s.heartbeat_age_sec+" giây trước)":"")'
@@ -950,12 +950,15 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
     res.setHeader('x-frame-options', 'DENY');
     if (String(req.url ?? '').startsWith('/api')) res.setHeader('cache-control', 'no-store');
     else res.setHeader('content-security-policy',
-      "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+      "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; worker-src 'none'");
     // WS853: cong route API truoc handler. Chi pathname quyet dinh
     // route (query khong lam route that roi xuong trang), /api la 404,
     // method sai 405. Khong echo duong dan nguoi dung gui vao thong bao.
     let pathname = req.url;
     try { pathname = new URL(req.url, 'http://127.0.0.1').pathname; } catch { /* giu nguyen */ }
+    // WS967d: //api/... bi URL parse thanh authority (pathname=/...),
+    // kiem ca duong dan tho de alias khong roi xuong trang index.
+    if (/^\/\/+api(\/|$|\?)/i.test(String(req.url ?? ''))) pathname = '//api';
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       const methods = API_ROUTES[pathname];
       if (!methods) {
@@ -973,6 +976,13 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       // query de khop handler.
       if (pathname !== '/api/history' && pathname !== '/api/kb'
           && pathname !== '/api/provider-attributes') req.url = pathname;
+    } else if (/^\/+api(\/|$)/i.test(pathname) || /^\/api[^a-z0-9_-]/i.test(pathname)) {
+      // WS967d: alias kieu //api, /API, /api%2f truoc day roi xuong trang
+      // index 200 (khong chay route nhung gay nham lan/dong gia thanh
+      // cong); duong dan giong API ma khong dung route thi 404 ro rang.
+      sendApiError(res, 404, 'API_NOT_FOUND',
+        'CAI không có mục này. Bạn mở lại trang Bắt đầu của CAI, hoặc bấm Cần giúp đỡ giúp CAI. Máy của bạn không bị đụng gì cả.');
+      return;
     } else if (pathname === '/bat-dau') {
       req.url = '/bat-dau';
     }
@@ -984,7 +994,11 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       // (status_age_ms), lam moi o nen; chi lan dau chua co gi moi cho
       // probe (va probe do dung chung single-flight voi prewarm, hoac
       // tra cache ben qua restart kem tuoi + lam moi nen).
-      if (!cache) { cache = await collectStatus(root, { probeCacheFile }); cacheAt = Date.now(); }
+      // WS967d: GET status truoc day van prune trial (ghi opencode.json)
+      // ke ca chua Dong y/chi xem. Chua cap quyen thi chi doc, khong ghi.
+      const statusDeps = { probeCacheFile,
+        ...(await isViewOnly() ? { trialPrune: () => ({ removed: [] }) } : {}) };
+      if (!cache) { cache = await collectStatus(root, statusDeps); cacheAt = Date.now(); }
       else if (Date.now() - cacheAt > cacheMs) refreshStatus();
       const statusAgeMs = Math.max(0, Date.now() - cacheAt);
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -1024,6 +1038,9 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       };
       if (req.method !== 'POST') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(drill)); return; }
       readBody(req, res, 4096, async (body) => {
+        // WS967d: kiem lai quyen SAU khi doc body (thu hoi giua luc gui
+        // body truoc day van chay, cong o dau request da qua).
+        if (await isViewOnly()) { sendViewOnly(res); return; }
         let action = {};
         action = parseJsonObject(body);
         drill = drillAction(drill, action);
@@ -1261,6 +1278,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       if (req.method !== 'POST') { res.writeHead(405, { 'content-type': 'application/json' }); res.end(JSON.stringify({ status: 'method-not-allowed' })); return; }
       if (freeBusy) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ status: 'busy', notice: 'CAI đang làm một việc, bạn chờ ít giây. Chế độ nhẹ chỉ làm một việc một lúc.' })); return; }
       readBody(req, res, 16384, async (body) => {
+        if (await isViewOnly()) { sendViewOnly(res); return; } // WS967d revoke giua body
         let input = {};
         input = parseJsonObject(body);
         freeBusy = true;
@@ -1287,6 +1305,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       const { deleteHistory } = await loadFreeTask();
       const histDir = await getHistDir();
       readBody(req, res, 4096, async (body) => {
+        if (await isViewOnly()) { sendViewOnly(res); return; } // WS967d revoke giua body
         let input = {};
         input = parseJsonObject(body);
         const r = deleteHistory(histDir, { id: String(input.id ?? ''), confirmed: input.confirmed === true, repoRoot: root });
@@ -1341,6 +1360,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       // WS855: Origin/Host/Sec-Fetch da kiem o cong chung monitorRequestGate.
       const { machineOperatorSummary, seedSandboxHome, runSandboxTuning, undoSandboxTuning, runSupervisedSandboxJob } = await loadMachine();
       readBody(req, res, 4096, async (body) => {
+        if (await isViewOnly()) { sendViewOnly(res); return; } // WS967d revoke giua body
         let input = {};
         input = parseJsonObject(body);
         if (input.confirmed !== true) {
@@ -1393,7 +1413,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       if (req.method === 'GET') {
         const params = new URL(req.url, 'http://127.0.0.1').searchParams;
         const q = params.get('q') ?? '';
-        const r = q ? lessons.searchLessons({ dataDir, query: q })
+        const r = q ? lessons.searchLessons({ dataDir, query: q, record: !(await isViewOnly()) })
           : lessons.listLessons({ dataDir, status: params.get('status') ?? '' });
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify(r)); return;
@@ -1411,9 +1431,9 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
         } else if (input.action === 'status') {
           r = lessons.updateLessonStatus({ dataDir, id: String(input.id ?? ''), status: String(input.status ?? '') });
         } else if (input.action === 'search') {
-          r = lessons.searchLessons({ dataDir, query: String(input.query ?? ''), tags: input.tags ?? [] });
+          r = lessons.searchLessons({ dataDir, query: String(input.query ?? ''), tags: input.tags ?? [], record: !(await isViewOnly()) });
         } else if (input.action === 'for-task') {
-          r = lessons.lessonsForTask({ dataDir, prompt: String(input.prompt ?? ''), objective: String(input.objective ?? '') });
+          r = lessons.lessonsForTask({ dataDir, prompt: String(input.prompt ?? ''), objective: String(input.objective ?? ''), record: !(await isViewOnly()) });
         } else {
           r = { ok: false, reason: 'ACTION_UNKNOWN', notice: 'CAI chưa rõ bạn muốn ghi ý tưởng, chắt bài học hay tra cứu.' };
         }
@@ -1432,7 +1452,9 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
         let input = {};
         input = parseJsonObject(body);
         let r;
-        if (req.url === '/api/research') {
+        if (req.url === '/api/research' && await isViewOnly()) {
+          r = { ok: false, reason: 'VIEW_ONLY', notice: VIEW_ONLY_NOTICE }; // WS967d revoke giua body
+        } else if (req.url === '/api/research') {
           // WS870: caller that WS866 - khong URL thi routeFreeProvider
           // (ledger ben vung + xac nhan thanh toan, DENY truoc mang).
           // Key chi doc tu file env local, khong log/tra ve. Xac nhan
@@ -1552,8 +1574,12 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
             : { ok: false, reason: saved.reason, notice: saved.notice, settings: current };
         } else if (input.action === 'chat') {
           const reply = converse({ text: String(input.text ?? '').slice(0, 500), settings: current, taskState: String(input.taskState ?? '') });
-          if (reply.settingsChanged && !(await isViewOnly())) saveSettings(persDir, reply.settings, { repoRoot: root });
-          r = { ok: true, text: reply.text, mood: reply.mood, topic: reply.topic, styleLabel: reply.styleLabel, banter: reply.banter, banterUsed: reply.banterUsed, name: reply.name, renamed: reply.renamed === true, wakePhrases: reply.wakePhrases, settings: reply.settings, verification: reply.verification, tokenCost: 0 };
+          const chatViewOnly = await isViewOnly();
+          if (reply.settingsChanged && !chatViewOnly) saveSettings(persDir, reply.settings, { repoRoot: root });
+          // WS967d: chi xem thi khong luu doi ten/cai dat; noi ro chua
+          // luu thay vi bao da doi (truoc day tra renamed=true du khong ghi).
+          const unsaved = reply.settingsChanged && chatViewOnly;
+          r = { ok: true, text: unsaved ? VIEW_ONLY_NOTICE : reply.text, mood: reply.mood, topic: reply.topic, styleLabel: reply.styleLabel, banter: reply.banter, banterUsed: reply.banterUsed, name: unsaved ? current.name : reply.name, renamed: !unsaved && reply.renamed === true, wakePhrases: unsaved ? [`Ê ${current.name}`, `OK ${current.name}`] : reply.wakePhrases, settings: unsaved ? current : reply.settings, verification: reply.verification, tokenCost: 0 };
         } else {
           r = { ok: false, reason: 'ACTION_UNKNOWN', notice: 'CAI chưa rõ bạn muốn đổi tên, lưu cách nói chuyện hay nói chuyện.' };
         }
@@ -1740,6 +1766,9 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
   });
   // WS855: header nho giot (slow-loris) bi cat sau 10s; khong dat
   // requestTimeout ngan vi viec free/giong hop le chay lau hon.
+  // WS967d: khong co route WebSocket/SSE nao; upgrade bi dong thang,
+  // khong roi vao handler HTTP (tranh alias vuot cong method/consent).
+  server.on('upgrade', (req, socket) => { socket.destroy(); });
   server.headersTimeout = 10000;
   server.keepAliveTimeout = 5000;
   server.maxConnections = 64;
