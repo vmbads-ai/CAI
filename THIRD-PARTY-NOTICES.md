@@ -38,3 +38,11 @@ thành phần bên thứ ba.
 - Model pnnbao-ump/VieNeu-TTS-v3-Turbo q8 (Pham Nguyen Ngoc Bao): Apache-2.0 theo model card; giong preset goc co dong y theo model card.
 - Thanh phan thuong nguon (MOSS-Audio-Tokenizer-Nano, sea-g2p): giu notice cua chung khi phan phoi lai.
 - CANH BAO PHAT HANH: ban Rust co 33 giong, upstream v3 Turbo 23 giong, provenance/consent tung giong trong 33 chua khop. Khong tuyen bo 33 giong sach giay phep, khong dong goi mac dinh vao ban chinh/beta. Phat hanh can bang provenance/consent 33 giong hoac allowlist giong ro nguon. Ban enhanced gated bi loai, khong token/mirror ne gate. Nhan ban giong tat mac dinh.
+
+## DiceBear / Lorelei (mat nhan vat Doc sach, WS970)
+- @dicebear/core 9.4.3 va @dicebear/lorelei 9.4.3: dependency tuy chon,
+  ghim dung phien ban, chay tren may/offline. Ma DiceBear MIT
+  (Florian Korner). Kieu mat Lorelei cua Lisa Wischofsky: CC0 1.0.
+- Thieu goi thi CAI dung mat chu cai dau, khong goi API DiceBear.
+- Bia sach tra tu Open Library (openlibrary.org) khi them sach, luu tren
+  may; bia thuoc chu so huu cua chung, CAI chi hien trong thu vien ca nhan.

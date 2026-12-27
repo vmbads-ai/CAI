@@ -16,6 +16,7 @@ import https from 'node:https';
 import net from 'node:net';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { normalizeIsbn, extractIsbn } from './product-story-visuals.mjs';
 
 const execFileP = promisify(execFile);
 export const READER_FORMATS = ['txt', 'md', 'epub', 'prc', 'mobi', 'pdf', 'docx', 'doc', 'html'];
@@ -100,12 +101,38 @@ export function unzipEntries(buf) {
 function extractEpub(buf) {
   const zip = unzipEntries(buf);
   let title = '';
+  let author = '';
+  let isbn = null;
+  let embeddedCover = null;
   const opfName = [...zip.keys()].find((k) => k.toLowerCase().endsWith('.opf'));
   let order = [...zip.keys()].filter((k) => /\.x?html?$/i.test(k)).sort();
   if (opfName && zip.get(opfName)) {
     const opf = zip.get(opfName).toString('utf8');
     const tm = opf.match(/<dc:title[^>]*>([^<]+)<\/dc:title>/i);
     if (tm) title = decodeEntities(tm[1]).trim();
+    const am = opf.match(/<dc:creator[^>]*>([^<]+)<\/dc:creator>/i);
+    if (am) author = decodeEntities(am[1]).trim().slice(0, 120);
+    for (const im of opf.matchAll(/<dc:identifier[^>]*>([^<]+)<\/dc:identifier>/gi)) {
+      const cand = normalizeIsbn(decodeEntities(im[1]).replace(/^urn:isbn:/i, ''));
+      if (cand) { isbn = cand; break; }
+    }
+    // Bia nhung trong sach uu tien hon bia tra online.
+    const coverMeta = opf.match(/<meta[^>]+name="cover"[^>]+content="([^"]+)"/i)
+      || opf.match(/<meta[^>]+content="([^"]+)"[^>]+name="cover"/i);
+    const manifestItems = [...opf.matchAll(/<item\b[^>]*>/gi)].map((m) => m[0]);
+    const coverItem = manifestItems.find((it) => /properties="[^"]*cover-image/.test(it))
+      || (coverMeta && manifestItems.find((it) => it.includes(`id="${coverMeta[1]}"`)));
+    const hrefM = coverItem && coverItem.match(/href="([^"]+)"/i);
+    if (hrefM) {
+      const dir0 = path.posix.dirname(opfName);
+      const cp = path.posix.normalize(path.posix.join(dir0 === '.' ? '' : dir0, decodeURIComponent(hrefM[1])));
+      const coverBuf = zip.get(cp) || zip.get([...zip.keys()].find((k) => k.endsWith('/' + cp)));
+      if (coverBuf && coverBuf.length <= 2 * 1024 * 1024) {
+        const ext = coverBuf[0] === 0xff && coverBuf[1] === 0xd8 ? 'jpg'
+          : coverBuf[0] === 0x89 && coverBuf[1] === 0x50 ? 'png' : null;
+        if (ext) embeddedCover = { buffer: coverBuf, ext };
+      }
+    }
     const manifest = new Map();
     for (const m of opf.matchAll(/<item[^>]+id="([^"]+)"[^>]+href="([^"]+)"/gi)) manifest.set(m[1], m[2]);
     for (const m of opf.matchAll(/<item[^>]+href="([^"]+)"[^>]+id="([^"]+)"/gi)) manifest.set(m[2], m[1]);
@@ -118,7 +145,7 @@ function extractEpub(buf) {
     if (resolved.length) order = resolved;
   }
   const parts = order.map((k) => zip.get(k)).filter(Boolean).map((b) => htmlToText(b.toString('utf8'))).filter(Boolean);
-  return { title, text: cleanText(parts.join('\n\n')) };
+  return { title, author, isbn, embeddedCover, text: cleanText(parts.join('\n\n')) };
 }
 
 function extractDocx(buf) {
@@ -262,7 +289,8 @@ export async function extractStoryFile(name, buf, { tmpDir = null } = {}) {
     else r = { title: '', text: cleanText(buf.toString('utf8')) };
     const title = r.title || path.basename(String(name ?? 'Truyen'), path.extname(String(name ?? '')));
     if (!r.text) return { ok: false, format, title, reason: 'KHONG_CO_CHU', notice: r.notice || 'Khong trich duoc chu tu file nay.' };
-    return { ok: true, format, title, text: r.text, chars: r.text.length,
+    return { ok: true, format, title, author: r.author || '', isbn: r.isbn || extractIsbn(r.text),
+      embeddedCover: r.embeddedCover || null, text: r.text, chars: r.text.length,
       component: r.component || READER_COMPONENTS[format] || format,
       notice: `Da mo ${format.toUpperCase()} bang ${r.component || READER_COMPONENTS[format] || format}: ${r.text.length} ky tu.` };
   } catch (e) {
@@ -418,12 +446,21 @@ function saveLibrary(dir, items) {
   fs.writeFileSync(tmp, JSON.stringify(items, null, 1));
   fs.renameSync(tmp, libFile(dir));
 }
-export function addToLibrary(dir, { title, format, text, sourceUrl = null, component = null }) {
+export function addToLibrary(dir, { title, format, text, sourceUrl = null, component = null,
+  author = '', isbn = null, coverBuffer = null, coverExt = null, coverSource = null }) {
   const id = crypto.createHash('sha256').update(String(text)).digest('hex').slice(0, 16);
   fs.mkdirSync(path.join(dir, 'story-texts'), { recursive: true });
   fs.writeFileSync(textFile(dir, id), String(text));
+  let coverFile = null;
+  if (coverBuffer && ['jpg', 'png'].includes(coverExt) && coverBuffer.length <= 2 * 1024 * 1024) {
+    fs.mkdirSync(path.join(dir, 'story-covers'), { recursive: true });
+    coverFile = `${id}.${coverExt}`;
+    fs.writeFileSync(path.join(dir, 'story-covers', coverFile), coverBuffer);
+  }
   const items = loadLibrary(dir).filter((x) => x.id !== id);
   const item = { id, title: String(title || 'Truyen').slice(0, 160), format, chars: String(text).length,
+    author: String(author || '').slice(0, 120), isbn: normalizeIsbn(isbn),
+    coverFile, coverSource: coverFile ? (coverSource || 'embedded') : null,
     sourceUrl, component, bookmarks: [], addedAt: new Date().toISOString() };
   items.unshift(item);
   saveLibrary(dir, items.slice(0, 200));
@@ -435,9 +472,13 @@ export function openFromLibrary(dir, id) {
   try { return { ...item, text: fs.readFileSync(textFile(dir, id), 'utf8') }; } catch { return null; }
 }
 export function removeFromLibrary(dir, id) {
+  const old = loadLibrary(dir).find((x) => x.id === id);
   const items = loadLibrary(dir).filter((x) => x.id !== id);
   saveLibrary(dir, items);
   try { fs.unlinkSync(textFile(dir, id)); } catch { /* da xoa */ }
+  if (old?.coverFile) {
+    try { fs.unlinkSync(path.join(dir, 'story-covers', path.basename(old.coverFile))); } catch { /* da xoa */ }
+  }
   return { ok: true, items };
 }
 export function toggleBookmark(dir, id, bookmark) {
@@ -478,4 +519,15 @@ export function searchStory(segments, query, limit = 30) {
     }
   });
   return out;
+}
+
+// Bia sach dang data URI de giao dien hien ngay, doc tu may (khong mang).
+export function coverDataUri(dir, item) {
+  if (!item?.coverFile) return null;
+  try {
+    const buf = fs.readFileSync(path.join(dir, 'story-covers', path.basename(item.coverFile)));
+    if (buf.length > 2 * 1024 * 1024) return null;
+    const mime = item.coverFile.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    return `data:${mime};base64,${buf.toString('base64')}`;
+  } catch { return null; }
 }

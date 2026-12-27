@@ -23,7 +23,7 @@ test('ws859: kiem ke 45 nut + 19 o tinh + form key dong, moi nut co handler, 0 i
   const buttons = [...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)];
   const inputs = [...html.matchAll(/<(?:input|select|textarea)\b[^>]*>/g)];
   assert.equal(buttons.length, 81); // +2 nut Tu hoc WS968 (Luu/Xoa bai hoc) +2 nut API tra phi WS963 (Luu/Xoa key) +nut dung WS939 +Hoi/phieu ho tro WS940 +giong VieNeu/doc truyen phan vai/thu vien truyen WS952-954
-  assert.equal(inputs.length, 48); // +1 o chon che do Tu hoc WS968 +9 o API tra phi WS963 +o chon bo doc WS956 // +o chon giong/loc/doc truyen/thu vien WS952-954 // +supportInput WS940 // +ttsWhere WS938w // +ttsOn WS938u // +modeMore WS938m // +mascotOn +attachInput WS938e/f // WS870: +o tick xac nhan thanh toan research; o key dung dong #keyInputs
+  assert.equal(inputs.length, 49); // +1 o tat tra bia Open Library WS970 // +1 o chon che do Tu hoc WS968 +9 o API tra phi WS963 +o chon bo doc WS956 // +o chon giong/loc/doc truyen/thu vien WS952-954 // +supportInput WS940 // +ttsWhere WS938w // +ttsOn WS938u // +modeMore WS938m // +mascotOn +attachInput WS938e/f // WS870: +o tick xac nhan thanh toan research; o key dung dong #keyInputs
   assert.match(html, /id="keyInputs"/);
   assert.match(html, /input\.type="password"/);
   assert.match(html, /setAttribute\("aria-label","Dán key "/);

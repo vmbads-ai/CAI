@@ -15,13 +15,13 @@ test('WS887 LICENSE/NOTICE/THIRD-PARTY khop thuc te dependency', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.license, 'PolyForm-Noncommercial-1.0.0');
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [], 'khong dependency bat buoc');
-  assert.deepEqual(Object.keys(pkg.optionalDependencies ?? {}), ['playwright']);
+  assert.deepEqual(Object.keys(pkg.optionalDependencies ?? {}), ['@dicebear/core', '@dicebear/lorelei', 'playwright']);
   const lock = JSON.parse(read('package-lock.json'));
   for (const [k, v] of Object.entries(lock.packages)) {
-    if (k) assert.equal(v.license, 'Apache-2.0', `${k} Apache-2.0`);
+    if (k) assert.ok(['Apache-2.0', 'MIT'].includes(v.license), `${k} license ${v.license}`);
   }
   const third = read('THIRD-PARTY-NOTICES.md');
-  for (const s of ['playwright', 'Apache-2.0', 'espeak-ng', 'Piper', 'CC BY 4.0', 'whisper.cpp', 'OpenCode', 'Node.js', 'LiteLLM', 'FreeLLMAPI', 'agy', 'actions/checkout', 'actions/setup-node', 'vendor-model-fallback']) {
+  for (const s of ['playwright', 'Apache-2.0', 'espeak-ng', 'Piper', 'CC BY 4.0', 'whisper.cpp', 'OpenCode', 'Node.js', 'LiteLLM', 'FreeLLMAPI', 'agy', 'actions/checkout', 'actions/setup-node', 'vendor-model-fallback', 'DiceBear', 'Lorelei', 'CC0 1.0', 'Open Library']) {
     assert.ok(third.includes(s), `THIRD-PARTY thieu ${s}`);
   }
 });

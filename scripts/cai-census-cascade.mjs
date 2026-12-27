@@ -42,6 +42,9 @@ export function cascade(root, { add = [], testFile = null, note = '' } = {}) {
   let inserted = 0;
   for (const rel of DELETE_FILES) {
     let text = read(rel);
+    // WS967A: ws600/ws601 manifest lich su da dong bang fixture hash,
+    // file moi o HEAD khong can dang ky delete nua.
+    if (text.includes('BASELINE_TREE_SHA256')) continue;
     const missing = add.filter((f) => !text.includes(`files.delete('${f}')`));
     if (!missing.length) continue;
     if (!text.includes(INSERT_BEFORE)) throw new Error(`CASCADE_ANCHOR_MISSING: ${rel}`);
