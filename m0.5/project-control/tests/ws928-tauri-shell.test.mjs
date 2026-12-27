@@ -239,7 +239,7 @@ test('WS938c khong tieu de tren dau, nhan yeu cau thay viec', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
   assert.doesNotMatch(monitor, /id="heroTitle"|heroPhrases|Muốn CAI làm gì cho bạn/);
   assert.match(monitor, /Nhắn cho CAI/);
-  assert.match(monitor, /Nhắn cho CAI…/);
+  assert.match(monitor, /Trò chuyện…/);
 });
 
 test('WS938d tro chuyen nhe mac dinh, nhiem vu theo hang khi chon', () => {

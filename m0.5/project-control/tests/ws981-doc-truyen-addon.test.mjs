@@ -10,7 +10,7 @@ test("WS981 Doc truyen tab rieng chi khi bat addon, mac dinh tat", () => {
   assert.match(monitor, /id==="addon"\|\|id==="giong-cai-dat"[^}]*return"cai-dat"/);
   assert.match(monitor, /localStorage\.getItem\("cai-addon-doc-truyen"\)==="1"/);
   assert.match(monitor, /storyNavBtn\.hidden=!on/);
-  assert.match(monitor, /if\(id==="doc-truyen"&&!storyAddonOn\(\)\)id="cai-dat"/);
+  assert.match(monitor, /if\(id==="doc-truyen"&&!storyAddonOn\(\)\)id="giao-viec"/);
   assert.match(monitor, /screens\["doc-truyen"\]\.appendChild\(storyBox\)/);
   assert.match(monitor, /localStorage\.setItem\("cai-addon-doc-truyen",addonStory\.checked\?"1":"0"\)/);
 });
