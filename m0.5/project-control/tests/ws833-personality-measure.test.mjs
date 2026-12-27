@@ -120,8 +120,8 @@ test("ws833: duong san pham that monitor /bat-dau + /api/personality luu ben", a
   try {
     await fetch(`${base}/api/resilience`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"grant"})});
     const html = await (await fetch(`${base}/bat-dau`)).text();
-    assert.match(html, /chatText/);
-    assert.match(html, /Nói chuyện với trợ lý/);
+    assert.match(html, /freePrompt/);
+    assert.match(html, /Nhắn cho CAI/);
     // Script client parse duoc (hoi quy WS832).
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
     assert.ok(scripts.length >= 1);
@@ -151,5 +151,5 @@ test("ws833: duong san pham that monitor /bat-dau + /api/personality luu ben", a
   } finally {
     server.close();
   }
-  assert.match(renderStartHtml(), /id="chatSend"/);
+  assert.match(renderStartHtml(), /id="freeRun"/);
 });

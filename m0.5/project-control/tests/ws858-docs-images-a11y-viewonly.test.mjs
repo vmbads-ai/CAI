@@ -91,7 +91,7 @@ test('ws858: moi o nhap co aria-label, ban phim/trinh doc DOM du ten', () => {
   for (const tag of controls) {
     assert.match(tag, /aria-label="[^"]+"/, 'thieu aria-label: ' + tag.slice(0, 120));
   }
-  for (const id of ['wake', 'speak', 'contrast', 'lightMode', 'historySearch']) {
+  for (const id of ['wake', 'mic', 'contrast', 'lightMode', 'historySearch']) {
     assert.match(html, new RegExp(`id="?${id}"?[^>]*aria-label=`), id + ' thieu aria-label');
   }
 });

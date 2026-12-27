@@ -120,7 +120,7 @@ test('WS928 cau hinh Tauri: AppImage, khong IPC cho trang web, khong Electron', 
 test('WS928 giao dien don gian: man dau bam la chay, Nang cao nut rieng', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
   // Mot nut Nang cao rieng canh nut Noi, mo khu cai-dat.
-  assert.match(monitor, /optionsToggle" aria-label="Nâng cao"[^>]*>⚙ Nâng cao<\/button>/);
+  assert.match(monitor, /optionsToggle" aria-label="Nâng cao, cài đặt giọng"[^>]*>⚙<\/button>/);
   assert.match(monitor, /\["cai-dat","Nâng cao","⚙","Cài đặt và chi tiết kỹ thuật/);
   // Man mac dinh: o giao viec + Noi + Giao viec + viec thuong + Toi bi ket.
   assert.match(monitor, /id==="bi-ket"\|\|t\.indexOf\("Việc thường"\)===0\)return"giao-viec"/);
