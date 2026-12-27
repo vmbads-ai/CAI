@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- WS1021: ký lại catalog dịch vụ 45 ngày (hạn 2027-02-10, 39 mục
+  giữ nguyên 9 enabled/26 candidate/4 deny, không tự bật mục mới);
+  gỡ qwen3.7-plus/qwen3.7-max khỏi allowlist chuẩn bị Alibaba (quota
+  free đã bị gỡ từ 2026-12-23), còn qwen3.8-flash/qwen3.8-max thành
+  cổng model thật trước spawn. Alibaba vẫn chưa có key/không routing.
+
 - Dashboard WS969: xem tài nguyên máy/CAI (CPU/RAM/đĩa/mạng, biểu đồ
   ngắn, token theo model/bước), việc đang làm, danh sách việc chờ/xong/
   chưa xong, lịch trong CAI và lịch hệ thống, tìm/lọc lời thường; sửa

@@ -1262,12 +1262,15 @@ export const PROVIDER_ENV_REGISTRY = Object.freeze({
   // -> chi du lieu cong khai/da loc). Het han muc 429 dung, khong paid.
   PLUGSKY_API_KEY: Object.freeze({ provider: 'plugsky', host: 'api.plugsky.com', cost_class: 'FREE' }),
   // WS842: Alibaba Model Studio Singapore free quota ~1M token/model/
-  // 90 ngay, chi qwen3.8-flash/qwen3.7-plus/qwen3.8-max/qwen3.7-max.
+  // 90 ngay, chi qwen3.8-flash/qwen3.8-max (WS1021: go qwen3.7-plus/
+  // qwen3.7-max khoi allowlist chuan bi vi quota free 2 model nay da bi
+  // go tu 2026-12-23; chua co key phia CAI, khong DONE_VERIFIED,
+  // khong routing. models duoi day la cong that truoc spawn.)
   // Free Quota Only (Ethan bat cho moi model) la chan tinh tien chinh;
   // het quota 403 dung, khong paid/top-up/gia han. Han registry
   // 2027-03-24 (90 ngay tu 25/12/2026 tru dem): sau han DENY truoc
   // spawn. Du lieu cong khai/da loc.
-  ALIBABA_API_KEY: Object.freeze({ provider: 'alibaba', host: 'dashscope-intl.aliyuncs.com', cost_class: 'TRIAL', trial_expires_at: '2027-03-24T23:59:59+07:00' }),
+  ALIBABA_API_KEY: Object.freeze({ provider: 'alibaba', host: 'dashscope-intl.aliyuncs.com', cost_class: 'TRIAL', trial_expires_at: '2027-03-24T23:59:59+07:00', models: Object.freeze(['qwen3.8-flash', 'qwen3.8-max']) }),
   // WS845: NVIDIA NIM Developer Program TRIAL, 40 req/min, khong the,
   // chi nvidia/nemotron-3.5-lightning-30b-a3b da verify live
   // 2026-12-25 (Llama cu 410 retired). Chi viec thu nghiem du lieu
@@ -1559,6 +1562,19 @@ export function validateProviderEnvRegistry({ envNames = [], models = [], costCl
       if (exp <= nowMs) return { ok: false, reason: 'TRIAL_EXPIRED', name: n, provider: e.provider, trial_expires_at: e.trial_expires_at };
     }
     entries.push({ name: n, ...e });
+  }
+  // WS1021: entry co models = allowlist model cung (vd Alibaba chi
+  // model con quota free); model ngoai allowlist DENY truoc spawn.
+  // Entry khong co models giu nguyen hanh vi cu.
+  for (const e of entries) {
+    if (!Array.isArray(e.models) || !e.models.length) continue;
+    for (const m of models) {
+      const s = String(m); const slash = s.indexOf('/');
+      if (slash < 0 || s.slice(0, slash) !== e.provider) continue;
+      if (!e.models.includes(s.slice(slash + 1))) {
+        return { ok: false, reason: 'PROVIDER_ENV_MODEL_NOT_ALLOWED', name: e.name, model: s };
+      }
+    }
   }
   const envProviders = new Set(entries.map(e => e.provider));
   const modelProviders = new Set(models.map(m => String(m).split('/')[0]));

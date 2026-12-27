@@ -39,6 +39,17 @@ test('ky lai: version tang, han moi, verify dat', () => {
   }).ok, true);
 });
 
+test('WS1021 ky lai 45 ngay: han xa, entries/policy nguyen ven', () => {
+  const before = signedCatalog();
+  const next = resignCatalog(before, { ...opts, nowMs: T0 + 86400000, days: 45 });
+  assert.equal(Date.parse(next.expires_at), T0 + 46 * 86400000);
+  assert.deepEqual(next.entries, before.entries);
+  assert.deepEqual(next.policy, before.policy);
+  assert.equal(verifyServiceCatalog(next, {
+    nowMs: T0 + 86400000, highestSeenVersion: 100, publicKeyPem: pub, keyId: KEY_ID,
+  }).ok, true);
+});
+
 test('ban cu qua han nhung chu ky dung: ky lai duoc', () => {
   const next = resignCatalog(signedCatalog(), { ...opts, nowMs: T0 + 30 * 86400000 });
   assert.ok(Date.parse(next.expires_at) > T0 + 30 * 86400000);

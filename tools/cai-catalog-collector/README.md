@@ -4,15 +4,15 @@ Mã này nằm trong repo CAI tại `tools/cai-catalog-collector/` (WS975C)
 để không thất lạc ngoài repo. Timer thu thập/ký/đẩy chỉ bật trên VPS
 có khóa ký + deploy key riêng của repo catalog; máy người dùng và máy
 quản trị không tự bật timer đó. `VETTED_ENABLED` (9 mục) đã đối chiếu
-khớp 9 mục `enabled` của catalog hiện tại (hạn 2027-01-10) ngày
-2026-12-27 — ký lại không làm rớt mục nào; thêm/bớt mục enabled phải
+khớp 9 mục `enabled` của catalog hiện tại (hạn 2027-02-10 sau
+WS1021 ký lại 45 ngày, entries giữ nguyên) ngày 2026-12-28 — ký lại không làm rớt mục nào; thêm/bớt mục enabled phải
 sửa cả hai nơi và ghi evidence.
 
 Cảnh báo hạn ký lại (chỉ đọc, an toàn bật trên máy quản trị):
 `deploy/cai-catalog-expiry.{service,timer}` chạy hằng ngày, báo lỗi
-khi còn <=3 ngày (từ 2027-01-07 với hạn hiện tại). Ký lại bằng
+khi còn <=3 ngày (từ 2027-02-07 với hạn hiện tại). Ký lại bằng
 `scripts/cai-catalog-resign.mjs` ở gốc repo, khóa ngoài repo quyền
-600, trước 2027-01-07; chưa ký thật khi chưa cần.
+600, trước 2027-02-07.
 
 VPS nhỏ tự thu thập danh sách API miễn phí, đánh giá, ký số, đẩy lên GitHub.
 CAI người dùng tải danh sách khi mới mở và mỗi 6 giờ, tự chọn tuyến phù hợp.
