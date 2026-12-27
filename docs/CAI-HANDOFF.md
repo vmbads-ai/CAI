@@ -12,9 +12,9 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-27 14:25 +07 (Asia/Ho_Chi_Minh)
-- Master public: `b3f4907` (WS997 Sua 6 test cu san, test:mvp ve 0 loi)
-- WS997: test:mvp thay the Node 18/26 tren kho rieng tu 1698 muc/1579 dat/0 loi/119 bo qua.
+- Ảnh chụp lúc: 2026-12-27 15:11 +07 (Asia/Ho_Chi_Minh)
+- Master public: WS998 (sua 3 loi test public ws732/ws734, bo qua co ly do phan rieng tu)
+- WS998: test:mvp kho rieng tu Node18 1698 muc/1579 dat/0 loi/119 bo qua, Node26 PASS; ban public bo muc test rieng tu ws971 khoi test:mvp, neo kiem ke 1065.
 <!-- CAI-HANDOFF-DYNAMIC:END -->
 
 ## 1. CAI là gì, phạm vi bản hiện tại

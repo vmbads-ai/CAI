@@ -21,6 +21,24 @@ const PC = path.join(ROOT, 'm0.5/project-control');
 const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const git = (args) => spawnSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout;
 
+// WS998: ban cong khai khong co kho ghi chu rieng tu WS971 (docs/shared-memory,
+// tools/shared-memory, cloudflare/shared-memory-gateway, test ws971) va lich su
+// sach squash nen khong co commit rieng tu cu. Chi bo qua dung phan phu thuoc
+// rieng tu do, kem ly do ro; cay rieng tu (con du dau hieu shared-memory) van
+// kiem tra day du, thieu file la loi that, khong bo qua.
+const PRIVATE_ONLY_PATHS = [
+  'm0.5/project-control/tests/ws971-shared-memory.test.mjs',
+  'docs/shared-memory/',
+  'docs/WS971-EVIDENCE.md',
+  'tools/shared-memory/',
+  'cloudflare/shared-memory-gateway/',
+];
+const privateTreePresent = () =>
+  fs.existsSync(path.join(ROOT, 'docs/shared-memory')) &&
+  fs.existsSync(path.join(ROOT, 'tools/shared-memory'));
+const isPrivateOnlyAbsent = (p) =>
+  !privateTreePresent() && PRIVATE_ONLY_PATHS.some((x) => p === x || p.startsWith(x));
+
 function categoryOf(p) {
   if (/^m0\.5\/r\d/.test(p)) return 'generated-experiment-trees';
   if (p.startsWith('reports/')) return 'reports';
@@ -137,7 +155,7 @@ test('WS734 dependency closure (§B/E): every relative import of INCLUDEd module
   for (const g of generatedPatterns) assert.match(g, /\/tests\//, `generated pattern must originate in a test file: ${g}`);
 });
 
-test('WS734 fixture closure (§C): MVP tests need no r-tree file reads; conformance tests stay out with reason', () => {
+test('WS734 fixture closure (§C): MVP tests need no r-tree file reads; conformance tests stay out with reason', (t) => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const mvp = pkg.scripts['test:mvp'].split(/\s+/).filter((t) => t.endsWith('.test.mjs'));
   const conformance = ['b02-worker-states.test.mjs', 'b07-shared-conformance-fixtures.test.mjs', 'b09-tvbox-canonical-mapping.test.mjs', 'd10-conformance-integration.test.mjs', 'e04-write-ordering-fsync.test.mjs', 'e05-approval-identity.test.mjs'];
@@ -149,9 +167,19 @@ test('WS734 fixture closure (§C): MVP tests need no r-tree file reads; conforma
   // tracked files inside trees (present in any clone) — verified by the
   // manifest-only clone run recorded in TEST-RESULTS (882 pass, only
   // workspace-census tests differ).
-  const mvpReferrers = mvp.filter((f) => /m0\.5\/r\d/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+  const missingPrivateOnly = [];
+  const mvpExisting = mvp.filter((f) => {
+    if (fs.existsSync(path.join(ROOT, f))) return true;
+    if (isPrivateOnlyAbsent(f)) { missingPrivateOnly.push(f); return false; }
+    assert.fail(`registered MVP test missing: ${f}`);
+    return false;
+  });
+  const mvpReferrers = mvpExisting.filter((f) => /m0\.5\/r\d/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
   assert.ok(mvpReferrers.length >= 5, `MVP r-referrers=${mvpReferrers.length}`);
   for (const f of mvpReferrers) assert.ok(fs.existsSync(path.join(ROOT, f)));
+  if (missingPrivateOnly.length) {
+    t.skip(`WS998: private-only MVP test absent on public tree (shared-memory WS971 not published): ${missingPrivateOnly.join(', ')}`);
+  }
 });
 
 test('WS734 credential scan (§B): refined assignment pattern over INCLUDE text files — known hits only, no values read out', () => {
