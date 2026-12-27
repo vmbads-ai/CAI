@@ -21,7 +21,7 @@ test("WS987 moi script trang Bat dau bien dich duoc, khong SyntaxError", () => {
   assert.match(html, /storyVoiceRegion/);
   // Tab Doc truyen an that khi addon tat: CSS khong de thuoc tinh hidden
   assert.match(html, /\[hidden\]\{display:none!important\}/);
-  assert.match(html, /aria-label=&quot;Giọng đọc truyện miền Bắc Trung Nam&quot;/);
+  assert.match(html, /aria-label="Giọng đọc truyện miền Bắc Trung Nam"/); // WS997 chuan hoa aria
 });
 test("WS987 script trang Monitor bien dich duoc", () => {
   for (const code of scriptsOf(renderHtml())) new vm.Script(code);

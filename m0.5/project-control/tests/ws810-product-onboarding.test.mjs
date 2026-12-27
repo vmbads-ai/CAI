@@ -107,7 +107,7 @@ test('WS810 trang bat dau co micro lon, viec thuong, toi bi ket; WS861 o nhap ke
   // WS861 (Ethan 2026-12-25): o nhap key du phong an mac dinh, chi hien
   // khi CAI co yeu cau dang cho; khong o key nao hien san.
   assert.match(html, /id="keyEntry"[^>]*hidden/);
-  assert.equal((html.match(/type="password"/g) || []).length, 2); // WS963: +o key API tra phi cua nguoi dung trong Nang cao
+  assert.equal((html.match(/type="password"/g) || []).length, 3); // WS963 key tra phi + WS994 o DSN Sentry trong Nang cao (WS997 neo lai)
   assert.match(html, /SpeechRecognition|webkitSpeechRecognition/);
   assert.match(html, /speechSynthesis/);
 });

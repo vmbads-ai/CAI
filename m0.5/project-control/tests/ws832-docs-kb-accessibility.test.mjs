@@ -64,7 +64,7 @@ test("ws832: tuong phan WCAG AA va kiem tra nhan aria trang bat dau", () => {
   assert.ok(html.includes("min-height:44px"));
   assert.ok(html.includes("max-width:100%"));
   // WS861 (Ethan 2026-12-25): dung mot o key an, chi hien khi co yeu cau.
-  assert.equal((html.match(/type="password"/g) || []).length, 2, "o key du phong an + o key API tra phi WS963 trong Nang cao");
+  assert.equal((html.match(/type="password"/g) || []).length, 3, "o key du phong an + key API tra phi WS963 + DSN Sentry WS994 trong Nang cao");
   assert.match(html, /id="keyEntry"[^>]*hidden/, "o key an mac dinh");
   // Hoi quy P0 WS832: script trang phai parse duoc (truoc day \\n trong chuoi
   // client thanh xuong dong that, moi nut /bat-dau chet trong trinh duyet that).

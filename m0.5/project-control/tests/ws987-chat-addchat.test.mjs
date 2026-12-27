@@ -8,6 +8,7 @@ test("WS987 gui Tro chuyen khong goi addChat trong ham micro", () => {
   assert.doesNotMatch(monitor, /persPost\(\{action:"chat",text\}\);addChat\(/);
 });
 test("WS987 script Doc truyen khong vo cu phap vi dau ngoac aria-label", () => {
-  assert.match(monitor, /aria-label=&quot;Giọng đọc truyện miền Bắc Trung Nam&quot;/);
-  assert.doesNotMatch(monitor, /aria-label=\\"Giọng đọc truyện/);
+  // WS997: innerHTML nhay don, aria-label="..." chuan thay &quot;.
+  assert.match(monitor, /aria-label="Giọng đọc truyện miền Bắc Trung Nam"/);
+  assert.doesNotMatch(monitor, /aria-label=&quot;Giọng đọc truyện/);
 });

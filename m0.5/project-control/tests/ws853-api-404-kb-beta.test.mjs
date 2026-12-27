@@ -84,9 +84,9 @@ test('ws853: route trang giu nguyen, /bat-dau co query van dung trang', async ()
     const index = await (await fetch(`${base}/`)).text();
     assert.match(index, /CAI Monitor/);
     const start = await (await fetch(`${base}/bat-dau`)).text();
-    assert.match(start, /Bạn cần CAI giúp gì/); assert.match(start, /appNav/); assert.match(start, /Việc của tôi/);
+    assert.match(start, /id="freePrompt"/); assert.match(start, /appNav/); assert.match(start, /Việc của tôi/); // WS997: WS984 bo dong hero cu
     const startQ = await (await fetch(`${base}/bat-dau?tu=tro-giup`)).text();
-    assert.match(startQ, /Bạn cần CAI giúp gì/);
+    assert.match(startQ, /id="freePrompt"/);
     const unknownPage = await fetch(`${base}/trang-khong-co`);
     assert.equal(unknownPage.status, 200);
     assert.match(await unknownPage.text(), /CAI Monitor/);

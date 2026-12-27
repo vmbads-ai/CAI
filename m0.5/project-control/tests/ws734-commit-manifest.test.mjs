@@ -200,6 +200,8 @@ test('WS734 credential scan (§B): refined assignment pattern over INCLUDE text 
     // WS955: ws943/ws947 provider tests dung apiKey gia (fixture) de kiem scrub/tran, khong phai key that.
     'm0.5/project-control/tests/ws943-4key-provider.test.mjs',
     'm0.5/project-control/tests/ws947-onlinecompiler-provider.test.mjs',
+    // WS997: ws988 bug-report test dung canary gia de kiem che secret, khong phai key that.
+    'm0.5/project-control/tests/ws988-bug-report.test.mjs',
   ]);
   const unexpected = hits.filter((h) => !known.has(h));
   assert.deepEqual(unexpected, [], `unexpected credential-shaped assignments: ${unexpected.join(', ')}`);
