@@ -22,7 +22,7 @@ test('ws859: kiem ke 45 nut + 19 o tinh + form key dong, moi nut co handler, 0 i
   const html = renderStartHtml('linux');
   const buttons = [...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)];
   const inputs = [...html.matchAll(/<(?:input|select|textarea)\b[^>]*>/g)];
-  assert.equal(inputs.length, 55); // WS990 -1 o bat addon Doc truyen; WS988 +2 o bao loi (mo ta + dong y), WS986 +4 o giong doc truyen; WS981 +1 o bat addon Doc truyen; WS978 -2 o trung chatText/speak; +2 o tim/loc viec-lich WS969 +1 o tat tra bia WS970 +1 o Tu hoc WS968 +9 o API tra phi WS963
+  assert.equal(inputs.length, 56); // WS993 +1 o tich Enter de gui; WS990 -1 o bat addon Doc truyen; WS988 +2 o bao loi (mo ta + dong y), WS986 +4 o giong doc truyen; WS981 +1 o bat addon Doc truyen; WS978 -2 o trung chatText/speak; +2 o tim/loc viec-lich WS969 +1 o tat tra bia WS970 +1 o Tu hoc WS968 +9 o API tra phi WS963
   assert.match(html, /id="keyInputs"/);
   assert.match(html, /input\.type="password"/);
   assert.match(html, /setAttribute\("aria-label","Dán key "/);
