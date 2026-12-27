@@ -235,13 +235,11 @@ test('WS938 cau chu pho bien, bo thuat ngu o man thuong', () => {
   assert.doesNotMatch(monitor, /Diễn tập hết lượt miễn phí|chẩn đoán an toàn|Lịch sử việc, tìm lại kết quả/);
 });
 
-test('WS938c tieu de ngau nhien, nhan yeu cau thay viec', () => {
+test('WS938c khong tieu de tren dau, nhan yeu cau thay viec', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
-  assert.match(monitor, /id="heroTitle"/);
-  assert.match(monitor, /heroPhrases=\[/);
-  assert.match(monitor, /Math\.random\(\)\*heroPhrases\.length/);
+  assert.doesNotMatch(monitor, /id="heroTitle"|heroPhrases|Muốn CAI làm gì cho bạn/);
   assert.match(monitor, /Nhắn cho CAI/);
-  assert.match(monitor, /Nhắn gì đó cho CAI/);
+  assert.match(monitor, /Nhắn cho CAI…/);
 });
 
 test('WS938d tro chuyen nhe mac dinh, nhiem vu theo hang khi chon', () => {
