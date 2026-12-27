@@ -767,7 +767,7 @@ export function renderStartHtml(platform = process.platform) {
     + '#resultBox:not(:has(.chatRow))::before{content:"Chưa có câu trả lời nào. Gõ điều bạn muốn ở ô dưới, hoặc bấm một gợi ý, rồi bấm nút gửi màu xanh.";display:block;color:#42534a;margin:.2rem}'
     + '.screen p,.screen li{max-width:68ch;overflow-wrap:anywhere}'
     + '#historyDeleteAll,#upDeleteKey,#vieneuDelete,#forgetSpeaker{color:#b3261e;border:1.5px solid #b3261e;background:#fff;font-weight:700}'
-    + '#story-zone-resume:has(#storyResume:not([hidden])) .emptyHint{display:none}'
+    + '#story-zone-resume:has(#storyResume:not([hidden])) .emptyHint{display:none}#story-zone-resume:has(#storyResumeRecent) .emptyHint{display:none}#storyLibrary .storyProg{display:block;font-size:.85rem;line-height:1.35;margin-top:.25rem}'
     + '@media(prefers-color-scheme:dark){body{background:#101613}.modeBtn{background:#223129;color:#dbe7e0}'
     + '.toolChip,.suggestChip{background:#223129;color:#e8efec;border-color:#46584e}'
     + '#resultBox.hasResult::before{display:none}#resultBox:not(:has(.chatRow))::before{color:#c2d4c9}'
