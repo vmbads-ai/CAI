@@ -29,7 +29,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
 import { classifyInterrupted } from './batch-continuity.mjs';
 import { evaluatePipeline, parseEvents, TERMINAL_STATES } from './evaluation-engine.mjs';
 import { evaluateExperience, recordExperience, summarizeExperience, updatePolicy } from './adaptive-experience.mjs';
@@ -38,6 +37,7 @@ import { validateLocalEvidenceArtifacts } from './result-schema.mjs';
 import { parseWorkOrder, decomposeRequirements } from './batch-workorder.mjs';
 import { createBatchLedger } from './batch-ledger.mjs';
 import { runBatch } from './batch-engine.mjs';
+import { runCommandChain, runCommandChainSync, validateCommandAllowlist } from './command-allowlist.mjs';
 import { loadBatchLedger, verifyBatch } from './batch-ledger.mjs';
 
 export const AUTONOMY_SCHEMA = 'cai-adaptive-problem-solving-v1';
@@ -241,13 +241,14 @@ export function makeSandboxShellRunner({ executorCmdTimeoutMs = 30000 } = {}) {
         : task.command;
     }
     if (!cmd) return { ok: false, reason: 'NO_EXECUTABLE_COMMAND' };
-    const res = spawnSync('sh', ['-c', cmd], { cwd: sandboxDir, timeout: executorCmdTimeoutMs, encoding: 'utf8' });
+    // WS966 bo sung: argv khong shell, ke ca lenh goc phat lai.
+    const res = await runCommandChain(cmd, { cwd: sandboxDir });
     const rel = 'experiment.log';
-    const content = `${res.stdout || ''}${res.stderr || ''}\n[exit=${res.status}]\n`;
+    const content = `${res.out}\n[exit=${res.code}]\n`;
     fs.writeFileSync(path.join(sandboxDir, rel), content);
-    const ok = res.status === 0;
+    const ok = res.code === 0;
     return {
-      ok, reason: ok ? null : `EXIT_${res.status}`,
+      ok, reason: ok ? null : `EXIT_${res.code}`,
       evidence: ok ? [{ path: rel, sha256: sha256(path.join(sandboxDir, rel)) }] : [],
       outputs: [rel],
     };
@@ -382,15 +383,12 @@ function countTextOccurrences(haystack, needle) {
 
 function repairValidationCommandCheck(command, allowedPrefixes) {
   if (typeof command !== 'string' || !command.trim()) return { ok: false, reason: 'VALIDATION_COMMAND_REQUIRED' };
-  if (/[\r\n]/.test(command) || command.includes('$(') || command.includes('`') || /(^|\s)\.\.\//.test(command)) {
-    return { ok: false, reason: 'VALIDATION_COMMAND_REJECTED' };
-  }
-  const segments = command.split(/&&|\|\||;/).map((s) => s.trim()).filter(Boolean);
-  if (!segments.length) return { ok: false, reason: 'VALIDATION_COMMAND_REQUIRED' };
-  const allowed = new Set((allowedPrefixes || []).map((p) => String(p).trim().replace(/^\.\//, '')).filter(Boolean));
-  for (const seg of segments) {
-    const first = seg.split(/\s+/)[0].replace(/^\.\//, '');
-    if (!allowed.has(first)) return { ok: false, reason: `VALIDATION_PREFIX_NOT_ALLOWED:${first}` };
+  // WS966 bo sung: cung cong danh sach cho phep theo token + schema
+  // nhu executor; lenh kiem chung noi them lenh la bi chan.
+  const valid = validateCommandAllowlist(command, allowedPrefixes || []);
+  if (!valid.ok) {
+    return { ok: false, reason: valid.reason === 'COMMAND_NOT_ALLOWLISTED'
+      ? 'VALIDATION_PREFIX_NOT_ALLOWED' : 'VALIDATION_COMMAND_REJECTED' };
   }
   return { ok: true };
 }
@@ -582,18 +580,18 @@ export async function executeDeterministicRepair({
   for (const [idx, p] of prepared.entries()) {
     const validationEnv = { ...process.env };
     delete validationEnv.NODE_TEST_CONTEXT; // never let a parent test runner turn validation into a recursive-run skip
-    const res = spawnSync('sh', ['-c', p.validationCommand], { cwd: sandboxAbs, timeout: timeoutMs, encoding: 'utf8', env: validationEnv });
-    const logContent = `${res.stdout || ''}${res.stderr || ''}\n[exit=${res.status}]\n`;
+    const res = runCommandChainSync(p.validationCommand, { cwd: sandboxAbs, timeoutMs, env: validationEnv });
+    const logContent = `${res.out}\n[exit=${res.code}]\n`;
     const logRel = `validation-${idx}.log`;
     fs.writeFileSync(path.join(repairDirAbs, logRel), logContent);
     const validation = {
       task_id: p.rec.task_id, file: p.fileNorm, command: p.validationCommand,
-      exit_code: res.status, ok: res.status === 0,
+      exit_code: res.code, ok: res.code === 0,
       log_path: `${relRepairDir}/${logRel}`, sha256: sha256Text(logContent),
     };
     p.rec.validation = validation;
     report.validations.push(validation);
-    if (!validation.ok) return finish(false, 'BLOCKED', [`VALIDATION_FAILED:${p.rec.task_id}:EXIT_${res.status}`]);
+    if (!validation.ok) return finish(false, 'BLOCKED', [`VALIDATION_FAILED:${p.rec.task_id}:EXIT_${res.code}`]);
   }
 
   const byFile = new Map();

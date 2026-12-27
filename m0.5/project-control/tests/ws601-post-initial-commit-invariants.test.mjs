@@ -1328,6 +1328,17 @@ function expectedHeadTree() {
   files.delete('docs/WS963-EVIDENCE.md');
   files.delete('m0.5/project-control/product-user-paid-api.mjs');
   files.delete('m0.5/project-control/tests/ws963-user-paid-api.test.mjs');
+  files.delete('docs/WS966-EVIDENCE.md');
+  files.delete('m0.5/project-control/tests/ws966-p0-security.test.mjs');
+  files.delete('docs/TEST-INVENTORY.md');
+  files.delete('docs/evidence/WS966-INTEGRITY-TRIAGE.md');
+  files.delete('docs/release/BETA-CHECKLIST.md');
+  files.delete('m0.5/cpea-v2/SCOPE-NOTE.md');
+  files.delete('m0.5/cpea-v3/SCOPE-NOTE.md');
+  files.delete('m0.5/project-control/command-allowlist.mjs');
+  files.delete('m0.5/project-control/tests/ws966-integrity-triage.test.mjs');
+  files.delete('m0.5/redbox-adapter/SCOPE-NOTE.md');
+  files.delete('m0.5/redbox-connector/SCOPE-NOTE.md');
   files.delete('docs/user/BETA-KIN-2-NGUOI.md');
   files.delete('m0.5/project-control/tests/ws869-beta-p0-two-testers.test.mjs');
   files.delete('m0.5/project-control/tests/ws868-clean-vm-current-head.test.mjs');

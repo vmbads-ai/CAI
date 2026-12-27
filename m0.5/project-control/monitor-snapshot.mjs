@@ -154,6 +154,7 @@ function renderHtml(snapshot) {
 <div class="card"><h2>Blockers</h2><div id="blocked"></div></div>
 <div class="card"><h2>Warnings</h2><div id="warnings"></div></div>
 <script>const S=${data};
+const esc=(x)=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 document.getElementById('meta').textContent = 'Generated: '+S.generatedAt+' | Freshness: '+S.freshness+' | Snapshot: static/read-only/no polling';
 const sum=S.summary||{}; const counts=S.backlog.counts||{}; const order=['DONE_VERIFIED','DONE','PARTIAL','READY','RUNNING','TODO','BLOCKED','UNKNOWN'];
 document.getElementById('summary').innerHTML = [
@@ -162,21 +163,21 @@ document.getElementById('summary').innerHTML = [
   ['Remaining',sum.remaining??0],
   ['Executable now',sum.executableNow??(counts.READY||0)],
   ['Blocked',sum.blocked??(counts.BLOCKED||0)],
-].map(([k,v])=>'<div class="card"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>').join('');
-document.getElementById('counts').innerHTML = order.map(k=>'<div class="card"><div class="k">'+k+'</div><div class="v">'+(counts[k]||0)+'</div></div>').join('');
-document.getElementById('hashes').innerHTML = '<table><tr><th>File</th><th>Status</th><th>Actual</th></tr>'+Object.entries(S.protectedHashes||{}).map(([k,v])=>'<tr><td>'+k+'</td><td class="'+(v.ok?'ok':'bad')+'">'+(v.ok?'UNCHANGED':'MISMATCH/MISSING')+'</td><td><code>'+String(v.actual).slice(0,16)+'...</code></td></tr>').join('')+'</table>';
+].map(([k,v])=>'<div class="card"><div class="k">'+esc(k)+'</div><div class="v">'+esc(v)+'</div></div>').join('');
+document.getElementById('counts').innerHTML = order.map(k=>'<div class="card"><div class="k">'+esc(k)+'</div><div class="v">'+esc(counts[k]||0)+'</div></div>').join('');
+document.getElementById('hashes').innerHTML = '<table><tr><th>File</th><th>Status</th><th>Actual</th></tr>'+Object.entries(S.protectedHashes||{}).map(([k,v])=>'<tr><td>'+esc(k)+'</td><td class="'+(v.ok?'ok':'bad')+'">'+(v.ok?'UNCHANGED':'MISMATCH/MISSING')+'</td><td><code>'+esc(String(v.actual).slice(0,16))+'...</code></td></tr>').join('')+'</table>';
 document.getElementById('status').textContent = JSON.stringify(S.projectStatus||{},null,2);
-function tbl(rows){return '<table><tr><th>ID</th><th>Pri</th><th>WP</th><th>Status</th><th>Task</th></tr>'+rows.map(r=>'<tr><td>'+r.id+'</td><td>'+r.priority+'</td><td>'+r.wp+'</td><td>'+r.status+'</td><td>'+r.task+'</td></tr>').join('')+'</table>';}
-function atbl(items){return '<table><tr><th>Name</th><th>Type</th><th>Freshness</th><th>Last Task</th><th>Last Status</th><th>Evidence</th><th>Notes</th></tr>'+items.map(i=>'<tr><td>'+i.name+'</td><td>'+i.type+'</td><td>'+i.freshness+'</td><td>'+ (i.lastTask||'UNKNOWN') +'</td><td>'+ (i.lastStatus||'UNKNOWN') +'</td><td>'+String(i.evidence||'-').slice(0,60)+'</td><td>'+((i.notes||[]).join('; ')||'-')+'</td></tr>').join('')+'</table>';}
+function tbl(rows){return '<table><tr><th>ID</th><th>Pri</th><th>WP</th><th>Status</th><th>Task</th></tr>'+rows.map(r=>'<tr><td>'+esc(r.id)+'</td><td>'+esc(r.priority)+'</td><td>'+esc(r.wp)+'</td><td>'+esc(r.status)+'</td><td>'+esc(r.task)+'</td></tr>').join('')+'</table>';}
+function atbl(items){return '<table><tr><th>Name</th><th>Type</th><th>Freshness</th><th>Last Task</th><th>Last Status</th><th>Evidence</th><th>Notes</th></tr>'+items.map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+esc(i.type)+'</td><td>'+esc(i.freshness)+'</td><td>'+esc(i.lastTask||'UNKNOWN')+'</td><td>'+esc(i.lastStatus||'UNKNOWN')+'</td><td>'+esc(String(i.evidence||'-').slice(0,60))+'</td><td>'+esc((i.notes||[]).join('; ')||'-')+'</td></tr>').join('')+'</table>';}
 document.getElementById('agents').innerHTML = atbl((S.agentsWorkers&&S.agentsWorkers.items)||[]);
-function otbl(rows){return '<table><tr><th>Task</th><th>Backlog</th><th>Operational</th><th>Evidence</th></tr>'+rows.slice(0,40).map(r=>'<tr><td>'+r.task_id+'</td><td>'+r.backlog_status+'</td><td>'+r.operational_status+'</td><td>'+ (r.evidence_present?'yes':'no') +'</td></tr>').join('')+'</table>';}
-function ntbl(rows){return '<table><tr><th>ID</th><th>Pri</th><th>Task</th></tr>'+rows.map(r=>'<tr><td>'+r.id+'</td><td>'+r.pri+'</td><td>'+r.task+'</td></tr>').join('')+'</table>';}
-function bktbl(rows){return '<table><tr><th>ID</th><th>Blocker</th><th>Task</th></tr>'+rows.map(r=>'<tr><td>'+r.id+'</td><td>'+r.blocker+'</td><td>'+r.task+'</td></tr>').join('')+'</table>';}
+function otbl(rows){return '<table><tr><th>Task</th><th>Backlog</th><th>Operational</th><th>Evidence</th></tr>'+rows.slice(0,40).map(r=>'<tr><td>'+esc(r.task_id)+'</td><td>'+esc(r.backlog_status)+'</td><td>'+esc(r.operational_status)+'</td><td>'+(r.evidence_present?'yes':'no')+'</td></tr>').join('')+'</table>';}
+function ntbl(rows){return '<table><tr><th>ID</th><th>Pri</th><th>Task</th></tr>'+rows.map(r=>'<tr><td>'+esc(r.id)+'</td><td>'+esc(r.pri)+'</td><td>'+esc(r.task)+'</td></tr>').join('')+'</table>';}
+function bktbl(rows){return '<table><tr><th>ID</th><th>Blocker</th><th>Task</th></tr>'+rows.map(r=>'<tr><td>'+esc(r.id)+'</td><td>'+esc(r.blocker)+'</td><td>'+esc(r.task)+'</td></tr>').join('')+'</table>';}
 document.getElementById('ops').innerHTML = otbl(S.operationalView||[]);
 document.getElementById('next').innerHTML = ntbl(S.nextTasks||[]);
 document.getElementById('ready').innerHTML = tbl(S.backlog.ready||[]);
 document.getElementById('blocked').innerHTML = bktbl(S.blockers||S.backlog.blocked||[]);
-document.getElementById('warnings').innerHTML = (S.warnings||[]).length? '<ul>'+S.warnings.map(w=>'<li class="warn">'+w+'</li>').join('')+'</ul>' : '<div class="ok">No warnings</div>';
+document.getElementById('warnings').innerHTML = (S.warnings||[]).length? '<ul>'+S.warnings.map(w=>'<li class="warn">'+esc(w)+'</li>').join('')+'</ul>' : '<div class="ok">No warnings</div>';
 </script></body></html>`;
 }
 

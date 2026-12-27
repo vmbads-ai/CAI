@@ -398,14 +398,39 @@ export function checkPermission(dir, action, { targetPath = '', allowedRoot = ''
 
 // Chan doc ngoai pham vi: ../ va symlink tro ra ngoai deu bi chan that bang
 // duong dan that (realpath), file .env/bi mat khong bao gio lo noi dung.
+// WS966 bo sung: duong dan that cua dich ke ca khi dich chua ton
+// tai (realpath thu muc cha gan nhat con ton tai roi ghep phan con
+// lai), de symlink long nhau khong lot. Null khi khong xac dinh.
+export function resolveWithinRoot(rootDir, targetPath) {
+  if (!rootDir || !targetPath) return null;
+  let realRoot;
+  try { realRoot = fs.realpathSync(path.resolve(String(rootDir))); } catch { return null; }
+  const target = path.resolve(realRoot, String(targetPath));
+  const inside = (p) => p === realRoot || p.startsWith(realRoot + path.sep);
+  if (!inside(target)) return null;
+  let cur = target; const rest = [];
+  for (;;) {
+    try {
+      const realCur = fs.realpathSync(cur);
+      const resolved = rest.length ? path.join(realCur, ...rest) : realCur;
+      return inside(resolved) ? resolved : null;
+    } catch {
+      const parent = path.dirname(cur);
+      if (parent === cur) return null;
+      rest.unshift(path.basename(cur));
+      cur = parent;
+    }
+  }
+}
+
 export function guardPath({ allowedRoot = '', targetPath = '' } = {}) {
   if (!allowedRoot || !targetPath) return { ok: false, reason: 'PATH_INVALID', notice: 'Chưa rõ thư mục được phép nên CAI dừng.' };
   const root = path.resolve(allowedRoot);
   const target = path.resolve(root, targetPath);
   let realRoot = root; try { realRoot = fs.realpathSync(root); } catch { /* giu nguyen */ }
-  let realTarget = target; try { realTarget = fs.realpathSync(target); } catch { /* file chua co */ }
+  const realTarget = resolveWithinRoot(realRoot, target);
   const inside = (p, r) => p === r || p.startsWith(r + path.sep);
-  if (!inside(target, root) || !inside(realTarget, realRoot)) {
+  if (!inside(target, root) || !realTarget) {
     return { ok: false, reason: 'OUTSIDE_SCOPE',
       notice: 'Đường dẫn này nằm ngoài thư mục bạn đã cho phép nên CAI chặn, không đọc.' };
   }

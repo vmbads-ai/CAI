@@ -16,7 +16,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { containsSecretPattern } from './product-free-task.mjs';
-import { guardPath, scrubForLog } from './product-resilience.mjs';
+import { guardPath, resolveWithinRoot, scrubForLog } from './product-resilience.mjs';
 import { platformPaths, stripAccents } from './product-onboarding.mjs';
 import { redactDiagnostics } from './product-trust.mjs';
 
@@ -180,6 +180,12 @@ export function organizePlan(rootDir, { repoRoot = '' } = {}) {
     while (plannedDest.has(path.join(destDirRel, destName))
       || fs.existsSync(path.join(root, destDirRel, destName))) {
       destName = `${stem}-${n}${ext}`; n += 1;
+    }
+    // WS966 bo sung: dich long nhau (loi tat o tang loai/thang) tro
+    // ra ngoai thi chan ngay tu xem truoc, khong chi luc thuc thi.
+    if (!resolveWithinRoot(root, path.join(destDirRel, destName))) {
+      blocked.push({ name, reason: 'SYMLINK_BLOCKED', why: 'thư mục đích là lối tắt trỏ ra ngoài thư mục bạn chọn, CAI không di chuyển file này' });
+      continue;
     }
     plannedDest.add(path.join(destDirRel, destName));
     moves.push({
@@ -348,6 +354,12 @@ export function undoOrganize(rootDir, id, { repoRoot = '' } = {}) {
     const toNorm = typeof m.to === 'string' ? path.posix.normalize(m.to.split('\\').join('/')) : '';
     const toOk = toNorm.startsWith(ORGANIZE_DIR + '/') && !toNorm.split('/').includes('..');
     if (!fromOk || !toOk) {
+      restored.push({ from: redactDiagnostics(String(m.to ?? '')), to: redactDiagnostics(String(m.from ?? '')), missing: true, invalid: true });
+      continue;
+    }
+    // WS966 bo sung: duong hien tai that phai trong thu muc da
+    // dong y (symlink o thu muc cha keo file ngoai vao khi hoan tac).
+    if (!resolveWithinRoot(root, toNorm) || !resolveWithinRoot(root, m.from)) {
       restored.push({ from: redactDiagnostics(String(m.to ?? '')), to: redactDiagnostics(String(m.from ?? '')), missing: true, invalid: true });
       continue;
     }

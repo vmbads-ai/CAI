@@ -4,7 +4,7 @@
 // trong thu muc lam viec. Pipe/substitution/glob/redirect vao bi tu choi.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 const META = new Set(['|', '<', '$', '`', '(', ')', '{', '}', '*', '?', '~', '#', '\n', '\r']);
 
@@ -82,6 +82,82 @@ function parsePrefix(p) {
   return r.segments[0].argv;
 }
 
+// WS966 bo sung: schema tham so tung lenh quen. Danh sach cho phep
+// theo token chua du: node duoc phep ma node -e "ma tuy y" thi van
+// la chay ma ngoai schema; prog chua dau / (./evil, /tmp/evil)
+// khong bao gio la lenh he thong duoc phep.
+export function validateArgvSchema(argv) {
+  const [prog, ...args] = argv;
+  const bad = { ok: false, reason: `COMMAND_ARGS_REJECTED:${prog}` };
+  if (!prog || prog.includes('/') || prog.includes('\\')) return bad;
+  const rel = (a) => a && !path.isAbsolute(a) && !/^[A-Za-z]:/.test(a)
+    && !a.split('/').includes('..');
+  const pathsAndFlags = (minPaths) => {
+    let paths = 0;
+    for (const a of args) {
+      if (a === '--' || /^--?[A-Za-z][A-Za-z0-9-]*$/.test(a)) continue;
+      if (!rel(a) || a === '-') return false;
+      paths += 1;
+    }
+    return paths >= minPaths;
+  };
+  switch (prog) {
+    case 'mkdir': case 'touch': case 'cat': case 'ls': case 'head':
+    case 'tail': case 'wc': case 'cp': case 'mv':
+      return pathsAndFlags(prog === 'cp' || prog === 'mv' ? 2 : 1) ? { ok: true } : bad;
+    case 'rm':
+      return pathsAndFlags(1) && !args.some((a) => a === '.' || a === './')
+        ? { ok: true } : bad;
+    case 'printf': case 'echo':
+      return args.length >= 1 ? { ok: true } : bad;
+    case 'true': case 'false':
+      return { ok: true };
+    case 'exit':
+      return args.length === 0 || (args.length === 1 && /^\d{1,3}$/.test(args[0]))
+        ? { ok: true } : bad;
+    case 'sleep':
+      return args.length === 1 && /^\d+(\.\d+)?[smhd]?$/.test(args[0]) ? { ok: true } : bad;
+    case 'test': case '[': {
+      const ops = new Set(['-f', '-d', '-e', '-s', '-r', '-w', '-x', '-z', '-n',
+        '=', '==', '!=', '-eq', '-ne', '-lt', '-le', '-gt', '-ge', '!', '-a', '-o', ']']);
+      return args.every((a) => ops.has(a) || rel(a)) ? { ok: true } : bad;
+    }
+    case 'node': {
+      if (args.some((a) => ['-e', '--eval', '-p', '--print', '--input-type'].includes(a))) return bad;
+      let seenFile = false;
+      for (const a of args) {
+        if (!seenFile && ['--test', '--check', '--version', '-v'].includes(a)) continue;
+        if (!seenFile && rel(a) && /\.(mjs|cjs|js)$/.test(a)) { seenFile = true; continue; }
+        if (seenFile && rel(a)) continue;
+        return bad;
+      }
+      return { ok: true };
+    }
+    case 'npm':
+      return (args.length === 1 && ['test', '--version', '-v'].includes(args[0]))
+        || (args.length === 2 && args[0] === 'run' && /^[\w:.-]+$/.test(args[1]))
+        ? { ok: true } : bad;
+    case 'make':
+      return args.every((a) => /^[\w.-]+$/.test(a) || /^-j\d*$/.test(a)) ? { ok: true } : bad;
+    default:
+      return args.every((a) => /^--?[A-Za-z][A-Za-z0-9-]*$/.test(a) || rel(a))
+        ? { ok: true } : bad;
+  }
+}
+
+function schemaCheckSegments(segs) {
+  for (const seg of segs) {
+    if (seg.group) { const r = schemaCheckSegments(seg.group); if (r) return r; continue; }
+    const schema = validateArgvSchema(seg.argv);
+    if (!schema.ok) return schema;
+    if (seg.redirect && (path.isAbsolute(seg.redirect.path)
+      || seg.redirect.path.split('/').includes('..'))) {
+      return { ok: false, reason: 'COMMAND_REDIRECT_OUTSIDE_WORKDIR' };
+    }
+  }
+  return null;
+}
+
 export function validateCommandAllowlist(input, allowedCommandPrefixes = []) {
   const parsed = parseCommandChain(input);
   if (!parsed.ok) return { ok: false, reason: parsed.reason };
@@ -99,6 +175,8 @@ export function validateCommandAllowlist(input, allowedCommandPrefixes = []) {
   };
   const bad = check(parsed.segments);
   if (bad) return bad;
+  const schemaBad = schemaCheckSegments(parsed.segments);
+  if (schemaBad) return schemaBad;
   return { ok: true, segments: parsed.segments };
 }
 
@@ -154,6 +232,8 @@ async function runSegments(segments, { cwd, signal = null } = {}) {
       continue;
     }
     if (!validateSegmentPaths(seg, cwd)) return { code: -1, out, reason: 'COMMAND_PATH_FORBIDDEN' };
+    // Schema ke ca khi executor duoc bat truc tiep khong qua cong.
+    if (!validateArgvSchema(seg.argv).ok) return { code: -1, out, reason: 'COMMAND_ARGS_REJECTED' };
     if (seg.argv[0] === 'exit') {
       lastCode = Number.parseInt(seg.argv[1] || '0', 10) || 0;
       break;
@@ -177,5 +257,47 @@ async function runSegments(segments, { cwd, signal = null } = {}) {
     } else out += r.buf;
     if (signal?.aborted) return { code: -1, out, timedOut: true };
   }
+  return { code: lastCode, out };
+}
+
+// WS966 bo sung: ban dong bo, cung phan tich/schema/kiem duong dan
+// nhu ban bat dong bo, cho kiem chung sua chua (truoc day sh -c).
+export function runCommandChainSync(input, { cwd, timeoutMs = 30000, env = null } = {}) {
+  const parsed = parseCommandChain(input);
+  if (!parsed.ok) return { code: -1, out: '', reason: parsed.reason };
+  let out = ''; let lastCode = 0;
+  const runSegs = (segments) => {
+    for (const seg of segments) {
+      if (seg.joiner === '&&' && lastCode !== 0) continue;
+      if (seg.joiner === '||' && lastCode === 0) continue;
+      if (seg.group) {
+        const r = runSegs(seg.group);
+        if (r) return r;
+        continue;
+      }
+      if (!validateSegmentPaths(seg, cwd)) return { code: -1, out, reason: 'COMMAND_PATH_FORBIDDEN' };
+      if (!validateArgvSchema(seg.argv).ok) return { code: -1, out, reason: 'COMMAND_ARGS_REJECTED' };
+      if (seg.argv[0] === 'exit') {
+        lastCode = Number.parseInt(seg.argv[1] || '0', 10) || 0;
+        return { code: lastCode, out, exited: true };
+      }
+      const childEnv = env || { PATH: process.env.PATH || '/usr/bin:/bin', LANG: process.env.LANG || 'C.UTF-8', LC_ALL: process.env.LC_ALL || 'C.UTF-8', TZ: process.env.TZ || 'UTC', HOME: cwd };
+      const res = spawnSync(seg.argv[0], seg.argv.slice(1), {
+        cwd, env: childEnv, shell: false, timeout: timeoutMs, encoding: 'utf8',
+      });
+      const buf = `${res.stdout || ''}${res.stderr || ''}`;
+      lastCode = res.error ? -1 : (res.status ?? -1);
+      if (seg.redirect) {
+        const abs = pathInsideCwd(cwd, seg.redirect.path);
+        if (!abs) return { code: -1, out, reason: 'COMMAND_PATH_FORBIDDEN' };
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        if (seg.redirect.append) fs.appendFileSync(abs, buf);
+        else fs.writeFileSync(abs, buf);
+      } else out += buf;
+    }
+    return null;
+  };
+  const early = runSegs(parsed.segments);
+  if (early) return early;
   return { code: lastCode, out };
 }

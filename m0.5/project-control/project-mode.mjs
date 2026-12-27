@@ -40,6 +40,7 @@ import path from 'node:path';
 import { parseWorkOrder, decomposeRequirements } from './batch-workorder.mjs';
 import { createBatchLedger, loadBatchLedger, verifyBatch, openBatchBoard } from './batch-ledger.mjs';
 import { runBatch, makePolicyExecutorForLedger } from './batch-engine.mjs';
+import { validateCommandAllowlist } from './command-allowlist.mjs';
 import { resumeBatch } from './batch-continuity.mjs';
 import { evaluateBatchSidecar, runImprovementLoop } from './automatic-loop.mjs';
 
@@ -346,7 +347,9 @@ export async function runProject({
   const ledger0 = loadBatchLedger(ledgerPath);
   const prefixes = s.constraints?.allowed_command_prefixes;
   if (Array.isArray(prefixes) && prefixes.length) {
-    const violations = (ledger0.tasks || []).filter((t) => t.command && !prefixes.some((p) => String(t.command).trim().startsWith(p)));
+    // WS966 bo sung: kiem argv tung doan theo token, khong tien to chuoi.
+    const violations = (ledger0.tasks || []).filter((t) => t.command
+      && !validateCommandAllowlist(String(t.command), prefixes).ok);
     if (violations.length) {
       transition(proj, 'BLOCKED', `command not in allowlist: ${violations.map((t) => t.task_id).join(',')}`);
       const report = { conclusion: 'BLOCKED', reason: 'COMMAND_NOT_ALLOWLISTED', violations: violations.map((t) => ({ task_id: t.task_id, command: t.command })), acceptance: null, evaluation: null, improvement: null };
