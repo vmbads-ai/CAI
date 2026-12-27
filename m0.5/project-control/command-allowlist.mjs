@@ -146,11 +146,18 @@ export function validateArgvSchema(argv) {
   }
 }
 
+const SENSITIVE_EARLY = /(^|\/)(\.env(\..*)?|\.ssh|id_rsa.*|id_ed25519.*|credentials.*|.*\.pem|.*\.key)$/i;
+
 function schemaCheckSegments(segs) {
   for (const seg of segs) {
     if (seg.group) { const r = schemaCheckSegments(seg.group); if (r) return r; continue; }
     const schema = validateArgvSchema(seg.argv);
     if (!schema.ok) return schema;
+    // WS999 red-team: cong allowlist truoc day duyet "cat .env" (chi
+    // executor chan o buoc chay). Chan ngay tai cong.
+    if (seg.argv.slice(1).some((a) => SENSITIVE.test(a))) {
+      return { ok: false, reason: 'COMMAND_PATH_FORBIDDEN' };
+    }
     if (seg.redirect && (path.isAbsolute(seg.redirect.path)
       || seg.redirect.path.split('/').includes('..'))) {
       return { ok: false, reason: 'COMMAND_REDIRECT_OUTSIDE_WORKDIR' };
@@ -183,6 +190,20 @@ export function validateCommandAllowlist(input, allowedCommandPrefixes = []) {
 
 const SENSITIVE = /(^|\/)(\.env(\..*)?|\.ssh|id_rsa.*|id_ed25519.*|credentials.*|.*\.pem|.*\.key)$/i;
 
+// WS999 red-team: file trong thu muc viec la hardlink toi file ngoai
+// thu muc thi bind-mount van chia se cung inode: cat doc duoc noi dung
+// ngoai, redirect/cp ghi de len file ngoai (ca phia may chu). Khong
+// cach nao biet lien ket con lai nam o dau, nen fail-closed: file
+// thuong co >1 lien ket bi tu choi lam doi tuong lenh/redirect.
+// (Ma chay trong hop cat tu mo file hardlink van doc duoc: con thieu
+// ghi trong WS999-EVIDENCE, can quet/cach ly o tang tren.)
+export function isMultiLinkFile(abs) {
+  try {
+    const st = fs.statSync(abs);
+    return st.isFile() && st.nlink > 1;
+  } catch { return false; }
+}
+
 export function pathInsideCwd(cwd, p) {
   if (SENSITIVE.test(p)) return null;
   const abs = path.resolve(cwd, p);
@@ -196,11 +217,16 @@ export function pathInsideCwd(cwd, p) {
     const realCur = fs.realpathSync(cur);
     if (realCur !== realRoot && !realCur.startsWith(realRoot + path.sep)) return null;
   } catch { return null; }
+  if (isMultiLinkFile(abs)) return null;
   return abs;
 }
 
 function validateSegmentPaths(seg, cwd) {
   for (const arg of seg.argv.slice(1)) {
+    // WS999: doi tuong tuong doi cung phai qua kiem hardlink (tru rm:
+    // xoa ten trong thu muc viec khong dung noi dung ngoai).
+    if (!arg.startsWith('-') && seg.argv[0] !== 'rm'
+      && isMultiLinkFile(path.resolve(cwd, arg))) return false;
     if (arg.startsWith('-')) {
       const eq = arg.indexOf('=');
       if (eq > 0 && (arg.slice(eq + 1).startsWith('/') || arg.slice(eq + 1).includes('..'))) {

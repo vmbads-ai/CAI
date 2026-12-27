@@ -10,13 +10,20 @@ const cap = (v, n) => String(v ?? '').slice(0, n);
 
 export function redactBugText(text) {
   return String(text ?? '')
+    // WS999 red-team: khoi khoa rieng PEM + mat khau trong URL phai che
+    // truoc moi mau khac (truoc day lot nguyen van vao bao loi/Sentry).
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[khoa rieng da che]')
+    .replace(/(https?:\/\/)[^/\s@'"]+@/gi, '$1[da che]@')
     .replace(/(api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|passwd|authorization|cookie)\s*[:=]\s*\S+/gi, '$1=[da che]')
+    .replace(/\bkey\s*[:=]\s*\S{8,}/gi, 'key=[da che]')
     .replace(/Bearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, 'Bearer [da che]')
     .replace(/\b(?:sk|ghp|github_pat|xox[baprs])[-_][A-Za-z0-9_-]{8,}\b/g, '[da che]')
     .replace(/\bCANARY[-_][A-Za-z0-9_-]+\b/gi, '[da che]')
     .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, '[da che]')
     .replace(/\bAIza[A-Za-z0-9_-]{20,}\b/g, '[da che]')
     .replace(/\b(?:hf|glpat|npm|pypi)[-_][A-Za-z0-9_-]{16,}\b/gi, '[da che]')
+    // WS999 red-team: tien to key cua nha cung cap CAI hay dung.
+    .replace(/\b(?:gsk|xai|pplx|r8)[-_][A-Za-z0-9_-]{16,}\b/g, '[da che]')
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[da che]')
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email da che]')
     .replace(/\/(?:home|Users)\/[^/\s"']+/g, '/[thu muc nguoi dung]')

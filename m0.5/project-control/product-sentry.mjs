@@ -102,6 +102,19 @@ export function sentryStatus(home, env = process.env) {
   };
 }
 
+function scrubSentryExtra(value, depth = 0) {
+  if (typeof value === 'string') return scrubSentryText(value, 500);
+  if (typeof value === 'number' || typeof value === 'boolean' || value === null) return value;
+  if (depth >= 3) return '[da loc]';
+  if (Array.isArray(value)) return value.slice(0, 20).map((v) => scrubSentryExtra(v, depth + 1));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).slice(0, 20)
+      .filter(([k]) => /^[a-z0-9_-]{1,40}$/i.test(k))
+      .map(([k, v]) => [k, scrubSentryExtra(v, depth + 1)]));
+  }
+  return '[da loc]';
+}
+
 export function buildSentryEvent(err, { release = 'cai-beta', os = process.platform, tags = {}, extra = {} } = {}) {
   const frames = String(err?.stack ?? '')
     .split('\n').slice(1, 11)
@@ -130,7 +143,10 @@ export function buildSentryEvent(err, { release = 'cai-beta', os = process.platf
         stacktrace: { frames },
       }],
     },
-    ...(Object.keys(extra).length ? { extra } : {}),
+    // WS999 red-team: extra truoc day gui nguyen van, tin caller da loc.
+    // Nay loc de quy ngay tai cua gui: chuoi qua scrub, gioi han sau/
+    // so khoa, kieu la bi bo.
+    ...(Object.keys(extra).length ? { extra: scrubSentryExtra(extra) } : {}),
   };
 }
 

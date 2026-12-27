@@ -314,7 +314,9 @@ export function isPrivateIp(ip) {
       || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19))
       || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113) || a >= 224
       || (a === 192 && b === 88 && c === 99) || (a === 192 && b === 31 && c === 196)
-      || (a === 192 && b === 175 && c === 48);
+      || (a === 192 && b === 175 && c === 48)
+      // WS999 red-team: dai dac biet IANA con thieu (AMT/AS112 anycast).
+      || (a === 192 && b === 52 && c === 193) || (a === 192 && b === 12 && c === 109);
   }
   if (net.isIPv6(str)) {
     let t = str;
@@ -346,6 +348,12 @@ export function isPrivateIp(ip) {
     if ((g[0] & 0xff00) === 0xff00) return true;
     if (g[0] === 0x2001 && g[1] === 0x0db8) return true;
     if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
+    // WS999 red-team: AMT 2001:3::/32, AS112 2001:4:112::/48,
+    // port-control 2001:1::/48, tai lieu 3fff::/20.
+    if (g[0] === 0x2001 && g[1] === 0x0003) return true;
+    if (g[0] === 0x2001 && g[1] === 0x0004 && g[2] === 0x0112) return true;
+    if (g[0] === 0x2001 && g[1] === 0x0001) return true;
+    if ((g[0] & 0xfff0) === 0x3ff0) return true;
     if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return isPrivateIp(embeddedV4);
     if (g[0] === 0x0064 && g[1] === 0xff9b) return isPrivateIp(embeddedV4);
     if (g[0] === 0x2002) return isPrivateIp([g[1] >> 8, g[1] & 255, g[2] >> 8, g[2] & 255].join('.'));

@@ -22,6 +22,8 @@ function sandboxOpts(sandbox) {
   return {
     bwrapPath: o.bwrapPath || process.env.CAI_BWRAP_BIN || 'bwrap',
     net: o.net === 'allow' ? 'allow' : 'off',
+    prlimitPath: o.prlimitPath || process.env.CAI_PRLIMIT_BIN || '/usr/bin/prlimit',
+    limits: o.limits !== false,
   };
 }
 
@@ -36,8 +38,17 @@ export function bwrapArgs({ cwd, env = {}, net = 'off' }) {
     '--ro-bind-try', '/sbin', '/sbin',
     '--ro-bind-try', '/lib', '/lib',
     '--ro-bind-try', '/lib64', '/lib64',
-    '--ro-bind-try', '/etc', '/etc',
     '--ro-bind-try', '/usr/local', '/usr/local',
+    // WS999 red-team: truoc day bind ca /etc chi-doc -> ma trong hop cat
+    // doc duoc moi file cau hinh the gioi-doc (passwd, mang, dich vu).
+    // Nay /etc la tmpfs trong, chi gan tung file thu vien/chuong trinh
+    // can that (ten nguoi dung, DNS khi duoc phep mang, chung chi TLS,
+    // font, mui gio). shadow/NetworkManager/... khong co trong hop.
+    '--tmpfs', '/etc',
+    ...['passwd', 'group', 'hosts', 'resolv.conf', 'nsswitch.conf',
+      'localtime', 'timezone', 'ld.so.cache', 'mime.types', 'os-release',
+      'ssl', 'ca-certificates', 'fonts',
+    ].flatMap((n) => ['--ro-bind-try', `/etc/${n}`, `/etc/${n}`]),
     '--proc', '/proc',
     '--dev', '/dev',
     '--tmpfs', '/tmp',
@@ -45,6 +56,9 @@ export function bwrapArgs({ cwd, env = {}, net = 'off' }) {
     '--bind', realCwd, realCwd,
     '--chdir', realCwd,
     '--unshare-pid',
+    '--unshare-ipc',
+    '--unshare-uts',
+    '--new-session',
     '--die-with-parent',
     '--clearenv',
   ];
@@ -67,7 +81,8 @@ function runProbe(bwrapPath, cwd, script, timeoutMs = 10000) {
     let buf = '';
     let child;
     try {
-      child = spawn(bwrapPath, [...bwrapArgs({ cwd }), '/bin/sh', '-c', script],
+      const wrapped = wrapArgv(['/bin/sh', '-c', script], { cwd, sandbox: { bwrapPath } });
+      child = spawn(wrapped.file, wrapped.args,
         { cwd, env: { PATH: process.env.PATH || '/usr/bin:/bin' }, shell: false });
     } catch { resolve({ code: -1, buf }); return; }
     const timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, timeoutMs);
@@ -129,8 +144,29 @@ async function probeSandboxUncached(bwrapPath) {
   }
 }
 
+// WS999 red-team: tran tai nguyen cho ma trong hop cat. Truoc chi co
+// timeout + tran output: mot tien trinh ghi file khong gioi han lam day
+// dia, mo file khong gioi han, dot CPU mai. prlimit (util-linux, cung
+// ho voi bwrap tren hau het ban Linux) dat tran ke thua cho tien trinh
+// con: CPU 1800 giay-tien-trinh, 1 file toi da 1 GiB, 4096 file mo,
+// khong core dump. Thieu prlimit thi van chay bwrap (ghi nhan con
+// thieu trong WS999-EVIDENCE), khong tat hop cat. Tran RAM khong dat
+// bang rlimit duoc tren Linux (RLIMIT_RSS bi bo qua, RLIMIT_AS lam
+// hong V8) -> con thieu, can cgroup/systemd-run o phan viec sau.
+export function resourceLimitArgs(sandbox) {
+  const { prlimitPath, limits } = sandboxOpts(sandbox);
+  if (!limits || !prlimitPath || !fs.existsSync(prlimitPath)) return null;
+  return {
+    file: prlimitPath,
+    args: ['--cpu=1800', '--fsize=1073741824', '--nofile=4096', '--core=0', '--'],
+  };
+}
+
 // Boc mot segment argv vao bwrap. Tra {file,args} de spawn shell:false.
 export function wrapArgv(argv, { cwd, env = {}, sandbox } = {}) {
   const { bwrapPath, net } = sandboxOpts(sandbox);
-  return { file: bwrapPath, args: [...bwrapArgs({ cwd, env, net }), ...argv] };
+  const inner = [bwrapPath, ...bwrapArgs({ cwd, env, net }), ...argv];
+  const lim = resourceLimitArgs(sandbox);
+  if (!lim) return { file: inner[0], args: inner.slice(1) };
+  return { file: lim.file, args: [...lim.args, ...inner] };
 }

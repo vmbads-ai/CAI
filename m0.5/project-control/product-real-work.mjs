@@ -1903,7 +1903,9 @@ export function isPrivateIp(ip) {
       || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19))
       || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113) || a >= 224
       || (a === 192 && b === 88 && c === 99) || (a === 192 && b === 31 && c === 196)
-      || (a === 192 && b === 175 && c === 48); // WS967d dai dac biet 6to4-relay/AMT/AS112
+      || (a === 192 && b === 175 && c === 48)
+      // WS999 red-team: dai dac biet IANA con thieu (AMT/AS112 anycast).
+      || (a === 192 && b === 52 && c === 193) || (a === 192 && b === 12 && c === 109); // WS967d dai dac biet 6to4-relay/AMT/AS112
   }
   if (net.isIPv6(s)) {
     // Mo rong thanh 8 nhom 16-bit (ke ca duoi IPv4) roi xet theo tien to.
@@ -1935,7 +1937,13 @@ export function isPrivateIp(ip) {
     if ((g[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local
     if ((g[0] & 0xff00) === 0xff00) return true; // multicast
     if (g[0] === 0x2001 && g[1] === 0x0db8) return true; // documentation
-    if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true; // 100::/64 discard
+    if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
+    // WS999 red-team: AMT 2001:3::/32, AS112 2001:4:112::/48,
+    // port-control 2001:1::/48, tai lieu 3fff::/20.
+    if (g[0] === 0x2001 && g[1] === 0x0003) return true;
+    if (g[0] === 0x2001 && g[1] === 0x0004 && g[2] === 0x0112) return true;
+    if (g[0] === 0x2001 && g[1] === 0x0001) return true;
+    if ((g[0] & 0xfff0) === 0x3ff0) return true; // 100::/64 discard
     // IPv4-mapped ::ffff:a.b.c.d (ke dang hex) + NAT64 64:ff9b::/96,
     // 64:ff9b:1::/48 va 6to4 2002::/16 nhung IPv4: xet IPv4 nhung.
     if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return isPrivateIp(embeddedV4);
