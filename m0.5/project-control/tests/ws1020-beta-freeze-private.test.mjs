@@ -112,3 +112,15 @@ test('WS1020 cay that: phan chia se quet sach, loai dung file rieng tu neu co', 
   const excluded = tracked.filter((f) => isPrivateOnlyPath(f));
   if (excluded.length) assert.ok(excluded.every((f) => /shared-memory|WS971/i.test(f)));
 });
+
+test('WS1020 .env.example mau an toan duoc vao goi; .env.local bi chan', async () => {
+  const ok = fixtureRepo({ '.env.example': 'API_KEY=\n' });
+  const okFreeze = (await loadFreeze(ok)).freezeBeta;
+  const out = path.join(ok, '..', `ws1020-env-${Date.now()}`);
+  const m = okFreeze(ok, out, {});
+  const listing = execFileSync('tar', ['-tzf', path.join(out, m.artifact)], { encoding: 'utf8' });
+  assert.ok(listing.includes('.env.example'));
+  const bad = fixtureRepo({ '.env.local': 'X=1\n' });
+  const badFreeze = (await loadFreeze(bad)).freezeBeta;
+  assert.throws(() => badFreeze(bad, path.join(bad, '..', `ws1020-envbad-${Date.now()}`)), /FREEZE_FORBIDDEN_TRACKED: \.env\.local/);
+});

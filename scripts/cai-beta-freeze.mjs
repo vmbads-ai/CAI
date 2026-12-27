@@ -12,7 +12,9 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { PRIVATE_ONLY_PATHS, isPrivateOnlyPath } from './cai-test-mvp.mjs';
 
-const FORBIDDEN = /(^|\/)\.env($|\.)|\.pem$|\.key$|\.keystore$|\.jks$|\.p12$|\.pfx$|id_rsa|\.qcow2$|\.iso$|\.gguf$|\.exe$|\.dll$|\.so$/;
+// .env.example/.sample/.template la mau an toan duoc phep; .env that va
+// bien the (.env.local...) bi chan.
+const FORBIDDEN = /(^|\/)\.env(?!\.(example|sample|template)$)($|\.)|\.pem$|\.key$|\.keystore$|\.jks$|\.p12$|\.pfx$|id_rsa|\.qcow2$|\.iso$|\.gguf$|\.exe$|\.dll$|\.so$/;
 // Duong dan con dau hieu rieng tu ma chua dang ky trong so PRIVATE_ONLY:
 // khong tu loai, dung dong goi de dang ky/xu ly ro rang truoc.
 const PRIVATE_PATH_PATTERN = /(^|\/)(shared-memory|ws971)([\/._-]|$)/i;
