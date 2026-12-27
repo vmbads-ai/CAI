@@ -61,13 +61,13 @@ test.skip('WS744 final manifest: exactly 45 paths (3 modified + 9 tests + 33 rep
   assert.equal(reports.length, 33, `reports: ${reports.length}`);
   assert.equal(3 + untracked.length, 45);
   for (const p of all) assert.ok(fs.existsSync(path.join(ROOT, p)), `missing ${p}`);
-  assert.ok(sha(path.join(ROOT, 'package.json')).startsWith('5c7ab402bf5e28cdc6c8c0b63e1c70a9946949b98f269d209f013270f11e88d6'));
+  assert.ok(sha(path.join(ROOT, 'package.json')).startsWith('fc3693837cc78a798698c3d6fc107a267f67cedf52b347380d781239a4c332e4'));
   // WS748: ws600 anchor moved (post-baseline deletions added; new sha 4fb30376c003).
   assert.ok(sha(path.join(PC, 'tests/ws600-owner-initial-commit-decision.test.mjs')).startsWith('a727e6081219093fb4c6e2286ded398bbd8b74e129ba8c9b9fcb8bbe25559db6'));
   // WORK872: ws743a anchor moved (97e68e017fd0).
-  assert.ok(sha(path.join(PC, 'tests/ws743a-manifest-reconciliation.test.mjs')).startsWith('4ff353ee6e6910e46419a8f5ab01cfdff8b35f295aa9090139e8611db33be84d'));
+  assert.ok(sha(path.join(PC, 'tests/ws743a-manifest-reconciliation.test.mjs')).startsWith('c805c2feea8f08fa0ebe7bbe974a60ac6a3d6e2050161840695c3e2e986ddee6'));
   // WORK872: ws743 anchor moved (ws732 tests-pin regex + ws600 anchor updates; new sha 6cd01871).
-  assert.ok(sha(path.join(PC, 'tests/ws743-commit-review.test.mjs')).startsWith('8c9a269ab6522982e295bd7add11714aada3c35475760a8b6dbc013d9d4f7ea2'));
+  assert.ok(sha(path.join(PC, 'tests/ws743-commit-review.test.mjs')).startsWith('5a6734965feec4760cb6a9aa612aea96798ae0264401caed20bcd2632ea9ffe9'));
   // WORK872: ws743a anchor moved (97e68e017fd0).
   // WORK872: ws743 anchor moved (ws732 tests-pin regex + ws600 anchor updates; new sha 6cd01871).
   assert.ok(sha(path.join(ROOT, 'reports/CAI-WORK-743A-MANIFEST-RECONCILIATION.md')).startsWith('dd977e19244b'));

@@ -3,7 +3,9 @@
 //   trich chu tho tu stream PDF bang zlib cua Node (khong them phu thuoc).
 // - EPUB/DOCX: dinh dang zip+XML chuan mo, giai nen bang zlib cua Node.
 // - PRC/MOBI: PalmDOC (dinh dang mo, giai nen LZ77 chuan PalmDOC).
-// - Link web: fetch cua Node, chan SSRF/IP rieng, trich noi dung chinh.
+// - Link web: Jina Reader (r.jina.ai, khong key, toi da 20 luot/phut)
+//   lay noi dung chinh loc quang cao/menu; Jina loi thi tai truc tiep
+//   bang fetch cua Node. Ca hai duong deu chan SSRF/IP rieng truoc.
 // Khong cai them goi, khong phinh goi chinh; file rieng tu chi xu ly local.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +29,7 @@ export const READER_COMPONENTS = {
   prc: 'PalmDOC/MOBI giai nen LZ77',
   mobi: 'PalmDOC/MOBI giai nen LZ77',
   doc: 'antiword/catdoc/LibreOffice neu may co san',
-  web: 'fetch Node + trich noi dung chinh, chan SSRF',
+  web: 'Jina Reader r.jina.ai khong key (20 luot/phut) lay noi dung chinh, du phong fetch Node truc tiep, chan SSRF',
   txt: 'doc truc tiep UTF-8/UTF-16',
 };
 const MAX_BYTES = 30 * 1024 * 1024;
@@ -370,7 +372,7 @@ export async function assertPublicUrl(raw) {
 // WS967d: tai that bang lookup ghim dia chi da kiem tra (nhu research):
 // DNS tra cong khai luc kiem tra roi doi sang noi bo luc noi (rebinding)
 // thi lookup o day chan truoc khi noi. fetchImpl tiem tu test giu nguyen.
-function fetchPinned(url, { timeoutMs = 20000, maxBytes = 6 * 1024 * 1024 } = {}) {
+function fetchPinned(url, { timeoutMs = 20000, maxBytes = 6 * 1024 * 1024, headers = {} } = {}) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     const lookup = (hostname, options, callback) => {
@@ -387,7 +389,7 @@ function fetchPinned(url, { timeoutMs = 20000, maxBytes = 6 * 1024 * 1024 } = {}
     };
     const lib = u.protocol === 'https:' ? https : http;
     const req = lib.request(u, { method: 'GET', lookup, timeout: timeoutMs,
-      headers: { 'user-agent': 'CAI-story-reader/1.0', accept: 'text/html,text/plain' } }, (res) => {
+      headers: { 'user-agent': 'CAI-story-reader/1.0', accept: 'text/html,text/plain', ...headers } }, (res) => {
       const chunks = []; let total = 0;
       res.on('data', (c) => { total += c.length;
         if (total > maxBytes) { req.destroy(); reject(new Error('TRANG_QUA_LON')); return; }
@@ -403,7 +405,7 @@ function fetchPinned(url, { timeoutMs = 20000, maxBytes = 6 * 1024 * 1024 } = {}
     req.end();
   });
 }
-export async function extractStoryUrl(raw, { fetchImpl = null } = {}) {
+async function extractStoryUrlDirect(raw, { fetchImpl = null } = {}) {
   let current = String(raw ?? '');
   for (let hop = 0; hop <= 3; hop++) {
     const checked = await assertPublicUrl(current);
@@ -432,6 +434,116 @@ export async function extractStoryUrl(raw, { fetchImpl = null } = {}) {
       notice: `Da tai noi dung chinh tu link: ${text.length} ky tu.` };
   }
   return { ok: false, reason: 'CHUYEN_HUONG_QUA_NHIEU', notice: 'Link chuyen huong qua nhieu lan, CAI dung tai.' };
+}
+
+
+// WS994: Jina Reader lay noi dung chinh tu link truyen (Ethan yeu cau).
+// Khong key, gioi han phia Jina 20 luot/phut: CAI tu dem cua so 60 giay,
+// vuot thi bo qua Jina va tai truc tiep. Link van qua assertPublicUrl
+// (chan mang noi bo/mat khau) TRUOC khi gui ra ngoai; chi gui link, khong
+// gui file/noi dung tren may. Loi/het luot/rong -> fallback duong cu.
+export const JINA_READER_BASE = 'https://r.jina.ai/';
+const jinaHits = [];
+export function jinaRateOk(now = Date.now()) {
+  while (jinaHits.length && now - jinaHits[0] >= 60000) jinaHits.shift();
+  return jinaHits.length < 20;
+}
+export function resetJinaRateWindow() { jinaHits.length = 0; }
+const NAV_LINE = /^(menu|trang chu|home|dang nhap|dang ky|quang cao|advertisement|ads|cookie|subscribe|dang ky nhan tin|theo doi|chia se|share|facebook|twitter|youtube|tiktok|chuong tiep|chuong truoc|next chapter|previous chapter|muc luc|danh sach chuong|tim kiem|search|lien he|gioi thieu)$/i;
+const stripMarks = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+export function markdownToStoryText(md) {
+  const raw = String(md ?? '');
+  const titleM = raw.match(/^Title:\s*(.+)$/m);
+  let body = raw;
+  const cut = body.indexOf('Markdown Content:');
+  if (cut >= 0) body = body.slice(cut + 'Markdown Content:'.length);
+  body = body
+    .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\((?:https?:|mailto:)[^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+  const lines = [];
+  for (const line0 of body.split('\n')) {
+    let line = line0.replace(/^\s{0,3}#{1,6}\s+/, '').replace(/^\s*>\s?/, '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/__([^_]+)__/g, '$1')
+      .replace(/\*([^*\n]+)\*/g, '$1').replace(/`([^`]+)`/g, '$1')
+      .replace(/\s+/g, ' ').trim();
+    if (!line) { lines.push(''); continue; }
+    if (/^(-{3,}|\*{3,}|_{3,}|\|?[\s:|-]+\|)$/.test(line)) continue;
+    const plain = stripMarks(line).toLowerCase();
+    const isChapter = /^(chuong|chapter|phan|tap|quyen)\s+\d+/i.test(plain);
+    if (!isChapter && NAV_LINE.test(plain)) continue;
+    if (!isChapter && line.length < 40 && /(quang cao|advertisement|cookie)/i.test(plain)) continue;
+    if (lines.length && lines[lines.length - 1] === line) continue;
+    lines.push(line);
+  }
+  const text = cleanText(lines.join('\n'));
+  const headM = text.match(/^(?:chuong|chapter)\s+\d+[^\n]*/im);
+  return { title: (titleM ? titleM[1].trim() : (headM ? headM[0].trim() : '')).slice(0, 160), text };
+}
+async function extractViaJina(checkedUrl, fetchImpl) {
+  if (!jinaRateOk()) return null;
+  jinaHits.push(Date.now());
+  let target = JINA_READER_BASE + checkedUrl.href;
+  for (let hop = 0; hop <= 2; hop++) {
+    const res = fetchImpl
+      ? await fetchImpl(target, { redirect: 'manual', signal: AbortSignal.timeout(30000),
+        headers: { 'user-agent': 'CAI-story-reader/1.0', accept: 'text/plain' } })
+      : await fetchPinned(target, { timeoutMs: 30000, headers: { accept: 'text/plain' } });
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const loc = res.headers.get('location');
+      if (!loc) return null;
+      const next = new URL(loc, target);
+      if (next.hostname !== 'r.jina.ai') return null;
+      target = next.href; continue;
+    }
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > 6 * 1024 * 1024) return null;
+    const md = buf.toString('utf8');
+    if (/target url returned error|403 forbidden|429 too many|rate limit/i.test(md.slice(0, 600))) return null;
+    const { title, text } = markdownToStoryText(md);
+    if (text.length < 80) return null;
+    return { ok: true, format: 'web', via: 'jina', title: title || checkedUrl.hostname,
+      text, chars: text.length, sourceUrl: checkedUrl.href, component: READER_COMPONENTS.web,
+      notice: `Da gui link toi Jina Reader (r.jina.ai) de lay noi dung chinh: ${text.length} ky tu, quang cao/menu da loc.` };
+  }
+  return null;
+}
+// Ten mien cong khai bi DNS tren may chan (tra dia chi noi bo) van gui
+// duoc cho Jina: Jina tai tu may chu cua Jina, khong cham mang cua nguoi
+// dung. Chi ap dung khi bat Jina; tai truc tiep van chan nhu cu. Ten noi
+// bo that (localhost/.local/.internal), IP noi bo, link co mat khau: chan han.
+export function jinaOnlyUrl(raw) {
+  let u;
+  try { u = new URL(String(raw ?? '')); } catch { return null; }
+  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) return null;
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host.includes('.') || host.includes('%') || net.isIP(host)) return null;
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return null;
+  return u;
+}
+export async function extractStoryUrl(raw, { fetchImpl = null, useJina = true } = {}) {
+  const checked = await assertPublicUrl(raw);
+  if (!checked.ok) {
+    const jinaOnly = useJina && checked.reason === 'LINK_NOI_BO' ? jinaOnlyUrl(raw) : null;
+    if (jinaOnly) {
+      try {
+        const j = await extractViaJina(jinaOnly, fetchImpl);
+        if (j) { j.notice += ' (Trang bi DNS tren may chan nen CAI khong tai truc tiep.)'; return j; }
+      } catch { /* roi xuong bao chan */ }
+    }
+    return { ok: false, reason: checked.reason, notice: 'Link nay tro vao mang noi bo hoac khong hop le, CAI khong tai.' };
+  }
+  if (useJina) {
+    try { const j = await extractViaJina(checked.url, fetchImpl); if (j) return j; } catch { /* fallback duong cu */ }
+  }
+  const direct = await extractStoryUrlDirect(raw, { fetchImpl });
+  if (direct.ok) {
+    direct.via = 'direct';
+    if (useJina) direct.notice += ' (Jina Reader chua lay duoc nen CAI tai truc tiep tu trang.)';
+  }
+  return direct;
 }
 
 // --- Thu vien truyen local: danh sach + noi dung + danh dau chuong. ---
