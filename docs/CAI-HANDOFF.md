@@ -12,21 +12,21 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-27 09:27 +07 (Asia/Ho_Chi_Minh)
-- Master: `7006cbbdb` (Merge pull request #167 from vmbads-ai/cai/ws966-p0-gaps)
+- Ảnh chụp lúc: 2026-12-27 09:44 +07 (Asia/Ho_Chi_Minh)
+- Master: `82c24399f` (Merge pull request #170 from vmbads-ai/cai/ws967-integrity2)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
+  - `cai/ws970-doc-sach-avatar-bia 53f4245a9`
+  - `cai/ws967-integrity2 31cea4129`
+  - `cai/ws968-rsi-learning 76f91b69b`
+  - `cai/ws967a-test-gate 3e383f5f4`
+  - `cai/ws967d-round2 7ab7f998d`
+  - `cai/ws966-handoff c12d98363`
   - `cai/ws967b-sandbox-lock 86b0c6805`
   - `cai/ws966-p0-gaps 97872aaff`
   - `cai/ws967c-catalog 0230328b2`
   - `cai/ws966-integrity 629e28cee`
   - `cai/ws966-p0-security 67982766f`
   - `cai/ws963-user-paid-api 7f42ef2a0`
-  - `cai/ws965-readme-sync cb7539fcd`
-  - `cai/ws964-docker edecba15a`
-  - `cai/ws961-beta-p1 311e0cfc5`
-  - `cai/ws962-readme-newcomer 21f74bd64`
-  - `cai/ws960-catalog-client d73b4bcd7`
-  - `cai/ws959-repo-cleanup 36c3f49e5`
 <!-- CAI-HANDOFF-DYNAMIC:END -->
 
 ## 1. CAI là gì, phạm vi bản hiện tại
