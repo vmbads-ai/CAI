@@ -2,13 +2,13 @@
 
 ## Nguồn
 
-Ethan chốt dùng bộ logo phía Sunny gửi ngày 2026-12-27 (`cai-logo-pack.zip`,
-SHA-256 `e83066385b5c032c68b1005da09124104d28c2f445973e3851281f7b91583ac8`).
-**7 file gốc giữ nguyên vẹn, không sửa**, tại `docs/user/images/sunny-original/`.
-Giấy phép/nguồn gốc thiết kế chưa rõ — cần phía Sunny xác nhận trước khi tuyên
+Ethan chốt dùng bộ logo cuối Ethan gửi ngày 2026-12-27 (`cai-logo-final.zip`,
+SHA-256 `12c58fce58385e6f57a410b017122e58325a52e892b19bd9a5d2b99027c5916c`).
+**7 file gốc giữ nguyên vẹn, không sửa**, tại `docs/user/images/final-original/`.
+Giấy phép/nguồn gốc thiết kế chưa rõ — cần xác nhận nguồn trước khi tuyên
 bố quyền sử dụng ngoài dự án CAI.
 
-Phần cắt chữ ở bản ngang là ý thiết kế của bản gốc, giữ nguyên.
+Bản ngang bộ cuối hiện đủ chữ CAI.
 
 ## Ý nghĩa và màu
 
