@@ -33,6 +33,15 @@ export const PRIVATE_ONLY_TESTS = [
   },
 ];
 
+// WS1020: duong dan rieng tu suy ra tu cung so tren (test + dau hieu tinh
+// nang). Dong goi chia se (cai-beta-freeze.mjs) dung chung danh sach nay de
+// loai tru, khong tao so thu hai lech nhau.
+export const PRIVATE_ONLY_PATHS = PRIVATE_ONLY_TESTS.flatMap((x) => [x.test, ...x.markers]);
+
+export function isPrivateOnlyPath(rel) {
+  return PRIVATE_ONLY_PATHS.some((p) => rel === p || rel.startsWith(`${p}/`));
+}
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Lap ke hoach chay: tra ve { run, skipped, errors }.
