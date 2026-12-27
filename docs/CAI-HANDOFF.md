@@ -12,21 +12,21 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-27 08:08 +07 (Asia/Ho_Chi_Minh)
-- Master: `58aac9ac1` (Merge pull request #161 from vmbads-ai/cai/ws960-catalog-client)
+- Ảnh chụp lúc: 2026-12-27 09:27 +07 (Asia/Ho_Chi_Minh)
+- Master: `7006cbbdb` (Merge pull request #167 from vmbads-ai/cai/ws966-p0-gaps)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
+  - `cai/ws967b-sandbox-lock 86b0c6805`
+  - `cai/ws966-p0-gaps 97872aaff`
+  - `cai/ws967c-catalog 0230328b2`
+  - `cai/ws966-integrity 629e28cee`
+  - `cai/ws966-p0-security 67982766f`
+  - `cai/ws963-user-paid-api 7f42ef2a0`
+  - `cai/ws965-readme-sync cb7539fcd`
+  - `cai/ws964-docker edecba15a`
+  - `cai/ws961-beta-p1 311e0cfc5`
+  - `cai/ws962-readme-newcomer 21f74bd64`
   - `cai/ws960-catalog-client d73b4bcd7`
   - `cai/ws959-repo-cleanup 36c3f49e5`
-  - `cai/ws958-bundle-ready 8162a9b0f`
-  - `cai/ws955-bundle-ready 931835df8`
-  - `cai/ws957-cloudinary 72a26bd1f`
-  - `cai/ws956-tts-3engines 80804c554`
-  - `cai/ws954-story-reader 9a75a26de`
-  - `cai/ws953-story-cast eca4e7c3e`
-  - `cai/ws952-vieneu-tts ee5e0f84d`
-  - `cai/ws951-nominatim-place 5c5f9c14e`
-  - `cai/ws950-wikipedia-lookup 862d3be64`
-  - `cai/ws949-ai-horde-anonymous e1b35defe`
 <!-- CAI-HANDOFF-DYNAMIC:END -->
 
 ## 1. CAI là gì, phạm vi bản hiện tại
@@ -140,8 +140,22 @@
 
 ## 7. Hàng đợi việc còn mở (tại ảnh chụp)
 
-Đã merge gần nhất: PR #161 (WS960 danh mục dịch vụ) trên master
-`58aac9ac1`. WS961 (2026-12-27) sửa 9 mục P1 beta: thiếu OpenCode/npm
+WS966 (2026-12-27, mục (1) thứ tự Ethan chốt xử lý đánh giá ngoài):
+5 lỗ P0 đã khóa — chưa Đồng ý vẫn ghi/gửi ở tầng máy chủ, symlink
+trỏ ra ngoài, lệnh nối thêm qua shell, validateAllow granted thiếu
+ALLOW, chữ chèn mã XSS — kèm isPrivateIp TEST-NET. PR #166 gộp
+phần chính, PR #167 khóa khe còn lại (schema tham số từng lệnh, bỏ
+sh -c còn lại, guardPath đích chưa tồn tại, snapshot XSS), master
+riêng tư `7006cbbdb`, bản công khai `vmbads-ai/CAI` đồng bộ
+`ec5437d`. Test ws966-p0-security 6/6, kiểm tra thay thế Node
+18/26 xanh đúng head. Thứ tự kế tiếp Ethan chốt: (2) khóa việc đa
+tiến trình/nhật ký/khôi phục (PR #166 đã chạm FileLock, đo lại
+phần còn thiếu trước), (3) CI Node18/26 + kiểm kê test + ký lại
+catalog trước 2027-01-10, (4) cài một đường/demo/beta, (5) mở
+rộng sau. Bằng chứng `docs/WS966-EVIDENCE.md`.
+
+Đã merge gần nhất trước đó: PR #161 (WS960 danh mục dịch vụ) trên
+master `58aac9ac1`. WS961 (2026-12-27) sửa 9 mục P1 beta: thiếu OpenCode/npm
 giữ nguyên nhân gốc, smoke sandbox báo lỗi gốc root/container,
 --help không mở máy chủ, nút Cần giúp đỡ + gói báo lỗi đầy đủ,
 kill -9 không mất tiến độ im lặng, sắp xếp file kiểm quyền trước +
@@ -163,12 +177,12 @@ giữ bản tốt cuối. Catalog đã ký thật (version 1798331087, hết h�
 quá hạn client giữ bản cũ không tự bật thêm. Bằng chứng
 `docs/WS960-EVIDENCE.md`.
 
-Mở công khai repo CAI: **chờ Owner quyết phần lịch sử/email** — cây
-hiện tại sạch secret (quét toàn lịch sử không thấy secret thật),
-nhưng lịch sử commit còn email tác giả gmail và đường dẫn nhà cũ
-trong file lịch sử. Owner quyết: mở chấp nhận lịch sử, hoặc repo
-sạch/viết lại lịch sử. Chưa quyết thì CAI giữ private, không
-release/tag stable/invite. Nhánh `cai/ws921-unified-app` đã bị thay
+Repo công khai: Owner đã quyết mở cả hai repo (2026-12-27) —
+`vmbads-ai/CAI` công khai bản sạch một commit gốc, lịch sử đầy đủ ở
+`vmbads-ai/CAI-private-archive` riêng tư cho cộng tác; mỗi phần
+việc gộp xong đồng bộ diff sang bản công khai, quét
+secret/PII/gmail/đường dẫn nhà, commit noreply, không force-push.
+Chưa release/tag stable. Nhánh `cai/ws921-unified-app` đã bị thay
 thế, **không merge**. Khay/cửa sổ/micro thật trong phiên GNOME vẫn
 cần bấm thử trên máy Owner.
 
