@@ -34,16 +34,17 @@ const NAME_AFTER_RE = /(?:^|[.!?…]\s*)([\p{Lu}][\p{L} ]{0,28}?)\s+(?:nói|đá
 // parseStoryCast: tra segments [{text,speaker,kind,voiceId,chapter,index}]
 // va characters [{name,voiceId,lines}]. voiceMap nguoi dung sua duoc;
 // nhan vat chua ro dung giong luan phien du phong, khong doan gioi tinh.
-export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, voices = VIENEU_VOICES, suggested = VIENEU_SUGGESTED } = {}) {
+export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, voices = VIENEU_VOICES, suggested = VIENEU_SUGGESTED, speakerEdits = {} } = {}) {
   const validVoice = (id) => voices.some((v) => v.id === id);
   const narratorVoice = validVoice(narratorVoiceId) ? narratorVoiceId : (suggested.find(validVoice) ?? voices[0]?.id);
   const rawSegments = [];
   let chapter = 1;
   let lastSpeaker = null;
-  const push = (t, speaker, kind) => {
+  const push = (t, speaker, kind, needsReview = false) => {
     const clean = String(t ?? '').trim();
     if (!clean) return;
-    for (const s of splitSentences(clean)) rawSegments.push({ text: s, speaker, kind, chapter });
+    for (const s of splitSentences(clean)) rawSegments.push({ text: s, speaker, kind, chapter,
+      speaker_source: needsReview ? 'guess' : 'rule', needs_review: needsReview });
   };
   for (const paraRaw of String(text ?? '').split(/\n+/)) {
     let para = paraRaw.trim();
@@ -62,7 +63,7 @@ export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, vo
       let speaker = null;
       const after = body.match(/\s*[—–-]\s*([\p{Lu}][\p{L} ]{0,28}?)\s+(?:nói|đáp|hỏi|kêu|cười|bảo|trả lời)\b.*$/u);
       if (after) { speaker = after[1].trim(); body = body.slice(0, after.index).trim(); }
-      push(body, speaker ?? lastSpeaker ?? 'Nhân vật 1', 'dialogue');
+      push(body, speaker ?? lastSpeaker ?? 'Nhân vật 1', 'dialogue', !speaker);
       if (speaker) lastSpeaker = speaker;
       continue;
     }
@@ -83,7 +84,7 @@ export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, vo
       for (const part of parts) {
         const q = part.match(/^[“"«](.+)[”"»]$/s);
         if (q) {
-          push(q[1], lastSpeaker ?? 'Nhân vật 1', 'dialogue');
+          push(q[1], lastSpeaker ?? 'Nhân vật 1', 'dialogue', !lastSpeaker);
         } else {
           const after = part.match(NAME_AFTER_RE);
           if (after) lastSpeaker = after[1].trim();
@@ -108,6 +109,9 @@ export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, vo
     return characters.get(name).voiceId;
   };
   const segments = rawSegments.map((s, i) => {
+    const edit = speakerEdits?.[i] ?? speakerEdits?.[String(i)];
+    if (edit?.speaker) { s = { ...s, speaker: String(edit.speaker).slice(0, 60),
+      speaker_source: 'manual', needs_review: false }; }
     const voiceId = voiceFor(s.speaker);
     if (s.speaker !== NARRATOR) characters.get(s.speaker).lines += 1;
     return { ...s, voiceId, index: i };
@@ -138,6 +142,7 @@ export function saveStoryPosition(dir, pos) {
     chapter: pos.chapter ?? 1, segmentIndex: pos.segmentIndex ?? 0,
     segmentText: String(pos.segmentText ?? '').slice(0, 200),
     offsetSeconds: pos.offsetSeconds ?? 0, voiceMap: pos.voiceMap ?? {},
+    speakerEdits: pos.speakerEdits ?? all[pos.hash]?.speakerEdits ?? {},
     narratorVoiceId: pos.narratorVoiceId ?? null,
     updatedAt: new Date().toISOString(),
   };

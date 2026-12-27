@@ -173,7 +173,7 @@ test('WS928 noi chuyen qua lai: mic luon mo, CAI tra loi bang giong', () => {
   assert.match(monitor, /recordFallback\("chat"\)/);
   assert.match(monitor, /const converse=async/);
   assert.match(monitor, /micro vẫn mở, bạn nói tiếp/);
-  assert.match(monitor, /if\(stopped\|\|speaking\)return;/);
+  assert.match(monitor, /barge>=2/); // WS1008 chen ngang khi CAI dang noi
   assert.match(monitor, /a\.onended=done/);
 });
 
@@ -238,7 +238,7 @@ test('WS938 cau chu pho bien, bo thuat ngu o man thuong', () => {
 test('WS938c khong tieu de tren dau, nhan yeu cau thay viec', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
   assert.doesNotMatch(monitor, /id="heroTitle"|heroPhrases|Muốn CAI làm gì cho bạn/);
-  assert.match(monitor, /Nhắn cho CAI/);
+  assert.match(monitor, /Bạn muốn CAI giúp gì/);
   assert.match(monitor, /Trò chuyện…/);
 });
 

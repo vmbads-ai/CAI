@@ -14,8 +14,8 @@ Ví dụ việc bạn có thể giao cho CAI:
 - Đọc một file, tóm tắt nội dung, tìm thông tin trên web rồi báo lại kèm nguồn.
 - Làm một việc nhiều bước trên máy và báo tiến trình từng bước, xong có kiểm
   chứng lại kết quả chứ không chỉ nói "đã xong".
-- Đọc truyện/sách bằng giọng nói, kể cả đọc phân vai nhiều nhân vật (đang thử
-  trong beta, chỉ bật khi bạn chọn).
+- Nghe truyện/sách bằng giọng nói trong tab Nghe truyện, kể cả đọc phân vai
+  nhiều nhân vật. Đây là tính năng luôn có trong CAI.
 
 ## CAI làm việc thế nào?
 
