@@ -73,8 +73,10 @@ export function defaultAuthorizer() {
 export function validateAllow(decision, { requestId, taskId, traceId, now = Date.now() } = {}) {
   if (!decision || typeof decision !== 'object') return { ok: false, reason: 'NO_DECISION' };
   const d = String(decision.decision || decision.status || '').toUpperCase();
-  if (d !== 'ALLOW' && decision.granted !== true) return { ok: false, reason: d || 'NOT_GRANTED' };
-  if (d && d !== 'ALLOW') return { ok: false, reason: d };
+  // WS966 triage fail-closed: bat buoc decision ALLOW ro rang va
+  // granted===true nhat quan; granted:true don le khong phai grant.
+  if (d !== 'ALLOW') return { ok: false, reason: d || 'ALLOW_DECISION_MISSING' };
+  if (decision.granted !== true) return { ok: false, reason: 'ALLOW_GRANTED_INCONSISTENT' };
   // WS756 P0-6: ALLOW phải ràng buộc đủ request/task/trace và có hạn.
   // ALLOW không ràng buộc/không hạn dùng lại được cho task khác -> từ chối.
   const boundRequest = decision.request_id ?? decision.requestId ?? null;

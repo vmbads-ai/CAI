@@ -183,7 +183,7 @@ key/provider thật cho đường kiểm tra offline.
 
 ## Yêu cầu
 
-- Node.js >= 18 và npm (đã kiểm tra cục bộ với Node 18 và Node 26).
+- Node.js >= 20 LTS và npm (CI kiểm tra Node 20 và 26; Node 18 đã hết hỗ trợ bảo mật từ 2025 nên không còn là bản khuyến nghị, dù phần lớn code vẫn chạy).
 - `bwrap` trong `PATH` chỉ cho `mvp:smoke`/regression sandbox.
 - Không cần `npm install` cho riêng MVP path (`playwright` trong `package.json` phục vụ các phần khác của repo tại `node_modules`; không xoá khi chưa có quyết định riêng).
 

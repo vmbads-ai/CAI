@@ -38,6 +38,7 @@ import { createBatchLedger, openBatchBoard, loadBatchLedger, verifyBatch } from 
 import { runBatch, makeShellExecutor, makeStagedExecutorForLedger } from './batch-engine.mjs';
 import { buildProjectSpec, createProject, loadProject, runProject } from './project-mode.mjs';
 import { classifyRootCause, executeDeterministicRepair } from './adaptive-problem-solving.mjs'; // WORK907 diagnosis + WORK908 deterministic repair (opt-in)
+import { validateCommandAllowlist } from './command-allowlist.mjs';
 
 export const MODES = Object.freeze({ AUTO: 'auto', BATCH: 'batch', PROJECT: 'project' });
 export const EXECUTION_MODES = Object.freeze([MODES.BATCH, MODES.PROJECT]);
@@ -246,17 +247,14 @@ export function resolveMode({ explicitMode = null, instruction = null, goal = ''
 /** Fail-closed executor: no shell, no agent — nothing runs by default. */
 export const noneExecutor = async (task) => ({ ok: false, unknown: true, reason: task?.command ? 'SHELL_EXECUTION_NOT_ENABLED' : 'AGENT_EXECUTOR_NOT_CONFIGURED' });
 
-/** Command allowlist gate (mirrors project-mode constraints semantics). */
+/** Command allowlist gate: moi doan lenh phai khop allowlist theo token,
+ * khong shell meta/substitution (WS966 P0). */
 export function gateShellExecutor(executor, { allowedCommandPrefixes = [] } = {}) {
-  const prefixes = Array.isArray(allowedCommandPrefixes) ? allowedCommandPrefixes.filter((p) => typeof p === 'string' && p.trim()) : [];
   return async (task, ctx) => {
     const cmd = String(task?.command || '').trim();
-    if (!cmd) return executor(task, ctx); // agent tasks pass through unchanged
-    // Fail closed: an empty allowlist blocks EVERY command (enabling an
-    // executor without an allowlist is a usage error, not a licence).
-    if (prefixes.length === 0 || !prefixes.some((p) => cmd.startsWith(p.trim()))) {
-      return { ok: false, reason: 'COMMAND_NOT_ALLOWLISTED', evidence: [], outputs: [] };
-    }
+    if (!cmd) return executor(task, ctx);
+    const v = validateCommandAllowlist(cmd, allowedCommandPrefixes);
+    if (!v.ok) return { ok: false, reason: v.reason === 'COMMAND_NOT_ALLOWLISTED' ? v.reason : 'COMMAND_NOT_ALLOWLISTED', detail: v.reason, evidence: [], outputs: [] };
     return executor(task, ctx);
   };
 }

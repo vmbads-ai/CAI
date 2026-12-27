@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 test('WS581 package declares Node engines and every MVP script', () => {
-  assert.equal(pkg.engines?.node, '>=18');
+  assert.equal(pkg.engines?.node, '>=20');
   for (const name of ['mvp:workflow', 'mvp:intake', 'mvp:submit', 'mvp:board', 'mvp:check', 'mvp:export', 'mvp:import', 'mvp:smoke', 'test:mvp']) {
     assert.equal(typeof pkg.scripts?.[name], 'string', name);
     assert.ok(pkg.scripts[name].length > 0, name);

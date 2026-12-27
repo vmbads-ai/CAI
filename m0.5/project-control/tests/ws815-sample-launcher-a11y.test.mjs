@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   DEFAULT_FREE_MODEL, isDefaultFreeModel, verifySampleOutput, classifySampleFailure,
   sampleEnv, runSampleTask, SAMPLE_TASK,
@@ -73,9 +76,10 @@ test('WS815 /bat-dau co nut noi, dieu khien de tiep can, viec mau that; /api/sam
     assert.ok(html.includes(`id="${id}"`) || html.includes(`id=${id}`), id);
   }
   assert.match(html, /model miễn phí mặc định/); assert.match(html, /Alt\+M/);
-  const server = createMonitorServer(process.cwd(), { sampleRunner: async () => ({ ok: true, text: GOOD }) });
+  const server = createMonitorServer(process.cwd(), { resilienceDir: fs.mkdtempSync(path.join(os.tmpdir(),'cai-ws815-')), sampleRunner: async () => ({ ok: true, text: GOOD }) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   try {
+    await fetch(`http://127.0.0.1:${server.address().port}/api/resilience`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'grant'})});
     const port = server.address().port;
     const res = await fetch(`http://127.0.0.1:${port}/api/sample`, { method: 'POST' });
     const body = await res.json();

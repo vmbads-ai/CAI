@@ -52,7 +52,7 @@ test.skip('WS598 final handoff document is complete, honest, and linked from han
   assert.match(readme, /LOCAL-MVP-HANDOFF\.md/);
 
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.engines?.node, '>=18');
+  assert.equal(pkg.engines?.node, '>=20');
   assert.match(pkg.scripts['test:mvp'], /ws598-offline-mvp-final-handoff\.test\.mjs/);
 });
 

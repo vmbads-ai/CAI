@@ -113,6 +113,7 @@ test('WS961-7b tien do viec mau ben qua khoi dong lai monitor', async () => {
     const post = (srv) => async (body) => (await fetch(`http://127.0.0.1:${srv.address().port}/api/drill`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
     })).json();
+    await fetch(`http://127.0.0.1:${server.address().port}/api/resilience`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'grant'})});
     let s = await post(server)({ type: 'start', task: 'Việc mẫu WS961' });
     s = await post(server)({ type: 'advance' });
     assert.equal(s.step, 2);

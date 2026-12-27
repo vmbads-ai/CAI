@@ -20,6 +20,7 @@ import crypto from 'node:crypto';
 import { openBatchBoard, reconcileBatch, verifyBatch } from './batch-ledger.mjs';
 import { validateCompletionResult, RESULT_SCHEMA_VERSION } from './result-schema.mjs';
 import { appendLog, nowIso } from './fs-util.mjs';
+import { runCommandChain } from './command-allowlist.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sha256File = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
@@ -28,8 +29,11 @@ export function batchEventsPath(ledgerPath) {
   return ledgerPath + '.events.jsonl';
 }
 
+// WS966: events la quan sat best-effort, ledger la su that; verifyBatch
+// khong doc events de ket luan. Loi ghi duoc dem va bao trong report.
+let eventLogFailures = 0;
 function logEvent(ledgerPath, entry) {
-  try { appendLog(batchEventsPath(ledgerPath), entry); } catch { /* events are best-effort; ledger is truth */ }
+  try { appendLog(batchEventsPath(ledgerPath), entry); return true; } catch { eventLogFailures += 1; return false; }
 }
 
 function mutateTask(board, taskId, fn) {
@@ -348,16 +352,7 @@ export function makeShellExecutor({ cwd = process.cwd(), artifactDir = 'artifact
     fs.mkdirSync(dir, { recursive: true });
     const rel = path.join(artifactDir, `${task.task_id}.log`);
     const abs = path.join(cwd, rel);
-    let out = '';
-    const { code, timedOut } = await new Promise((resolve) => {
-      const child = spawn('bash', ['-lc', task.command], { cwd, env: { ...process.env }, signal });
-      const onData = (d) => { out += d; };
-      child.stdout.on('data', onData);
-      child.stderr.on('data', onData);
-      child.on('error', () => resolve({ code: -1, timedOut: false }));
-      child.on('close', (c) => resolve({ code: c ?? -1, timedOut: false }));
-      if (signal) signal.addEventListener('abort', () => resolve({ code: -1, timedOut: true }), { once: true });
-    });
+    const { code, out, timedOut } = await runCommandChain(task.command, { cwd, signal });
     fs.writeFileSync(abs, out);
     if (signal?.aborted || timedOut) return { ok: false, reason: 'EXEC_ABORTED' };
     if (code !== 0) return { ok: false, reason: `COMMAND_EXIT_${code}`, outputs: [`artifact:${rel}`] };
@@ -409,16 +404,7 @@ export function makeStagedShellExecutor({ cwd = process.cwd(), stagingRoot = pat
       materialized.push(rel);
     }
     const relToCwd = (abs) => path.relative(cwd, abs);
-    let out = '';
-    const { code, timedOut } = await new Promise((resolve) => {
-      const child = spawn('bash', ['-lc', task.command], { cwd: workAbs, env: { ...process.env }, signal });
-      const onData = (d) => { out += d; };
-      child.stdout.on('data', onData);
-      child.stderr.on('data', onData);
-      child.on('error', () => resolve({ code: -1, timedOut: false }));
-      child.on('close', (c) => resolve({ code: c ?? -1, timedOut: false }));
-      if (signal) signal.addEventListener('abort', () => resolve({ code: -1, timedOut: true }), { once: true });
-    });
+    const { code, out, timedOut } = await runCommandChain(task.command, { cwd: workAbs, signal });
     const logRel = path.join(artifactDir, `${task.task_id}.log`);
     const logAbs = path.join(stageAbs, logRel);
     fs.mkdirSync(path.dirname(logAbs), { recursive: true });
@@ -1059,6 +1045,7 @@ export async function runBatch({
     recovered: recovery.recovered,
     reconcile_at_start: recovery,
     stats,
+    event_log_failures: eventLogFailures,
     verification,
   };
 }

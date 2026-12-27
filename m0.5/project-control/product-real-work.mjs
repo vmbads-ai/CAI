@@ -55,9 +55,15 @@ function guardRoot(rootDir, repoRoot = '') {
   if (forbidden.includes(root) || forbidden.some((f) => f !== '/' && root.startsWith(f + path.sep))) {
     return { ok: false, reason: 'DIR_SYSTEM', notice: 'Đây là thư mục hệ thống nên CAI không sắp xếp ở đây. Bạn chọn thư mục của riêng bạn giúp CAI.' };
   }
+  try { if (fs.lstatSync(root).isSymbolicLink()) {
+    return { ok: false, reason: 'DIR_SYMLINK', notice: 'Thư mục bạn chọn là lối tắt trỏ đi nơi khác nên CAI không sắp xếp ở đây. Bạn chọn thư mục thật của riêng bạn giúp CAI.' };
+  } } catch { /* realpath ben duoi bao loi */ }
   let real = root;
   try { real = fs.realpathSync(root); } catch {
     return { ok: false, reason: 'DIR_NOT_FOUND', notice: 'CAI chưa thấy thư mục này. Bạn kiểm tra lại đường dẫn giúp CAI.' };
+  }
+  if (forbidden.includes(real) || forbidden.some((f) => f !== '/' && real.startsWith(f + path.sep))) {
+    return { ok: false, reason: 'DIR_SYSTEM', notice: 'Đây là thư mục hệ thống nên CAI không sắp xếp ở đây. Bạn chọn thư mục của riêng bạn giúp CAI.' };
   }
   if (repoRoot) {
     let rr = path.resolve(repoRoot);
@@ -1478,6 +1484,9 @@ function guardRepoRoot(repoRoot) {
   if (forbidden.includes(root)) {
     return { ok: false, reason: 'DIR_SYSTEM', notice: 'Đây là thư mục hệ thống nên CAI không quét vòng đời ở đây.' };
   }
+  try { if (fs.lstatSync(root).isSymbolicLink()) {
+    return { ok: false, reason: 'DIR_SYMLINK', notice: 'Thư mục bạn chọn là lối tắt trỏ đi nơi khác nên CAI không sắp xếp ở đây. Bạn chọn thư mục thật của riêng bạn giúp CAI.' };
+  } } catch { /* realpath ben duoi bao loi */ }
   let real = root;
   try { real = fs.realpathSync(root); } catch {
     return { ok: false, reason: 'DIR_NOT_FOUND', notice: 'CAI chưa thấy thư mục dự án này.' };
@@ -1793,7 +1802,7 @@ export function isPrivateIp(ip) {
   // 64:ff9b::/96 nhung IPv4 noi bo -> SSRF toi mang nha/tailnet.
   const s = String(ip ?? '').toLowerCase().replace(/^\[|\]$/g, '');
   if (net.isIPv4(s)) {
-    const [a, b] = s.split('.').map(Number);
+    const [a, b, c] = s.split('.').map(Number);
     return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254)
       || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
       || (a === 100 && b >= 64 && b <= 127)

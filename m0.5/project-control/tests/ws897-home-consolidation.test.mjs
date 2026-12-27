@@ -142,6 +142,7 @@ test("ws897: monitor API preview-home/execute-home, view-only chan execute-home"
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   })).json();
   try {
+    await post("/api/resilience", { action: "grant" });
     const plan = await post("/api/organize", { action: "preview-home", dir: home });
     assert.equal(plan.ok, true, plan.notice);
     assert.ok(plan.moves.some((m) => m.from === "ws608-sim-full"));

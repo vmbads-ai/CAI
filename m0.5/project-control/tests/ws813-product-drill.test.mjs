@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDrill, drillAction, betaReadiness, DRILL_STEPS } from '../product-drill.mjs';
@@ -58,9 +59,10 @@ test('WS813 giao dien /bat-dau noi nut that + anh Linux trong docs', () => {
 });
 
 test('WS813 API drill loopback tron vong qua HTTP that', async () => {
-  const server = createMonitorServer(ROOT, { cacheMs: 1 });
+  const server = createMonitorServer(ROOT, { cacheMs: 1, resilienceDir: fs.mkdtempSync(path.join(os.tmpdir(),'cai-ws813-')) });
   await new Promise((res) => server.listen(0, '127.0.0.1', res));
   const port = server.address().port;
+  await fetch(`http://127.0.0.1:${port}/api/resilience`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'grant'})});
   const post = async (body) => (await fetch(`http://127.0.0.1:${port}/api/drill`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   })).json();

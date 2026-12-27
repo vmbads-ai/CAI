@@ -46,7 +46,7 @@ test('ws857: chi xem chan that moi route sua, xem van dung, tat an toan van duoc
     ['/api/voice-native/wake', { enabled: true }]]) {
     const r = await post(base, p, b);
     assert.equal(r.status, 200, p); assert.equal(r.json.reason, 'VIEW_ONLY', p + ' ' + JSON.stringify(r.json).slice(0, 160));
-    assert.match(r.json.notice, /chỉ xem, không sửa/);
+    assert.match(r.json.notice, /chưa bấm Đồng ý|chỉ xem/);
   }
   assert.equal(runs.free, 0); assert.equal(runs.sample, 0);
   assert.deepEqual(fs.readdirSync(dir), ['a.txt'], 'file khong bi di chuyen khi chi xem');

@@ -89,7 +89,7 @@ test('WS599 .gitignore excludes backups, node_modules, model weights and archive
 
 test('WS599 package wiring intact and register untouched', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.engines?.node, '>=18');
+  assert.equal(pkg.engines?.node, '>=20');
   assert.match(pkg.scripts['test:mvp'], /ws599-owner-review-git-readiness\.test\.mjs/);
   const register = fs.readFileSync(resolveProtected(path.join(ROOT, 'CAI_WORK_032_OWNER_DECISION_REGISTER.md'), 'register'), 'utf8');
   assert.equal(register.includes('WS599'), false);

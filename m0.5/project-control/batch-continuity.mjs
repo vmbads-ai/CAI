@@ -68,8 +68,9 @@ export async function waitForNetwork({ probe, signal = null, maxWaitMs = 0, init
   }
 }
 
+let eventLogFailures = 0;
 function logEvent(ledgerPath, entry) {
-  try { appendLog(batchEventsPath(ledgerPath), entry); } catch { /* ledger is truth */ }
+  try { appendLog(batchEventsPath(ledgerPath), entry); return true; } catch { eventLogFailures += 1; return false; }
 }
 
 /**

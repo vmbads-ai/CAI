@@ -71,9 +71,10 @@ test('WS823 HY-11 dien tap khoi phuc cach ly: quay lui, idempotent, chong vong c
 });
 
 test('WS823 monitor: /api/extension, /api/voice-check, POST /api/recovery-drill loopback', async () => {
-  const server = createMonitorServer(process.cwd());
+  const server = createMonitorServer(process.cwd(), { resilienceDir: fs.mkdtempSync(path.join(os.tmpdir(),'cai-ws823-')) });
   await new Promise((res) => server.listen(0, '127.0.0.1', res));
   try {
+    await fetch(`http://127.0.0.1:${server.address().port}/api/resilience`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'grant'})});
     const port = server.address().port;
     const ext = await (await fetch(`http://127.0.0.1:${port}/api/extension`)).json();
     assert.equal(ext.target, START_URL); assert.deepEqual(ext.manifest.permissions, []);

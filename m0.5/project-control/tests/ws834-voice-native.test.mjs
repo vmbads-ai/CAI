@@ -193,6 +193,7 @@ test("ws834: monitor API giong native + luu giong + UI nghe thu native", async (
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
+    await fetch(`${base}/api/resilience`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"grant"})});
     const st = await (await fetch(`${base}/api/voice-native`)).json();
     assert.equal(st.ok, true);
     assert.equal(st.ttsNative, false);

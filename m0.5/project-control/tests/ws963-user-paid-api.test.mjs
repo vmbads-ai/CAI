@@ -34,7 +34,7 @@ test('ws963 mac dinh tat, khong key, chi tuyen mien phi, khong goi mang', async 
   assert.deepEqual(userPaidRouteOrder({ ...d, now: NOW }), ['free']);
   const calls = [];
   const r = await routeUserPaidChat({ ...d, messages: MSG, owner: 'user',
-    fetchFn: mockFetch(calls), now: NOW });
+    fetchFn: mockFetch(calls), dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }], now: NOW });
   assert.equal(r.ok, false); assert.equal(r.reason, 'USER_PAID_DISABLED');
   assert.equal(r.network_calls, 0); assert.equal(calls.length, 0);
 });
@@ -53,7 +53,7 @@ test('ws963 co key nhung chua bat thi khong goi; bat can xac nhan + tran', async
   assert.equal(r.ok, true); assert.equal(r.enabled, false); assert.equal(r.hasKey, true);
   const calls = [];
   const denied = await routeUserPaidChat({ ...d, messages: MSG, owner: 'user',
-    fetchFn: mockFetch(calls), now: NOW });
+    fetchFn: mockFetch(calls), dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }], now: NOW });
   assert.equal(denied.reason, 'USER_PAID_DISABLED'); assert.equal(calls.length, 0);
 });
 
@@ -66,7 +66,7 @@ test('ws963 bat + duoi tran route duoc, mien phi truoc, log khong key/noi dung',
   assert.deepEqual(userPaidRouteOrder({ ...d, now: NOW }), ['free', 'user-paid']);
   const calls = [];
   const r = await routeUserPaidChat({ ...d, messages: MSG, owner: 'user',
-    fetchFn: mockFetch(calls), now: NOW });
+    fetchFn: mockFetch(calls), dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }], now: NOW });
   assert.equal(r.ok, true); assert.equal(r.text, 'xin chào');
   assert.equal(r.cost_class, 'USER_PAID');
   assert.equal(r.cost_est_usd, 0.0002);
@@ -94,7 +94,7 @@ test('ws963 cham tran dung truoc mang; xoa key het route va tu tat', async (t) =
     acknowledged: true, now: NOW });
   const calls = [];
   const r = await routeUserPaidChat({ ...d, messages: MSG, owner: 'user',
-    fetchFn: mockFetch(calls), now: NOW, maxTokens: 512 });
+    fetchFn: mockFetch(calls), dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }], now: NOW, maxTokens: 512 });
   assert.equal(r.ok, false); assert.equal(r.reason, 'USER_PAID_CAP_REACHED');
   assert.equal(calls.length, 0);
   const del = deleteUserPaidKey({ ...d, now: NOW });
@@ -111,7 +111,7 @@ test('ws963 Ethan/du an van DENY paid ke ca khi nguoi dung da bat', async (t) =>
   for (const owner of [undefined, 'project', 'ethan']) {
     const calls = [];
     const r = await routeUserPaidChat({ ...d, messages: MSG, owner,
-      fetchFn: mockFetch(calls), now: NOW });
+      fetchFn: mockFetch(calls), dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }], now: NOW });
     assert.equal(r.ok, false); assert.equal(r.reason, 'PROJECT_PAID_DENIED');
     assert.equal(calls.length, 0);
   }

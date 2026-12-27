@@ -101,10 +101,11 @@ test("ws850: ho so giong luu 0600, nap lai, xoa sach", () => {
 
 test("ws850: monitor ghi mau giong can dong y, trang thai khong lo vector", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cai-ws850-mon-"));
-  const server = createMonitorServer({ root: process.cwd(), personalityDir: dir });
+  const server = createMonitorServer(process.cwd(), { personalityDir: dir, resilienceDir: fs.mkdtempSync(path.join(os.tmpdir(),"cai-ws850-res-")) });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
+    await fetch(`${base}/api/resilience`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"grant"})});
     const wavBase64 = toneWav(140, 1.6).toString("base64");
     const noConsent = await (await fetch(`${base}/api/voice-native/enroll-speaker`, {
       method: "POST", headers: { "content-type": "application/json" },

@@ -17,11 +17,12 @@ const GOOD = 'Tóm tắt: Sao lưu đều đặn giữ dữ liệu an toàn.\nSa
 
 async function server(t, opts) {
   const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'cai-ws854-'));
-  const srv = createMonitorServer(ROOT, { historyDir: path.join(tmp, 'hist'),
+  const srv = createMonitorServer(ROOT, { historyDir: path.join(tmp, 'hist'), resilienceDir: path.join(tmp, 'res'),
     personalityDir: path.join(tmp, 'pers'), ...opts });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   t.after(async () => { srv.closeAllConnections?.(); srv.close(); await fsp.rm(tmp, { recursive: true, force: true }); });
   const base = 'http://127.0.0.1:' + srv.address().port;
+  await fetch(base + '/api/resilience', { method: 'POST', body: JSON.stringify({ action: 'grant' }) });
   const post = async (p, body) => {
     const r = await fetch(base + p, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
     return { status: r.status, j: await r.json() };
@@ -164,13 +165,14 @@ test('WS854 mang chap chon: thu lai mot lan, SSRF khong retry', async () => {
 test('WS854 chuoi nhieu vong restart server: tinh cach/lich su giu, khong trung id', async (t) => {
   const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'cai-ws854-chain-'));
   t.after(() => fsp.rm(tmp, { recursive: true, force: true }));
-  const opts = { historyDir: path.join(tmp, 'hist'), personalityDir: path.join(tmp, 'pers'),
+  const opts = { historyDir: path.join(tmp, 'hist'), resilienceDir: path.join(tmp, 'res'), personalityDir: path.join(tmp, 'pers'),
     freeTaskRunner: async () => ({ ok: true, text: GOOD }) };
   for (let round = 1; round <= 6; round++) {
     const srv = createMonitorServer(ROOT, opts);
     await new Promise((r) => srv.listen(0, '127.0.0.1', r));
     const base = 'http://127.0.0.1:' + srv.address().port;
     const post = async (p, body) => (await fetch(base + p, { method: 'POST', body: JSON.stringify(body) })).json();
+    if (round === 1) await post('/api/resilience', { action: 'grant' });
     if (round === 1) assert.equal((await post('/api/personality', { action: 'save', personality: 'humorous', banter: 'light' })).ok, true);
     const f = await post('/api/free-task', { prompt: 'Tom tat sao luu du lieu vong ' + round });
     assert.equal(f.status, 'done_verified', 'vong ' + round);

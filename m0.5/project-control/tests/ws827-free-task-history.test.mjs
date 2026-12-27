@@ -119,12 +119,13 @@ test('ws827 monitor HTTP: POST /api/free-task + GET /api/history?q= + xoa xac nh
   const root = await tmpDir();
   const dir = await tmpDir();
   const server = createMonitorServer(root, {
-    cacheMs: 1, historyDir: dir,
+    cacheMs: 1, historyDir: dir, resilienceDir: await tmpDir(),
     freeTaskRunner: async () => ({ ok: true, text: goodText }),
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
+    await fetch(`${base}/api/resilience`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'grant'})});
     const posted = await (await fetch(`${base}/api/free-task`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ prompt: 'Tóm tắt đoạn văn về tiết kiệm điện' }),

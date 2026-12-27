@@ -168,6 +168,7 @@ test("ws830: monitor API sap xep/nghien cuu + muc /bat-dau, API cu giu nguyen", 
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   })).json();
   try {
+    await post("/api/resilience", { action: "grant" });
     const plan = await post("/api/organize", { action: "preview", dir });
     assert.equal(plan.ok, true); assert.equal(plan.moves.length, 4);
     assert.ok(!JSON.stringify(plan).includes(CANARY));

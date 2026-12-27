@@ -400,16 +400,16 @@ export function renderHtml() {
     + '<body><main><h1>CAI Monitor</h1><p><a href="/bat-dau">Mở trang Bắt đầu của CAI</a></p>'
     + '<div class="card" id="main" role="status" aria-live="polite">Đang đo…</div><div class="grid" id="svc" aria-live="polite"></div>'
     + '<p role="status"><small>Chỉ loopback/Tailscale · không key/secret · tự cập nhật 30 giây · mặt xem chính: CAI Control Room</small></p></main>'
-    + '<script>async function tick(){try{const s=await(await fetch("/api/status")).json();'
-    + 'document.getElementById("main").innerHTML="<span class=\\"dot "+s.light+"\\"></span><b>"+s.state+"</b> — "+s.task'
-    + '+"<br>Model: "+s.model+" · Tiến độ: "+(s.percent??"—")+"%<br>Heartbeat: "+(s.heartbeat_at??"chưa có")'
+    + '<script>const esc=(v)=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");async function tick(){try{const s=await(await fetch("/api/status")).json();'
+    + 'document.getElementById("main").innerHTML="<span class=\\"dot "+esc(s.light)+"\\"></span><b>"+esc(s.state)+"</b> — "+esc(s.task)'
+    + '+"<br>Model: "+esc(s.model)+" · Tiến độ: "+(s.percent??"—")+"%<br>Heartbeat: "+esc(s.heartbeat_at??"chưa có")'
     + '+(s.heartbeat_age_sec!=null?" ("+s.heartbeat_age_sec+" giây trước)":"")'
-    + '+"<br>Blocker: "+(s.blocker||"không có")+"<br>Lỗi cuối: "+(s.last_error||"không có")'
-    + '+"<br>Git: "+s.git.branch+" "+s.git.head+" · bẩn "+(s.git.dirty_files??"?")+" file · CI: "+s.ci'
+    + '+"<br>Blocker: "+esc(s.blocker||"không có")+"<br>Lỗi cuối: "+esc(s.last_error||"không có")'
+    + '+"<br>Git: "+esc(s.git.branch)+" "+esc(s.git.head)+" · bẩn "+(s.git.dirty_files??"?")+" file · CI: "+esc(s.ci)'
     + '+"<br>Quota tổng hợp: agy bridge "+(s.quota.agy_bridge_calls??"?")+" lượt"'
-    + '+"<br><small>Đo lúc "+s.measured_at+(s.probes_cached?" · số đo máy cách đây "+Math.round(s.probes_age_ms/1000)+" giây, đang làm mới nền":" · số đo máy mới")+"</small>";'
+    + '+"<br><small>Đo lúc "+esc(s.measured_at)+(s.probes_cached?" · số đo máy cách đây "+Math.round(s.probes_age_ms/1000)+" giây, đang làm mới nền":" · số đo máy mới")+"</small>";'
     + 'document.getElementById("svc").innerHTML=Object.entries(s.services).map(([k,v])=>'
-    + '"<div class=\\"card\\"><span class=\\"dot "+(v==="up"?"green":"gray")+"\\"></span>"+k+": "+v+"</div>").join("");'
+    + '"<div class=\\"card\\"><span class=\\"dot "+esc(v==="up"?"green":"gray")+"\\"></span>"+esc(k)+": "+esc(v)+"</div>").join("");'
     + '}catch(e){document.getElementById("main").textContent="Không đo được: "+e}}'
     + 'tick();setInterval(tick,30000);</script></body></html>';
 }
@@ -789,7 +789,7 @@ export function parseJsonObject(body) {
   try { const v = JSON.parse(body || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
   catch { return {}; }
 }
-const VIEW_ONLY_NOTICE = 'Bạn đang ở chế độ chỉ xem, không sửa nên CAI chưa làm việc này. '
+const VIEW_ONLY_NOTICE = 'Bạn chưa bấm Đồng ý cấp quyền (hoặc đang ở chế độ chỉ xem) nên CAI chưa làm việc này. '
   + 'Việc và dữ liệu của bạn giữ nguyên. Muốn CAI làm giúp, bạn bấm Đồng ý ở mục cấp quyền phía trên.';
 export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 120000, linuxBetaRunner = null, sampleRunner = null, freeTaskRunner = null, historyDir = null, resilienceDir = null, personalityDir = null, voiceTools = null, desktopHome = null, prewarm = false, prewarmDelayMs = 1500, machinePrewarmDelayMs = 4000, probeCacheFile = undefined } = {}) {
   const deskHome = desktopHome ?? process.env.HOME ?? process.env.USERPROFILE ?? (os.homedir() || root); // WS886: Windows khong co HOME
@@ -806,10 +806,14 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
   // sua bi chan khi viewOnly; xem/KB/lich su/xem truoc sap xep/giong
   // doc van dung; tat/xoa an toan (tat tu khoi dong, xoa mau giong)
   // van cho phep. Chua chon gi (chua cap, chua chi xem) giu hanh vi cu.
+  // WS966 P0: chua bam Dong y (granted !== true) cung bi chan ghi/gui
+  // nhu chi xem; truoc day mac dinh granted:false/viewOnly:false van
+  // sua/gui duoc. Loi doc quyen = chan (fail-closed).
   const isViewOnly = async () => {
     try { const { resilienceSummary } = await loadResilience();
-      return resilienceSummary(await getResDir()).permission.viewOnly === true; }
-    catch { return false; }
+      const perm = resilienceSummary(await getResDir()).permission;
+      return perm.granted !== true || perm.viewOnly === true; }
+    catch { return true; }
   };
   const sendViewOnly = (res) => {
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -1437,6 +1441,8 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
           r = await researchWeb({ question: String(input.question ?? ''),
             urls: Array.isArray(input.urls) ? input.urls.map(String) : [] },
             { providerSearch });
+        } else if (input.action === 'research' && await isViewOnly()) {
+          r = { ok: false, reason: 'VIEW_ONLY', notice: VIEW_ONLY_NOTICE };
         } else if (input.action === 'preview') {
           r = organizePlan(String(input.dir ?? ''), { repoRoot: root });
         } else if (input.action === 'preview-home') {
@@ -1572,6 +1578,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
           res.writeHead(200, { 'content-type': 'application/json' });
           res.end(JSON.stringify({ ...extracted, item })); return;
         }
+        if ((req.url.endsWith('/speak') || req.url.endsWith('/speak-stream') || req.url.endsWith('/transcribe') || req.url.endsWith('/story-cast')) && await isViewOnly()) { sendViewOnly(res); return; }
         if (req.url.endsWith('/story-cast') || req.url.endsWith('/story-position') || req.url.endsWith('/story-report')) {
           const st = await loadStory();
           if (req.url.endsWith('/story-position')) {

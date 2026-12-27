@@ -149,14 +149,14 @@ test('WS587 newly packed and moved package runs the offline lifecycle independen
 
 test('WS587 docs state Node requirements honestly and packaging/moved-package guidance', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.engines?.node, '>=18');
+  assert.equal(pkg.engines?.node, '>=20');
   const major = Number(String(process.versions.node || '').split('.')[0]);
   assert.ok(Number.isInteger(major) && major >= 18, `runtime node ${process.version}`);
   assert.match(pkg.scripts['test:mvp'], /ws587-mvp-compatibility-closure\.test\.mjs/);
 
   const handoff = fs.readFileSync(path.join(ROOT, 'docs/LOCAL-MVP-HANDOFF.md'), 'utf8');
   assert.equal(handoff.includes(CANONICAL), false);
-  assert.match(handoff, /Node\.js >= 18/);
+  assert.match(handoff, /Node.js >= 20/);
   assert.match(handoff, /Node 18 chưa được kiểm chứng/);
   assert.match(handoff, /mvp:pack/);
   assert.match(handoff, /ngoài `\/tmp`/);

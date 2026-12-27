@@ -49,7 +49,7 @@ test.skip('WS597 D6 is closed by WS596 and D5 remains NOT_TESTED (no Node 18 bin
   assert.ok(major === 18 || major === 26, `unsupported Node major ${major}: this test is anchored to canonical Node 26 or CI Node 18`);
   if (major === 18) {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-    assert.equal(pkg.engines?.node, '>=18', 'Node 18 CI job requires declared engines.node >=18');
+    assert.equal(pkg.engines?.node, '>=20', 'Node 18 CI job requires declared engines.node >=18');
   }
 });
 
@@ -58,7 +58,7 @@ test('WS597 handoff, README and package scripts are mutually consistent', () => 
   for (const name of ['mvp:workflow', 'mvp:intake', 'mvp:submit', 'mvp:board', 'mvp:check', 'mvp:export', 'mvp:import', 'mvp:pack', 'mvp:smoke', 'test:mvp']) {
     assert.equal(typeof pkg.scripts?.[name], 'string', name);
   }
-  assert.equal(pkg.engines?.node, '>=18');
+  assert.equal(pkg.engines?.node, '>=20');
   const handoff = fs.readFileSync(path.join(ROOT, 'docs/LOCAL-MVP-HANDOFF.md'), 'utf8');
   for (const script of ['mvp:workflow', 'mvp:intake', 'mvp:submit', 'mvp:board', 'mvp:check', 'mvp:export', 'mvp:import', 'mvp:pack', 'mvp:smoke', 'test:mvp']) {
     assert.ok(handoff.includes(script), script);

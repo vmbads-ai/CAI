@@ -9,6 +9,10 @@
 // khong vao Git/log/ket qua. Log chi phi chi ghi thoi gian/model/
 // token/chi phi uoc tinh, khong noi dung, khong key.
 import fs from 'node:fs';
+import dns from 'node:dns';
+import net from 'node:net';
+import { FileLock } from './task-board.mjs';
+import { isPrivateIp } from './product-real-work.mjs';
 import path from 'node:path';
 import { rotateKeyEntry, deleteKeyEntry } from './product-key-entry.mjs';
 
@@ -187,7 +191,7 @@ function estimateUsd(cfg, messages, maxTokens) {
 // la 'user' ro rang: duong Ethan/du an (owner khac/thieu) DENY
 // truoc mang, giu nguyen ZERO-PAYMENT cho du an.
 export async function routeUserPaidChat({ dataDir, keyDir, messages,
-  maxTokens = 512, owner, fetchFn = fetch, timeoutMs = 60000,
+  maxTokens = 512, owner, fetchFn = fetch, dnsLookup = null, timeoutMs = 60000,
   now = Date.now() } = {}) {
   const deny = (reason, notice) => ({ ok: false, reason, notice,
     network_calls: 0, paid_fallback: false, cost_class: 'USER_PAID' });
@@ -218,9 +222,32 @@ export async function routeUserPaidChat({ dataDir, keyDir, messages,
     return deny('USER_PAID_NO_KEY', 'Máy này chưa có key của bạn nên CAI không gọi API trả phí.');
   }
   const est = estimateUsd(cfg, messages, outCap);
-  if (cfg.spentUsd + est > cfg.monthlyCapUsd) {
-    return deny('USER_PAID_CAP_REACHED',
-      'Đã chạm trần chi phí bạn đặt cho tháng này nên CAI dừng, không gọi thêm. Bạn tăng trần trong Nâng cao nếu muốn tiếp tục.');
+  // WS966: giu cho uoc tinh duoi khoa truoc khi goi mang, hai luot
+  // song song khong cung vuot tran; settle dieu chinh chenh lech sau.
+  const lock = new FileLock(path.join(dataDir, 'user-paid-api.lock'), { timeoutMs: 5000 });
+  if (!lock.acquire().ok) return deny('USER_PAID_BUSY', 'CAI đang xử lý một lượt API trả phí khác, bạn thử lại sau ít giây.');
+  try {
+    const fresh = readConfig(dataDir, now);
+    if (fresh.enabled !== true) return deny('USER_PAID_DISABLED', 'API trả phí của bạn đang tắt nên CAI không gọi.');
+    if (fresh.spentUsd + est > fresh.monthlyCapUsd) {
+      return deny('USER_PAID_CAP_REACHED',
+        'Đã chạm trần chi phí bạn đặt cho tháng này nên CAI dừng, không gọi thêm. Bạn tăng trần trong Nâng cao nếu muốn tiếp tục.');
+    }
+    fresh.spentUsd = round6(fresh.spentUsd + est);
+    saveConfig(dataDir, fresh);
+    Object.assign(cfg, fresh);
+  } finally { lock.release(); }
+  // SSRF: host phan giai ra IP noi bo thi chan truoc mang (nhu research).
+  try {
+    const host = new URL(cfg.baseUrl).hostname;
+    if (net.isIP(host)) { if (isPrivateIp(host)) throw new Error('private'); }
+    else {
+      const addrs = dnsLookup ? await dnsLookup(host) : await dns.promises.lookup(host, { all: true });
+      if (!addrs.length || addrs.some((a) => isPrivateIp(a.address))) throw new Error('private');
+    }
+  } catch {
+    settleReserve(dataDir, cfg, est, 0, now, null);
+    return deny('USER_PAID_SSRF_BLOCKED', 'Địa chỉ API trỏ vào mạng nội bộ nên CAI chặn, không gửi key ra ngoài.');
   }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -231,13 +258,17 @@ export async function routeUserPaidChat({ dataDir, keyDir, messages,
       headers: { 'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({ model: cfg.model, messages, max_tokens: outCap }),
-      signal: ctrl.signal,
+      signal: ctrl.signal, redirect: 'manual',
     });
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      settleReserve(dataDir, cfg, est, charged, now, null);
+      return { ok: false, reason: 'USER_PAID_REDIRECT_BLOCKED', status: res.status, network_calls: 1, paid_fallback: false, cost_class: 'USER_PAID', notice: 'Nhà cung cấp chuyển hướng sang địa chỉ khác nên CAI dừng để an toàn, không gửi key theo.' };
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       // Da gui ra ngoai, khong ro nha cung cap co tinh tien khong:
       // tinh uoc tinh vao tran cho an toan, khong thu lai mu.
-      recordSpend(dataDir, cfg, charged, now, null);
+      settleReserve(dataDir, cfg, est, charged, now, null);
       return { ok: false, reason: 'USER_PAID_HTTP_ERROR', status: res.status,
         network_calls: 1, paid_fallback: false, cost_class: 'USER_PAID',
         cost_est_usd: round6(charged),
@@ -250,7 +281,7 @@ export async function routeUserPaidChat({ dataDir, keyDir, messages,
       charged = (tokens.in * cfg.priceInPer1M
         + tokens.out * cfg.priceOutPer1M) / 1e6;
     }
-    recordSpend(dataDir, cfg, charged, now, tokens);
+    settleReserve(dataDir, cfg, est, charged, now, tokens);
     const text = data?.choices?.[0]?.message?.content ?? '';
     return { ok: true, status: res.status, text: String(text),
       provider: USER_PAID_PROVIDER, model: cfg.model,
@@ -258,17 +289,23 @@ export async function routeUserPaidChat({ dataDir, keyDir, messages,
       spent_usd: round6(cfg.spentUsd), monthly_cap_usd: cfg.monthlyCapUsd,
       network_calls: 1, paid_fallback: false };
   } catch {
-    recordSpend(dataDir, cfg, charged, now, null);
+    settleReserve(dataDir, cfg, est, charged, now, null);
     return { ok: false, reason: 'USER_PAID_NETWORK_ERROR', network_calls: 1,
       paid_fallback: false, cost_class: 'USER_PAID', cost_est_usd: round6(charged),
       notice: 'Chưa gọi được API của bạn (mạng hoặc hết giờ chờ). CAI đã tính lượt này vào trần cho an toàn.' };
   } finally { clearTimeout(timer); }
 }
 function round6(n) { return Math.round(n * 1e6) / 1e6; }
-function recordSpend(dataDir, cfg, usd, now, tokens) {
-  cfg.spentUsd = round6(cfg.spentUsd + usd);
-  cfg.month = monthKey(now);
-  saveConfig(dataDir, cfg);
+function settleReserve(dataDir, cfg, reserved, usd, now, tokens) {
+  const lock = new FileLock(path.join(dataDir, 'user-paid-api.lock'), { timeoutMs: 5000 });
+  if (lock.acquire().ok) {
+    try {
+      const fresh = readConfig(dataDir, now);
+      fresh.spentUsd = Math.max(0, round6(fresh.spentUsd - reserved + usd));
+      saveConfig(dataDir, fresh);
+      cfg.spentUsd = fresh.spentUsd;
+    } finally { lock.release(); }
+  }
   const line = JSON.stringify({ at: new Date(now).toISOString(),
     model: cfg.model, tokens_in: tokens?.in ?? null,
     tokens_out: tokens?.out ?? null, cost_est_usd: round6(usd) }) + '\n';

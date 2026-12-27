@@ -40,9 +40,21 @@ function atomicWriteJson(file, obj) {
 
 function sleepMs(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
 
+function procStartTime(pid) {
+  try {
+    const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+    // comm may contain spaces/parens; fields after last ')' start at field 3.
+    return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19] || null;
+  } catch { return null; }
+}
+
+// WS966 triage: lock chi duoc go khi chung minh owner chet (pid khong con
+// hoac starttime lech = pid da tai dung), hoac owner.json thieu/hong va
+// lock da cu hon staleMs (crash giua acquire). Owner con song khong bao
+// gio bi cuop lock du qua nguong tuoi; release chi xoa khi token khop.
 export class FileLock {
   constructor(lockPath, { timeoutMs = 5000, pollMs = 50, staleMs = 30000 } = {}) {
-    this.lockPath = lockPath; this.timeoutMs = timeoutMs; this.pollMs = pollMs; this.staleMs = staleMs; this.acquired = false;
+    this.lockPath = lockPath; this.timeoutMs = timeoutMs; this.pollMs = pollMs; this.staleMs = staleMs; this.acquired = false; this.token = null;
   }
   acquire() {
     const start = nowMs();
@@ -50,9 +62,10 @@ export class FileLock {
     while (nowMs() - start < this.timeoutMs) {
       try {
         fs.mkdirSync(this.lockPath);
+        this.token = crypto.randomUUID();
         const ownerPath = path.join(this.lockPath, 'owner.json');
         const fd = fs.openSync(ownerPath, 'w');
-        try { fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, at: nowIso() })); fs.fsyncSync(fd); }
+        try { fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, procStart: procStartTime(process.pid), token: this.token, at: nowIso() })); fs.fsyncSync(fd); }
         finally { fs.closeSync(fd); }
         const dfd = fs.openSync(this.lockPath, 'r');
         try { fs.fsyncSync(dfd); } finally { fs.closeSync(dfd); }
@@ -65,17 +78,27 @@ export class FileLock {
         try {
           const st = fs.statSync(this.lockPath);
           const age = nowMs() - st.mtimeMs;
-          // WS759 clock skew: mtime ở tương lai xa (đồng hồ nhảy lùi)
-          // không được khóa board vĩnh viễn; chỉ gỡ khi owner pid đã chết.
+          let owner = null;
+          try { owner = JSON.parse(fs.readFileSync(path.join(this.lockPath, 'owner.json'), 'utf8')); } catch { owner = null; }
           let ownerDead = false;
-          try {
-            const owner = JSON.parse(fs.readFileSync(path.join(this.lockPath, 'owner.json'), 'utf8'));
-            if (Number.isInteger(owner.pid) && owner.pid !== process.pid) {
-              try { process.kill(owner.pid, 0); } catch (ke) { ownerDead = ke.code === 'ESRCH'; }
+          if (owner && Number.isInteger(owner.pid) && owner.pid !== process.pid) {
+            try { process.kill(owner.pid, 0); }
+            catch (ke) { ownerDead = ke.code === 'ESRCH'; }
+            if (!ownerDead && owner.procStart != null) {
+              const cur = procStartTime(owner.pid);
+              if (cur != null && String(cur) !== String(owner.procStart)) ownerDead = true; // pid tai dung
             }
-          } catch { /* owner.json chưa ghi xong -> coi như đang sống */ }
-          if (age > this.staleMs || (age < -CLOCK_SKEW_MS && ownerDead)) {
-            fs.rmSync(this.lockPath, { recursive: true, force: true });
+          }
+          const ownerUnknownStale = !owner && age > this.staleMs;
+          const clockSkewDead = age < -CLOCK_SKEW_MS && ownerDead;
+          if (ownerDead || ownerUnknownStale || clockSkewDead) {
+            // Chi xoa dung lock da doc: doc lai token truoc khi xoa de
+            // khong xoa lock moi cua nguoi khac vua thay the.
+            let again = null;
+            try { again = JSON.parse(fs.readFileSync(path.join(this.lockPath, 'owner.json'), 'utf8')); } catch { again = null; }
+            if ((again?.token ?? null) === (owner?.token ?? null)) {
+              fs.rmSync(this.lockPath, { recursive: true, force: true });
+            }
           }
         } catch {}
         sleepMs(this.pollMs);
@@ -85,10 +108,15 @@ export class FileLock {
   }
   release() {
     if (!this.acquired) return;
-    try { fs.rmSync(this.lockPath, { recursive: true, force: true }); } catch {}
-    const dfd = fs.openSync(path.dirname(this.lockPath), 'r');
-    try { fs.fsyncSync(dfd); } finally { fs.closeSync(dfd); }
-    this.acquired = false;
+    try {
+      const owner = JSON.parse(fs.readFileSync(path.join(this.lockPath, 'owner.json'), 'utf8'));
+      if (owner.token === this.token) fs.rmSync(this.lockPath, { recursive: true, force: true });
+    } catch { /* lock da bi go/thay the: khong xoa cua nguoi khac */ }
+    try {
+      const dfd = fs.openSync(path.dirname(this.lockPath), 'r');
+      try { fs.fsyncSync(dfd); } finally { fs.closeSync(dfd); }
+    } catch {}
+    this.acquired = false; this.token = null;
   }
 }
 

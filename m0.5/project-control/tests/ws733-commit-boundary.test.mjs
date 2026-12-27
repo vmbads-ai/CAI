@@ -126,7 +126,7 @@ test('WS733 unknown/other classification: 601 files partitioned with pinned subc
   for (const p of unknown) assert.ok(fs.existsSync(path.join(ROOT, p)), `classified file missing: ${p}`);
 });
 
-test('WS733 unused-module audit: all 55 evaluated with multi-source evidence; none proven dead', () => {
+test('WS733 unused-module audit: all 54 evaluated with multi-source evidence; none proven dead', () => {
   const names = fs.readdirSync(PC).filter((f) => f.endsWith('.mjs'));
   const nameSet = new Set(names);
   const impRe = /(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g;
@@ -175,7 +175,8 @@ test('WS733 unused-module audit: all 55 evaluated with multi-source evidence; no
   // WS953/954: +2 product-story-cast/product-story-reader.mjs (monitor lazy-load + ws953/ws954 test outside PC-root scan; product-vieneu-tts imported by story-cast inside scan); unused 50->52.
   // WS956/957: +2 product-tts-engines/product-cloudinary.mjs (monitor lazy-load + ws956/ws957 test outside PC-root scan); unused 52->54.
   // WS960: +1 product-service-catalog.mjs (monitor lazy-load + ws960 test outside PC-root scan); unused 54->55.
-  assert.equal(unused.length, 55, `unused set drifted: ${unused.length}`);
+  // WS966: command-allowlist.mjs duoc batch-engine/cai-mode dung that; unused 55->54.
+  assert.equal(unused.length, 54, `unused set drifted: ${unused.length}`);
   // Gather evidence over the whole project-control tree (names only in text search).
   const corpus = [];
   const walk = (dir) => {

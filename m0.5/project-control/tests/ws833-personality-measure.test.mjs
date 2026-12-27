@@ -118,6 +118,7 @@ test("ws833: duong san pham that monitor /bat-dau + /api/personality luu ben", a
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   })).json();
   try {
+    await fetch(`${base}/api/resilience`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"grant"})});
     const html = await (await fetch(`${base}/bat-dau`)).text();
     assert.match(html, /chatText/);
     assert.match(html, /Nói chuyện với trợ lý/);

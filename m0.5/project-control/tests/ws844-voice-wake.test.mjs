@@ -180,6 +180,7 @@ test("ws844: status cau goi + monitor wake mac dinh tat", async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
+    await fetch(`${base}/api/resilience`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"grant"})});
     const status = await (await fetch(`${base}/api/voice-native`)).json();
     assert.equal(status.wake.defaultOff, true);
     const off = await (await fetch(`${base}/api/voice-native/wake`, {

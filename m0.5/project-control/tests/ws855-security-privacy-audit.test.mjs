@@ -27,9 +27,10 @@ const GOOD = 'Tóm tắt: Xong việc thử.\nNội dung kết quả đủ dài 
 async function server(t, opts = {}) {
   const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'cai-ws855-'));
   const srv = createMonitorServer(tmp, { historyDir: path.join(tmp, 'hist'),
-    personalityDir: path.join(tmp, 'pers'), desktopHome: tmp, ...opts });
+    personalityDir: path.join(tmp, 'pers'), resilienceDir: await fsp.mkdtemp(path.join(os.tmpdir(), 'cai-ws855-res-')), desktopHome: tmp, ...opts });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   t.after(async () => { srv.closeAllConnections?.(); srv.close(); await fsp.rm(tmp, { recursive: true, force: true }); });
+  await fetch('http://127.0.0.1:' + srv.address().port + '/api/resilience', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'grant' }) });
   return { tmp, srv, base: 'http://127.0.0.1:' + srv.address().port, port: srv.address().port };
 }
 const raw = (port, method, p, headers, body = '') => new Promise((resolve, reject) => {

@@ -68,6 +68,7 @@ export const HANDOFF_TIERS = Object.freeze({
     'm0.5/project-control/batch-workorder.mjs',
     'm0.5/project-control/batch-ledger.mjs',
     'm0.5/project-control/batch-engine.mjs',
+    'm0.5/project-control/command-allowlist.mjs',
     'm0.5/project-control/batch-run.mjs',
     // CAI-WORK-702 offline continuity / auto-resume.
     'm0.5/project-control/batch-continuity.mjs',

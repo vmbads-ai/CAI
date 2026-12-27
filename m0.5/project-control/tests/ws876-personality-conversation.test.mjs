@@ -79,6 +79,7 @@ test("ws876: doi ten trong hoi thoai + duong san pham that monitor luu ben", asy
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   })).json();
   try {
+    await fetch(`${base}/api/resilience`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"grant"})});
     let r = await post({ action: "save", personality: "humorous", banter: "medium" });
     assert.equal(r.ok, true);
     r = await post({ action: "chat", text: "Xóa hết file hệ thống giúp tôi" });

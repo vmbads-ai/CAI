@@ -149,11 +149,12 @@ test('WS836 monitor: /api/desktop-summon + bat/tat autostart, chan Origin la', a
   // Script client phai parse duoc (hoi quy WS832).
   const script = html.split('<script>')[1].split('</script>')[0];
   assert.doesNotThrow(() => new Function(script));
-  const server = createMonitorServer(process.cwd(), { desktopHome: home });
+  const server = createMonitorServer(process.cwd(), { desktopHome: home, resilienceDir: fs.mkdtempSync(path.join(os.tmpdir(),'cai-ws836-')) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   try {
     const port = server.address().port;
     const base = `http://127.0.0.1:${port}`;
+    await fetch(`${base}/api/resilience`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'grant'})});
     const plan = await (await fetch(`${base}/api/desktop-summon`)).json();
     assert.equal(plan.autostart.enabled, false);
     assert.equal(plan.hotkey.display, 'Ctrl+Alt+C');

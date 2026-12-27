@@ -120,10 +120,11 @@ test('ws861: monitor /api/key-entry hien yeu cau dang cho va luu key qua loopbac
   const root = tmp();
   const dir = path.join(root, '.cai-agy-bridge');
   const req = requestKeyEntry({ dir, provider: 'cohere' });
-  const server = createMonitorServer(root, {});
+  const server = createMonitorServer(root, { resilienceDir: tmp() });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
+    await fetch(base + '/api/resilience', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'grant' }) });
     const pending = await (await fetch(base + '/api/key-entry')).json();
     assert.equal(pending.pending.provider, 'cohere');
     assert.equal(pending.pending.id, req.id);
@@ -257,10 +258,11 @@ test('ws865: monitor form du phong nhan nhieu key mot lan qua loopback', async (
   const root = tmp();
   const dir = path.join(root, '.cai-agy-bridge');
   const req = requestKeyEntries({ dir, providers: ['langsearch', 'serper', 'firecrawl'] });
-  const server = createMonitorServer(root, {});
+  const server = createMonitorServer(root, { resilienceDir: tmp() });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
+    await fetch(base + '/api/resilience', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'grant' }) });
     const pending = await (await fetch(base + '/api/key-entry')).json();
     assert.deepEqual(pending.pending.providers.map((x) => x.provider),
       ['langsearch', 'serper', 'firecrawl']);
