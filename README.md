@@ -28,6 +28,49 @@ CAI có hai cách dùng tách riêng:
   việc có tác động, và có điểm khôi phục để quay lại nếu kết quả không như ý.
   Bạn dừng việc bất cứ lúc nào.
 
+## CAI khác các agent AI thường ở đâu?
+
+Các agent AI thường mạnh ở **một model, một phiên làm việc**: bạn giao việc,
+agent tự làm và báo kết quả. CAI không cạnh tranh ở chỗ đó. CAI là **lớp điều
+phối chạy trên máy của bạn**, đứng giữa bạn và các model/dịch vụ AI:
+
+- **Tiếp nhận việc** bằng lời thường, phân loại việc nhẹ hay việc cần kiểm kỹ.
+- **Kiểm quyền trước khi làm**: việc sửa file, gửi dữ liệu ra ngoài hay đụng
+  phần nhạy cảm phải được bạn đồng ý; từ chối thì CAI chưa làm gì.
+- **Chọn model/dịch vụ miễn phí hợp lệ** phù hợp từng việc, tự chuyển tuyến dự
+  phòng khi một tuyến hết lượt hoặc lỗi.
+- **Giao việc và kiểm chứng độc lập**: kết quả phải qua kiểm tra riêng mới
+  tính là xong, không chỉ nghe model tự báo "đã xong".
+- **Ghi dấu vết**: CAI đã làm gì, gửi đi đâu, ở bước nào — bạn xem lại được.
+- **Hết lượt thì dừng an toàn**, chờ lượt miễn phí hồi phục, không tự trả phí.
+- **Khôi phục được**: sao lưu trước việc có tác động, quay lại điểm trước khi
+  làm khi kết quả không như ý.
+
+Nói ngắn gọn: agent thường là "người làm việc giỏi trong một phiên"; CAI là
+"người quản lý việc trên máy bạn" — lo quyền hạn, chọn người làm, kiểm chứng,
+ghi sổ và quay lui.
+
+## CAI chưa làm được gì?
+
+Nói thật để bạn không kỳ vọng quá:
+
+- **Chưa phải bản chính thức**: đang beta kín, chưa có bản stable.
+- **Chỉ một máy Linux** ở bản này; Windows/macOS và nhiều máy để bản sau.
+- **Chưa đủ bằng chứng máy thật** cho giao diện đồ họa, micro/giọng nói, model
+  miễn phí có mạng và dùng hằng ngày dài hạn — đang bổ sung dần.
+- **Không mạnh hơn model nền**: CAI điều phối và kiểm chứng, chất lượng câu
+  trả lời vẫn phụ thuộc model miễn phí đang dùng; hết lượt miễn phí thì phải
+  chờ, không có đường tắt trả phí.
+- **Không thay bạn quyết việc quan trọng**: tiền bạc, pháp lý, bí mật, danh
+  tính — CAI dừng lại hỏi bạn, không tự quyết.
+
+## Ý nghĩa của CAI
+
+CAI hướng tới việc người không chuyên cũng dùng được AI làm việc thật trên máy
+của mình: **không cần key/thẻ lúc bắt đầu, không sợ tự trừ tiền, biết rõ việc
+đã làm tới đâu, và quay lui được khi sai**. AI làm việc, nhưng quyền quyết
+định và dữ liệu vẫn ở máy của bạn.
+
 ## Ai dùng được?
 
 CAI dành cho người dùng **Linux** muốn nhờ AI làm việc trên máy của mình mà
