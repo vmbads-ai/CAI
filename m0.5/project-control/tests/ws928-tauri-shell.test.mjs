@@ -276,7 +276,7 @@ test('WS938l cac che do ro rang, ranh tay giong noi', () => {
   for (const label of ['🛠 Sửa máy','Cài đặt máy &amp; phần mềm','🖥 Điều khiển màn hình','🌐 Duyệt web','🎧 Rảnh tay','Công cụ khác'])
     assert.match(monitor, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(monitor, /modeInfo=\{/);
-  assert.match(monitor, /e\.target\.value==="hands"/);
+  assert.match(monitor, /id="handsBtn"/); // WS983 ranh tay nut rieng ngoai o nhap
 });
 
 test('WS938m man dau gon: che do khac trong menu, mau thu gon', () => {
