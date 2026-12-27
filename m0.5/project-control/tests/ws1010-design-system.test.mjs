@@ -27,7 +27,7 @@ test('WS1010 man nghe chu truoc, dieu khien phu vao panel Them', () => {
   assert.match(html, /#storyChapterText\{max-width:720px/);
   assert.match(html, /#storyFloat\{min-height:56px;max-height:64px/);
 });
-test('WS1010 tong quan bo the chao lon, tiep tuc viec dang do', () => {
-  assert.match(monitor, /Chào buổi/);
+test('WS1010 tiep tuc viec dang do (WS1014 bo han man Tong quan + the chao)', () => {
+  assert.doesNotMatch(monitor, /Chào buổi/);
   assert.match(html, /Tiếp tục việc đang dở/);
 });

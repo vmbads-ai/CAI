@@ -121,7 +121,7 @@ test("ws833: duong san pham that monitor /bat-dau + /api/personality luu ben", a
     await fetch(`${base}/api/resilience`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"grant"})});
     const html = await (await fetch(`${base}/bat-dau`)).text();
     assert.match(html, /freePrompt/);
-    assert.match(html, /Bạn muốn CAI giúp gì/);
+    assert.doesNotMatch(html, /Bạn muốn CAI giúp gì|Tổng quan/); // WS1014 bo man Tong quan
     // Script client parse duoc (hoi quy WS832).
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
     assert.ok(scripts.length >= 1);

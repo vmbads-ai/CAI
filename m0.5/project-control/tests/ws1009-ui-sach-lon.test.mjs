@@ -24,7 +24,7 @@ test('WS1009 khong nut Bao loi noi, chi mo tu Tro giup', () => {
 });
 
 test('WS1009 composer ranh tay + mic + Gui tron trong o nhap', () => {
-  assert.match(monitor, /composer\("homePrompt",\["homeHands","homeMic"\],"homeSend"\)/);
+  assert.doesNotMatch(monitor, /homePrompt|homeHands|homeSend/); // WS1014
   assert.match(monitor, /composer\("freePrompt",\["attach","handsBtn","mic"\],"freeRun"\)/);
   assert.match(monitor, /\.composerBtns\{display:flex/);
 });

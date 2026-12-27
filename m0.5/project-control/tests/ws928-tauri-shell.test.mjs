@@ -238,7 +238,7 @@ test('WS938 cau chu pho bien, bo thuat ngu o man thuong', () => {
 test('WS938c khong tieu de tren dau, nhan yeu cau thay viec', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
   assert.doesNotMatch(monitor, /id="heroTitle"|heroPhrases|Muốn CAI làm gì cho bạn/);
-  assert.match(monitor, /Bạn muốn CAI giúp gì/);
+  assert.doesNotMatch(monitor, /Bạn muốn CAI giúp gì|Tổng quan/); // WS1014 bo man Tong quan
   assert.match(monitor, /Trò chuyện…/);
 });
 
