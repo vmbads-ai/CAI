@@ -219,3 +219,7 @@ test('WS1009 tang toc giu cao do WSOLA, thoi luong dung ti le', () => {
   assert.match(monitor, /caiCreateWsola/);
   assert.match(monitor, /preservesPitch=true/);
 });
+
+test('WS1009 don chu: bo mo ta duoi tieu de moi man', () => {
+  assert.match(monitor, /\.screenHead p\{display:none\}/);
+});
