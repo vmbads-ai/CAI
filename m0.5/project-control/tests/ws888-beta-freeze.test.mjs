@@ -16,6 +16,7 @@ function fixtureRepo() {
   for (const f of ['LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
   fs.mkdirSync(path.join(dir, 'scripts'));
   fs.copyFileSync(path.join(ROOT, 'scripts/cai-beta-freeze.mjs'), path.join(dir, 'scripts/cai-beta-freeze.mjs'));
+  fs.copyFileSync(path.join(ROOT, 'scripts/cai-test-mvp.mjs'), path.join(dir, 'scripts/cai-test-mvp.mjs'));
   fs.writeFileSync(path.join(dir, 'app.txt'), 'cai\n');
   git('add', '-A'); git('commit', '-qm', 'fixture');
   return dir;
@@ -27,7 +28,7 @@ test('WS888 dong bang: manifest/hash/SHA256SUMS khop, README du canh bao', async
   const out = path.join(repo, '..', `ws888-out-${Date.now()}`);
   const m = freezeBeta(repo, out, { supersedes: 'abc123', pr: 141, ciRun: 1 });
   assert.equal(m.status, 'frozen-candidate-not-invited-not-sent');
-  assert.equal(m.tracked_files, 5);
+  assert.equal(m.tracked_files, 6); // +scripts/cai-test-mvp.mjs (so rieng tu dung chung WS1020)
   assert.equal(m.artifact_sha256, sha256(fs.readFileSync(path.join(out, m.artifact))));
   for (const line of fs.readFileSync(path.join(out, 'SHA256SUMS'), 'utf8').trim().split('\n')) {
     const [h, f] = line.split('  ');
