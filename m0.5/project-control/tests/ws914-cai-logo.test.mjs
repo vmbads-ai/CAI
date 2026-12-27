@@ -15,10 +15,10 @@ const pngSize = (p) => {
 
 test('WS914 logo SVG vector sach, co aria-label va mau thuong hieu', () => {
   const svg = read('docs/user/images/cai-logo.svg');
-  assert.match(svg, /viewBox="0 0 1024 1024"/);
+  assert.match(svg, /viewBox="40 40 944 944"/);
   assert.match(svg, /aria-label="Logo CAI/);
-  assert.match(svg, /#2ee6a8/i);
-  assert.match(svg, /#ffc24b/i);
+  assert.match(svg, /#00c5ff/i);
+  assert.match(svg, /#ff7200/i);
   assert.ok(!/<script|href=/.test(svg), 'SVG logo khong script/link ngoai');
 });
 
