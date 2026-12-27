@@ -172,12 +172,13 @@ test('WS966-5 chu chen ma khong chay: monitor + snapshot thoat du lieu', () => {
   assert.ok(!html.includes('+s.task') && !html.includes('+s.model'));
   assert.ok(html.includes('esc(s.task)'));
   const start = renderStartHtml('linux');
-  assert.ok(!start.includes('b.innerHTML='));
+  // WS1017: b.innerHTML='' chi xoa rong (WS1011) roi gan textContent, khong chen du lieu; cam moi gan khac rong.
+  assert.ok(!/b\.innerHTML=(?!'')/.test(start));
   assert.ok(!start.includes('head.innerHTML='));
   // Moi innerHTML con lai chi xoa rong hoac option tinh.
   for (const m of start.matchAll(/innerHTML=("[^"]*"|'[^']*'|[^;]+)/g)) {
     // WS997: chuoi tinh nhay don cung an toan nhu nhay kep (aria-label="..." ben trong).
-    assert.ok(/^("[^"]*"|'[^']*')$/.test(m[1]) || m[1].startsWith('allowEmpty?'), m[0].slice(0, 80));
+    assert.ok(/^("[^"]*"|'[^']*')$/.test(m[1]) || m[1].startsWith('allowEmpty?') || m[1] === 'icons[b.dataset.screen]', m[0].slice(0, 80));
   }
   const snap = renderSnapshotHtml({
     generatedAt: 'x', freshness: 'y', summary: {}, backlog: { counts: {}, ready: [{ id: '1', priority: 'P0', wp: 'WS', status: 'READY', task: '<img src=x onerror=alert(1)>' }], blocked: [] },

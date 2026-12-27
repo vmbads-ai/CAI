@@ -126,7 +126,8 @@ test('WS849 boot nhanh: trang cho + machine cache truoc core, request xep hang n
 test('WS849 lazy-import: monitor chi import tinh onboarding, boot chi node:net', () => {
   const monitor = fs.readFileSync(path.join(ROOT, 'tools/cai-monitor/cai-monitor.mjs'), 'utf8');
   const staticProduct = [...monitor.matchAll(/^import .*from '([^']*product-[^']*)';/gm)].map((m) => m[1]);
-  assert.deepEqual(staticProduct, ['../../m0.5/project-control/product-onboarding.mjs'],
+  // WS1017: product-time-stretch thuan 6,3KB khong dependency, import tinh de nhung ham WSOLA vao trang; module nang van lazy.
+  assert.deepEqual(staticProduct, ['../../m0.5/project-control/product-onboarding.mjs', '../../m0.5/project-control/product-time-stretch.mjs'],
     'module nang nap lazy theo route, khong chan boot');
   assert.ok(!/^import .*local-task-dispatch/m.test(monitor), 'dispatch 161KB khong import tinh');
   const boot = fs.readFileSync(path.join(ROOT, 'tools/cai-monitor/cai-monitor-boot.mjs'), 'utf8');

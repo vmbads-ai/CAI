@@ -15,11 +15,20 @@ import { fileURLToPath } from 'node:url';
 import {
   createOpenCodeExecutor, validateTrialSpendConfig, validateTrialSpendLedger,
   reserveTrialSpend, settleTrialSpend, readTrialSpendLedger,
-  buildScratchEnv, TRIAL_SPEND_LEDGER_SCHEMA, TRIAL_SPEND_CAP_USER_MESSAGE,
+  buildScratchEnv, TRIAL_SPEND_LEDGER_SCHEMA, TRIAL_SPEND_CAP_USER_MESSAGE, PROVIDER_ENV_REGISTRY,
 } from '../local-task-dispatch.mjs';
 
 const envRef = (n) => ['{env:', n, '}'].join('');
-const TRIAL_MODEL = 'claudemi/claude-sonnet-5-5';
+// WS1017: claudemi het han that 2026-12-27 (WS835 tu tat dung), test
+// chon nha cung cap TRIAL con han lau nhat trong so dang ky de khong
+// do lai moi lan mot trial het han; khong con ai con han thi loi ro.
+const TRIAL_ENTRY = Object.entries(PROVIDER_ENV_REGISTRY)
+  .filter(([, e]) => e.cost_class === 'TRIAL' && Date.parse(e.trial_expires_at) > Date.now() + 30 * 864e5)
+  .sort((a, b) => Date.parse(b[1].trial_expires_at) - Date.parse(a[1].trial_expires_at))[0];
+if (!TRIAL_ENTRY) throw new Error('WS809: khong con nha cung cap TRIAL con han >30 ngay trong so dang ky');
+const [TRIAL_ENV, TRIAL_REG] = TRIAL_ENTRY;
+const TRIAL_PROVIDER = TRIAL_REG.provider;
+const TRIAL_MODEL = `${TRIAL_PROVIDER}/ws809-trial-model`;
 const X_MODEL = 'x-apikey/deepseek-v4.1-flash-1017';
 const expiry = () => new Date(Date.now() + 7 * 864e5).toISOString().replace(/\.\d{3}Z$/, 'Z');
 const task = (id) => ({
@@ -40,8 +49,8 @@ function writeCfg(base, cfg) {
 }
 const trialCfg = () => ({
   provider: {
-    claudemi: {
-      options: { baseURL: 'https://crs.claudemi.com/api/v1', apiKey: envRef('CLAUDEMI_API_KEY') },
+    [TRIAL_PROVIDER]: {
+      options: { baseURL: `https://${TRIAL_REG.host}/v1`, apiKey: envRef(TRIAL_ENV) },
     },
   },
 });
@@ -75,10 +84,10 @@ function setEnv(t, vars) {
   });
 }
 function trialExecutor(t, { base, cap = 1000, reserve = 400, ledgerPath, spawnImpl, timeoutMs, ledgerInit = true } = {}) {
-  setEnv(t, { CLAUDEMI_API_KEY: ['cr', 'fake', 'ws809', 'value', '1234567890'].join('_') });
+  setEnv(t, { [TRIAL_ENV]: ['cr', 'fake', 'ws809', 'value', '1234567890'].join('_') });
   const { configPath, sha } = writeCfg(base, trialCfg());
   return createOpenCodeExecutor({
-    model: TRIAL_MODEL, freeModels: [TRIAL_MODEL], providerEnvAllow: ['CLAUDEMI_API_KEY'],
+    model: TRIAL_MODEL, freeModels: [TRIAL_MODEL], providerEnvAllow: [TRIAL_ENV],
     opencodeConfigPath: configPath, opencodeConfigSha256: sha,
     costClass: 'TRIAL', trialExpiresAt: expiry(),
     trialSpendCapTokens: cap, trialReserveTokens: reserve,
@@ -235,7 +244,7 @@ test('WS809 TRIAL reserve/settle ben vung qua 2 executor, vuot tran khong spawn'
   assert.equal(read.committed_tokens, 1050);
   assert.equal(read.pending_tokens, 0);
   assert.equal(read.ledger.entries[0].status, 'settled');
-  assert.equal(read.ledger.entries[0].provider, 'claudemi');
+  assert.equal(read.ledger.entries[0].provider, TRIAL_PROVIDER);
   // Executor thu hai doc cung ledger: thieu usage -> settle du reserve 400.
   const fake2 = fakeSpawn({ usage: null });
   const ex2 = trialExecutor(t, { base, cap: 4000, reserve: 1000, ledgerPath, spawnImpl: fake2.spawnImpl });

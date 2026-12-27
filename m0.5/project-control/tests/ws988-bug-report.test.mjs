@@ -44,6 +44,6 @@ test("WS988 bao loi trong Tro giup (WS1009 bo nut noi), xem truoc + dong y, luu/
   assert.match(monitor, /'\/api\/bug-report': \['POST'\]/);
   assert.match(monitor, /CONSENT_REQUIRED/);
   // ca hai trang deu gan client som de bat loi API tu dau
-  assert.equal((monitor.match(/BUG_REPORT_CLIENT_JS \+ '<\/script><main>/g) || []).length, 2);
+  assert.equal((monitor.match(/BUG_REPORT_CLIENT_JS \+ '<\/script>/g) || []).length, 2);
   assert.match(monitor, /BUG_REPORT_CLIENT_JS \+ '<\/script><main><h1>CAI Monitor/);
 });

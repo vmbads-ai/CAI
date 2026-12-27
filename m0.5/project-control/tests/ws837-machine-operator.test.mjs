@@ -144,7 +144,7 @@ test('WS837 monitor /bat-dau co muc May cua toi + script client parse duoc', asy
   const html = renderStartHtml('linux');
   assert.match(html, /id="may-cua-toi"/);
   assert.match(html, /Kiểm tra máy giúp tôi/);
-  assert.match(html, /không tự cài driver/);
+  assert.match(html, /không tự sửa máy thật hay cài driver/); // WS1017: chu hien tai, giu nguyen y nghia
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
   assert.ok(scripts.length >= 1, 'phai co script client');
   for (const script of scripts) {
