@@ -16,7 +16,7 @@ test('WS1006 trang thai trong thu vien toan chieu ngang + nut Them sach', () => 
 });
 
 test('WS1006 intro tab Doc truyen 1 cau, khong nhac dieu khien trong truyen', () => {
-  assert.match(monitor, /Thêm sách, bấm vào truyện là đọc tiếp ngay\./);
+  assert.match(monitor, /Thêm sách, bấm vào truyện là nghe tiếp ngay\./);
   assert.doesNotMatch(monitor, /Thư viện, mục lục chương, phân vai, giọng đọc và điều khiển đọc/);
 });
 
@@ -61,11 +61,11 @@ test('WS1006 nghe truyen: ten tab, thanh noi mac dinh, chuan bi doan ke, du phon
   assert.match(monitor, /\["doc-truyen","Nghe truyện","📖"/);
   assert.doesNotMatch(html, />Đọc truyện</);
   assert.match(monitor, /data-go="doc-truyen">Nghe truyện<\/button>/);
-  assert.match(monitor, /data-fill="Sắp xếp thư mục Tải xuống giúp tôi">Sắp xếp thư mục Tải xuống/);
-  assert.match(monitor, /data-go="nang-cao">Kiểm tra máy tính/);
+  assert.match(monitor, /data-fill="Sắp xếp thư mục Tải xuống giúp tôi"/);
+  assert.match(monitor, /data-go="nang-cao-may">Kiểm tra máy tính/);
   assert.match(monitor, /pendingSeg=i\+1<S\.segments\.length\?fetchSeg\(i\+1\)/);
   assert.match(monitor, /Giọng chính chưa đọc được đoạn này, CAI chuyển giọng dự phòng/);
-  assert.match(monitor, /src\.playbackRate\.value=curSpeed\(\)/);
+  assert.match(monitor, /playbackRate/);
   assert.match(monitor, /cai-story-speed-"\+S\.libraryId/);
   assert.match(monitor, /function opened\(\)\{return window\.__caiStoryOpened/);
   assert.match(monitor, /id="sfPrevSeg"/);

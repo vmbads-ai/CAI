@@ -93,7 +93,7 @@ test('ws952 monitor noi stream/download/delete + UX Sunny', () => {
   const mon = fs.readFileSync(new URL('../../../tools/cai-monitor/cai-monitor.mjs', import.meta.url), 'utf8');
   for (const needle of ['speak-stream', 'vieneu-download', 'vieneu-delete', 'Giọng đang dùng', 'Đổi giọng',
     'Nghe thử', 'Dùng giọng này', 'Đang dùng', 'Tải giọng đọc', 'Để sau', 'Xóa gói giọng',
-    'Đổi giọng mỗi đoạn', 'Chỉ dùng một giọng', 'Tạm dừng', 'Đọc tiếp', 'Dừng đọc', 'Chậm', 'Nhanh',
+    'Đổi giọng mỗi đoạn', 'Chỉ dùng một giọng', 'Tạm dừng', 'Nghe tiếp', 'Dừng đọc', 'Chậm', 'Nhanh',
     'caiVieneuSpeak', 'AudioContext']) {
     assert.ok(mon.includes(needle), needle);
   }
