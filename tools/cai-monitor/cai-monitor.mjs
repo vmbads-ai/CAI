@@ -42,6 +42,7 @@ const loadServiceCatalog = lazyModule('../../m0.5/project-control/product-servic
 const loadUserPaid = lazyModule('../../m0.5/project-control/product-user-paid-api.mjs');
 const loadResources = lazyModule('./cai-resources.mjs');
 const loadRsi = lazyModule('../../m0.5/project-control/product-rsi-learning.mjs');
+const loadBugReport = lazyModule('../../m0.5/project-control/product-bug-report.mjs');
 import os from 'node:os';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
@@ -553,6 +554,77 @@ const WORK_CLIENT_JS = '(function(){var msg=document.getElementById("workMsg"),b
   + 'search.addEventListener("input",draw);filter.addEventListener("change",draw);'
   + 'tick();setInterval(tick,15000);})();';
 
+// WS988: nut bao loi noi moi trang, bat loi gan nhat da loc, xem truoc +
+// tick dong y moi luu/gui (hop cho tren may)/xuat. Khong tu gui ra ngoai.
+const BUG_REPORT_CLIENT_JS = `(function(){
+if(window.__caiBugReport)return;window.__caiBugReport=1;
+var events=[];
+function clean(t){return String(t==null?"":t).slice(0,500)
+ .replace(/(api[_-]?key|access[_-]?token|token|secret|password|authorization|cookie)\s*[:=]\s*\S+/gi,"$1=[da che]")
+ .replace(/Bearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,"Bearer [da che]")
+ .replace(/\b(?:sk|ghp|github_pat|xox[baprs])[-_][A-Za-z0-9_-]{8,}\b/g,"[da che]")
+ .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,"[email da che]")
+ .replace(/\/(?:home|Users)\/[^/\s"']+/g,"/[thu muc nguoi dung]");}
+function pathOnly(u){try{var x=new URL(u,location.href);return x.pathname+(x.hash||"");}catch(e){return location.pathname+(location.hash||"");}}
+function note(type,message,source,status){events.push({at:new Date().toISOString(),type:type,message:clean(message),source:pathOnly(source||location.href),status:status||null});if(events.length>20)events.shift();}
+window.addEventListener("error",function(e){note("page-error",e.message||"Loi trang",e.filename||location.href);});
+window.addEventListener("unhandledrejection",function(e){note("promise-error",(e.reason&&e.reason.message)||e.reason||"Loi chua xu ly",location.href);});
+var oldError=console.error;console.error=function(){try{note("console-error",Array.from(arguments).map(function(a){return a&&a.message?a.message:String(a);}).join(" "),location.href);}catch(e){}return oldError.apply(console,arguments);};
+var oldFetch=window.fetch;window.fetch=function(input,init){var url=typeof input==="string"?input:(input&&input.url)||"";return oldFetch.apply(this,arguments).then(function(r){if(!r.ok&&url.indexOf("/api/bug-report")<0)note("api-error","CAI tra loi "+r.status,url,r.status);return r;},function(err){if(url.indexOf("/api/bug-report")<0)note("api-error",(err&&err.message)||"Khong noi duoc CAI",url);throw err;});};
+function slug(t){return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-|-$/g,"").toLowerCase().slice(0,60);}
+function build(desc,agreed){var nav=document.querySelector("#appNav button.active");var mode=document.querySelector(".modeBtn.active");
+ return{page:location.pathname+(location.hash||""),screen:nav?nav.dataset.screen:slug(location.hash||location.pathname),mode:mode?slug(mode.textContent):"",
+ browser:{language:navigator.language||"",viewport:innerWidth+"x"+innerHeight,userAgent:navigator.userAgent||""},
+ description:clean(desc).slice(0,2000),lastError:events.length?events[events.length-1].message:"",events:events.slice(),
+ previewed:true,agreed:!!agreed};}
+function ready(){
+ var style=document.createElement("style");style.textContent=
+ "#bugFab{position:fixed;right:16px;bottom:16px;z-index:60;background:#b3261e;color:#fff;border:0;border-radius:999px;padding:.7rem 1.1rem;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer}"+
+ "#bugPanel{position:fixed;right:16px;bottom:76px;z-index:61;width:min(480px,calc(100vw - 32px));max-height:calc(100vh - 110px);overflow:auto;background:#fff;color:#1a1d1c;border:1px solid #d8dcd9;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.3);padding:1rem}"+
+ "#bugPanel[hidden]{display:none}#bugPanel h2{margin:.1rem 0 .5rem;font-size:1.15rem}#bugDesc{width:100%;min-height:80px}#bugPreview{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f8f6;border:1px solid #e3eae6;border-radius:12px;padding:.7rem;max-height:220px;overflow:auto;font-size:.82rem}"+
+ "#bugPanel button{margin:.25rem .25rem .25rem 0}#bugSend{background:#b3261e;color:#fff;font-weight:700}"+
+ "@media(max-width:700px){#bugFab{bottom:76px}#bugPanel{bottom:136px}}"+
+ "@media(prefers-color-scheme:dark){#bugPanel{background:#1a231e;color:#e8efec;border-color:#33413b}#bugPreview{background:#121a16;border-color:#26322c}}";
+ document.head.appendChild(style);
+ var fab=document.createElement("button");fab.type="button";fab.id="bugFab";fab.textContent="🐞 Báo lỗi";
+ fab.setAttribute("aria-haspopup","dialog");fab.setAttribute("aria-expanded","false");
+ var panel=document.createElement("section");panel.id="bugPanel";panel.hidden=true;
+ panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","false");panel.setAttribute("aria-label","Báo lỗi CAI");
+ panel.innerHTML="<h2>Báo lỗi ngay tại chỗ này</h2>"+
+ "<p>CAI chỉ ghi trang/tab bạn đang ở, thời gian và lỗi gần nhất đã lọc. Không ghi key, mật khẩu hay nội dung riêng. Chưa có gì được gửi đi đâu.</p>"+
+ "<label for=bugDesc>Bạn vừa bấm gì, thấy gì?</label><textarea id=bugDesc placeholder='Ví dụ: bấm Gửi thì báo Chưa gửi được'></textarea>"+
+ "<p><b>Xem trước đúng nội dung sẽ lưu/gửi:</b></p><pre id=bugPreview></pre>"+
+ "<label><input type=checkbox id=bugAgree> Tôi đã xem trước và đồng ý lưu/gửi báo lỗi này.</label>"+
+ "<p id=bugMsg role=status></p>"+
+ "<button type=button id=bugSave>Lưu trên máy</button><button type=button id=bugSend>Gửi báo lỗi</button>"+
+ "<button type=button id=bugExport>Xuất file</button><button type=button id=bugClose>Đóng</button>"+
+ "<p><small>Gửi báo lỗi đưa vào hộp chờ trên máy này để bản test thu thập; CAI không tự gửi dữ liệu ra ngoài. Muốn gửi ngay cho người hỗ trợ, bạn Xuất file rồi gửi file đó.</small></p>";
+ document.body.appendChild(fab);document.body.appendChild(panel);
+ var desc=document.getElementById(\"bugDesc\"),agree=document.getElementById(\"bugAgree\"),
+ preview=document.getElementById(\"bugPreview\"),msg=document.getElementById(\"bugMsg\");
+ function draw(){preview.textContent=JSON.stringify(build(desc.value,agree.checked),null,2);}
+ fab.onclick=function(){panel.hidden=!panel.hidden;fab.setAttribute("aria-expanded",panel.hidden?"false":"true");if(!panel.hidden){draw();desc.focus();}};
+ document.getElementById(\"bugClose\").onclick=function(){panel.hidden=true;fab.setAttribute("aria-expanded","false");fab.focus();};
+ desc.addEventListener("input",draw);agree.addEventListener("change",draw);
+ function needAgree(){if(agree.checked)return true;msg.textContent="Bạn xem trước rồi tick đồng ý giúp CAI nhé.";agree.focus();return false;}
+ function post(action){if(!needAgree())return;msg.textContent="Đang lưu báo lỗi…";
+  oldFetch("/api/bug-report",{method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify(Object.assign({action:action},build(desc.value,true)))})
+  .then(function(r){return r.json();}).then(function(r){msg.textContent=r.notice||(r.ok?"Đã lưu báo lỗi.":"Chưa lưu được báo lỗi.");
+   if(r.report)preview.textContent=JSON.stringify(r.report,null,2);})
+  .catch(function(){msg.textContent="Chưa nối được CAI để lưu. Bạn bấm Xuất file để giữ báo lỗi nhé.";});}
+ document.getElementById(\"bugSave\").onclick=function(){post("save");};
+ document.getElementById(\"bugSend\").onclick=function(){post("submit");};
+ document.getElementById(\"bugExport\").onclick=function(){if(!needAgree())return;
+  var blob=new Blob([JSON.stringify(build(desc.value,true),null,2)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="cai-bao-loi-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1000);msg.textContent="Đã xuất file báo lỗi. Bạn gửi file đó cho người hỗ trợ nhé.";};
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready);else ready();
+})();
+`;
+
 export function renderHtml() {
   return '<!doctype html><html lang="vi"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width,initial-scale=1"><title>CAI Monitor</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221024%22%20height%3D%221024%22%20viewBox%3D%2240%2040%20944%20944%22%20role%3D%22img%22%20aria-label%3D%22Logo%20CAI%3A%20chu%20C%20bao%20chu%20A%2C%20o%20cam%20la%20diem%20viec%22%3E%3Crect%20x%3D%2240%22%20y%3D%2240%22%20width%3D%22944%22%20height%3D%22944%22%20rx%3D%22210%22%20fill%3D%22%230b1220%22%2F%3E%3Cpath%20d%3D%22M753%20244%20A360%20360%200%201%200%20753%20780%22%20fill%3D%22none%22%20stroke%3D%22%23ebf2ff%22%20stroke-width%3D%22150%22%2F%3E%3Cpath%20fill-rule%3D%22evenodd%22%20fill%3D%22%2300c5ff%22%20d%3D%22M512%20330%20L694%20720%20H606%20L578%20648%20H446%20L418%20720%20H330%20Z%20M512%20500%20L548%20588%20H476%20Z%22%2F%3E%3Crect%20x%3D%22640%22%20y%3D%22350%22%20width%3D%2292%22%20height%3D%2292%22%20fill%3D%22%23ff7200%22%2F%3E%3C%2Fsvg%3E">'
@@ -561,7 +633,7 @@ export function renderHtml() {
     + '.green{background:#2ecc71}.yellow{background:#f1c40f}.red{background:#e74c3c}.gray{background:#888}'
     + '.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem}small{color:#aaa}'
     + 'a{color:#8ecbff}:focus-visible{outline:4px solid #f1c40f;outline-offset:2px}body{overflow-wrap:break-word}img{max-width:100%}</style></head>'
-    + '<body><main><h1>CAI Monitor</h1><p><a href="/bat-dau">Mở trang Bắt đầu của CAI</a></p>'
+    + '<body><script>' + BUG_REPORT_CLIENT_JS + '</script><main><h1>CAI Monitor</h1><p><a href="/bat-dau">Mở trang Bắt đầu của CAI</a></p>'
     + '<div class="card" id="main" role="status" aria-live="polite">Đang đo…</div><div class="grid" id="svc" aria-live="polite"></div>'
     + '<div class="card" id="tai-nguyen">' + RESOURCE_CARD_HTML + '</div>'
     + '<div class="card" id="viec-lich">' + workCardHtml(false) + '</div>'
@@ -626,7 +698,7 @@ export function renderStartHtml(platform = process.platform) {
     + '.advToggle{width:100%;text-align:left;font-weight:700;background:#eef3f0;border-color:#d8e2dc}.advToggle:hover{background:#e2efe8}@media(prefers-color-scheme:dark){.advToggle{background:#26322c;color:#e8efec;border-color:#33413b}}'
     + '@media(max-width:560px){.hero b{font-size:1.55rem}main{padding-top:1.4rem}}'
     + '#freePrompt{border:2px solid #8fb3a2!important;background:#f2f7f4!important;border-radius:16px;padding:.7rem .9rem;box-shadow:inset 0 1px 3px rgba(16,60,45,.08)}#freePrompt::placeholder{color:#4c6156;opacity:1}#freePrompt:focus{border-color:var(--accent)!important;background:#fff!important;outline:none;box-shadow:0 0 0 3px rgba(10,122,92,.25)}@media(prefers-color-scheme:dark){#freePrompt{background:#0f1713!important;border-color:#3d5c4d!important}#freePrompt::placeholder{color:#a7bdb1}#freePrompt:focus{background:#121d17!important}}html[data-theme=dark] #freePrompt{background:#0f1713!important;border-color:#3d5c4d!important}html[data-theme=dark] #freePrompt::placeholder{color:#a7bdb1}html[data-theme=light] #freePrompt{background:#f2f7f4!important;border-color:#8fb3a2!important}'
-    + '</style></head><body><main>'
+    + '</style></head><body><script>' + BUG_REPORT_CLIENT_JS + '</script><main>'
     + '<h1>CAI</h1>'
     + `<section class="card" id="bat-dau"><h2>${esc(consent.title)}</h2>` + consent.lines.map((l)=>`<p>${esc(l)}</p>`).join('')
     + '<button type="button" id="agree">Đồng ý</button><button type="button" id="viewOnly">Chỉ xem, không sửa</button><button type="button" id="revokeConsent">Bỏ quyền đã cho</button><p id="consentMsg" role="status">Đang xem quyền hiện tại của bạn…</p>'
@@ -955,6 +1027,7 @@ export const API_ROUTES = {
   '/api/service-catalog': ['GET', 'POST'],
   '/api/user-paid': ['GET', 'POST'],
   '/api/rsi': ['GET', 'POST'],
+  '/api/bug-report': ['POST'],
 };
 
 function sendApiError(res, code, reason, notice, allow = null) {
@@ -1796,6 +1869,32 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
           r = { ok: false, reason: 'ACTION_UNKNOWN', notice: 'CAI chưa rõ bạn muốn xem trước, sắp xếp hay hoàn tác.' };
         }
         res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r));
+      });
+      return;
+    }
+    if (req.url === '/api/bug-report') {
+      readBody(req, res, 32768, async (body) => {
+        const input = parseJsonObject(body);
+        if (!['save', 'submit'].includes(input.action)) {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, reason: 'ACTION_UNKNOWN', notice: 'CAI chưa rõ bạn muốn lưu hay gửi báo lỗi.' })); return;
+        }
+        if (input.previewed !== true || input.agreed !== true) {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, reason: 'CONSENT_REQUIRED', notice: 'Bạn xem trước rồi tick đồng ý giúp CAI nhé. Chưa có gì được lưu hay gửi.' })); return;
+        }
+        if (await isViewOnly()) { sendViewOnly(res); return; }
+        const m = await loadBugReport();
+        let appVersion = '';
+        try { appVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version || ''; } catch { /* giu trong */ }
+        const report = m.sanitizeBugReport(input, { appVersion });
+        report.delivery = input.action === 'submit' ? 'local-outbox' : 'local-saved';
+        const saved = m.saveBugReport(deskHome, report);
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, id: saved.id, report: { id: saved.id, ...report },
+          notice: input.action === 'submit'
+            ? 'Đã gửi báo lỗi vào hộp chờ trên máy này để bản test thu thập. CAI không tự gửi dữ liệu ra ngoài; muốn gửi ngay, bạn bấm Xuất file.'
+            : 'Đã lưu báo lỗi trên máy này. Chưa có gì được gửi đi đâu.' }));
       });
       return;
     }
