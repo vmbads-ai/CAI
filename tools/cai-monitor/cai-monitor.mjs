@@ -1199,6 +1199,28 @@ export function renderStartHtml(platform = process.platform) {
     + ".nowrapBtn{white-space:nowrap}\n"
     + "</style>\n"
     + "<script>(function(){var b=document.getElementById('storyAddBtn');if(b){b.title='Chọn tệp, dán liên kết hoặc dán nội dung truyện trước';b.setAttribute('aria-describedby','storyAddHint');}})();</script>\n"
+
++ "<style>/* WS1016 ma sat anh WS1015 */\n"
++ "#story-zone-cast.castSheet{display:none!important}\n"
++ "body.caiStoryOpened #story-zone-cast.castSheet.castOpen{display:block!important;bottom:9.5rem;max-height:min(60dvh,560px)}\n"
++ "#story-zone-resume.hasBook .emptyHint,#story-zone-resume.hasBook .resumeAddDup{display:none!important}\n"
++ "#storyLibrary .attachChip span{display:block!important;-webkit-line-clamp:unset!important;overflow:visible!important;overflow-wrap:anywhere;white-space:normal}\n"
++ "#storyLibrary .attachChip{overflow:visible;min-width:0}\n"
++ "#storyLibrary .storyProg{display:block;overflow:visible;overflow-wrap:anywhere;white-space:normal;line-height:1.4}\n"
++ "@media(max-width:700px){#storyLibrary{grid-template-columns:repeat(2,minmax(0,1fr))}}\n"
++ ".advToggle{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;height:auto;line-height:1.35}\n"
++ "</style>\n"
++ "<script>(function(){var $=function(id){return document.getElementById(id);};\n"
++ "function fix16(){var cz=$('story-zone-cast');var opened=!!window.__caiStoryOpened;document.body.classList.toggle('caiStoryOpened',opened);\n"
++ "if(cz&&(!opened||$('screen-doc-truyen')&&$('screen-doc-truyen').hidden)){cz.classList.remove('castOpen');cz.hidden=true;}\n"
++ "var rz=$('story-zone-resume'),lib=$('storyLibrary');if(rz&&lib){var hasBook=!!lib.querySelector('.attachChip:not(.storyAddingCard)')||!!$('storyResumeRecent');rz.classList.toggle('hasBook',hasBook);if(!hasBook&&!opened)rz.style.display='none';else if(hasBook)rz.style.display='';\n"
++ "var tg=$('storyAddToggle');if(tg)tg.style.display=hasBook?'':'none';rz.querySelectorAll('button').forEach(function(b){if(/^(\\+ )?Thêm truyện$/.test(b.textContent.trim())&&hasBook)b.classList.add('resumeAddDup');});}}\n"
++ "document.addEventListener('click',function(e){var ex=e.target.closest&&e.target.closest('#sfExpand');var cz=$('story-zone-cast');\n"
++ "if(ex&&cz){if(!window.__caiStoryOpened){cz.classList.remove('castOpen');cz.hidden=true;}else{cz.hidden=false;cz.classList.toggle('castOpen');}}\n"
++ "if(e.target.closest&&e.target.closest('#castSheetClose,#storyCloseBtn,#sfClose')&&cz){cz.classList.remove('castOpen');cz.hidden=true;}\n"
++ "setTimeout(function(){fix16();if(cz&&cz.classList.contains('castOpen'))cz.hidden=false;},0);},true);\n"
++ "fix16();new MutationObserver(function(){fix16();}).observe(document.body,{childList:true,subtree:true});setInterval(fix16,700);\n"
++ "})();</script>\n"
         + '</main></body></html>';
 }
 
