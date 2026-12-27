@@ -87,9 +87,9 @@ test('WS1007 sua nguoi noi luu ben, phan tich lai khong ghi de, can kiem tra kho
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('WS1008 shell tong the: Tong quan/Cong viec/Cong cu, Nang cao trong Cai dat, mobile Them', () => {
-  for (const anchor of ['Tổng quan', 'Công việc', 'Công cụ', 'Không gian làm việc', 'Cá nhân và hỗ trợ',
-    'homePrompt', 'homeRecent', 'workFilters', 'toolGrid', 'cai-advanced', 'moreSheet', 'navMachine',
+test('WS1008 shell tong the: Tro chuyen/Cong viec/Cong cu, Nang cao trong Cai dat, mobile Them (WS1014 bo Tong quan)', () => {
+  for (const anchor of ['Công việc', 'Công cụ', 'Không gian làm việc', 'Cá nhân và hỗ trợ',
+    'homeRecent', 'workFilters', 'toolGrid', 'cai-advanced', 'moreSheet', 'navMachine',
     'Chờ duyệt', 'Đã xong', 'Bị dừng', 'caiConfirmCard', 'caiStatusLabel',
     'không hiện phần trăm giả', 'Không hứa tăng tốc']) {
     assert.ok(monitor.includes(anchor), 'thieu neo WS1008: ' + anchor);
@@ -102,14 +102,14 @@ test('WS1007 thanh noi khong mac dinh: chi noi khi mo sach/phat, dong phien thi 
   assert.match(monitor, /__caiStoryFloatClosed=true/);
 });
 
-test('WS1008 ranh tay lien tuc: nut canh mic Tong quan+Tro chuyen, chen ngang, trang thai', () => {
-  for (const a of ['homeHands', 'homeMic', 'handsStatus', 'Đang nghe — bạn nói đi', 'chen ngang được', 'barge>=2', 'echoCancellation:true']) {
+test('WS1008 ranh tay lien tuc: trang thai o Tro chuyen, chen ngang (WS1014 bo nut Tong quan)', () => {
+  for (const a of ['handsStatus', 'Đang nghe — bạn nói đi', 'chen ngang được', 'barge>=2', 'echoCancellation:true']) {
     assert.ok(monitor.includes(a), 'thieu neo ranh tay: ' + a);
   }
 });
 
 test('WS1008 Edison/Sunny: mot loi, deep-link, ban nhap, Esc, bo nut bao loi noi', () => {
-  for (const a of ['bugFab', 'hashchange', 'cai-draft-home', 'cai-draft-chat', 'Escape', 'es.slice(0,3)']) {
+  for (const a of ['bugFab', 'hashchange', 'cai-draft-chat', 'Escape', 'es.slice(0,3)']) {
     assert.ok(monitor.includes(a), 'thieu neo refine: ' + a);
   }
 });

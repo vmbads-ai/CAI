@@ -31,7 +31,7 @@ test('WS1011 Cong cu bo Mau chung, co nut Dung, mo ta toi da 2 dong', () => {
 });
 test('WS1011 composer mic ranh tay Gui trong o nhap', () => {
   assert.match(html, /\.composerBtns button\{[^}]*width:48px;height:48px/);
-  assert.match(html, /#homeSend,#freeRun\{background:#0a7a5c!important/);
+  assert.match(html, /#freeRun\{background:#0a7a5c!important/); // WS1014 bo #homeSend
   assert.match(monitor, /composer\("freePrompt",\["attach","handsBtn","mic"\],"freeRun"\)/);
 });
 test('WS1011 accessibility focus giam chuyen dong phim Esc Space K', () => {
