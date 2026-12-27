@@ -1,5 +1,5 @@
 [Unit]
-Description=Check CAI catalog expiry daily (re-sign before 2027-01-07)
+Description=Check CAI catalog expiry daily (re-sign before 2027-02-07)
 
 [Timer]
 OnCalendar=daily

@@ -45,7 +45,7 @@ test('WS805 registry dong: 3 provider da kiem chung, frozen', () => {
   }).reason, 'PROVIDER_CONFIG_HOST_MISMATCH');
   // WS842: Alibaba Singapore TRIAL free quota, han 2027-03-24.
   assert.deepEqual({ ...PROVIDER_ENV_REGISTRY.ALIBABA_API_KEY },
-    { provider: 'alibaba', host: 'dashscope-intl.aliyuncs.com', cost_class: 'TRIAL', trial_expires_at: '2027-03-24T23:59:59+07:00' });
+    { provider: 'alibaba', host: 'dashscope-intl.aliyuncs.com', cost_class: 'TRIAL', trial_expires_at: '2027-03-24T23:59:59+07:00', models: ['qwen3.8-flash', 'qwen3.8-max'] });
   const aliCfg = { provider: { alibaba: { options: { baseURL: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', apiKey: envRef('ALIBABA_API_KEY') } } } };
   assert.equal(validateProviderEnvRegistry({
     envNames: ['ALIBABA_API_KEY'], models: ['alibaba/qwen3.8-flash'], costClass: 'TRIAL',
@@ -64,6 +64,18 @@ test('WS805 registry dong: 3 provider da kiem chung, frozen', () => {
     envNames: ['ALIBABA_API_KEY'], models: ['alibaba/qwen3.8-flash'], costClass: 'TRIAL',
     config: aliCfg, nowMs: Date.parse('2027-03-25T00:00:00+07:00'),
   }).reason, 'TRIAL_EXPIRED');
+  // WS1021: quota free qwen3.7-plus/qwen3.7-max da bi go tu
+  // 2026-12-23 -> DENY truoc spawn; qwen3.8-max con trong allowlist.
+  for (const m of ['alibaba/qwen3.7-plus', 'alibaba/qwen3.7-max']) {
+    assert.equal(validateProviderEnvRegistry({
+      envNames: ['ALIBABA_API_KEY'], models: [m], costClass: 'TRIAL',
+      config: aliCfg, nowMs: Date.parse('2026-12-28T00:00:00+07:00'),
+    }).reason, 'PROVIDER_ENV_MODEL_NOT_ALLOWED', m);
+  }
+  assert.equal(validateProviderEnvRegistry({
+    envNames: ['ALIBABA_API_KEY'], models: ['alibaba/qwen3.8-max'], costClass: 'TRIAL',
+    config: aliCfg, nowMs: Date.parse('2026-12-28T00:00:00+07:00'),
+  }).ok, true);
   // WS845: NVIDIA NIM TRIAL, han noi bo 2027-03-24.
   assert.deepEqual({ ...PROVIDER_ENV_REGISTRY.NVIDIA_API_KEY },
     { provider: 'nvidia', host: 'integrate.api.nvidia.com', cost_class: 'TRIAL', trial_expires_at: '2027-03-24T23:59:59+07:00' });

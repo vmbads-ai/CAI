@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiem han catalog ky (han hien tai 2027-01-10). Chi doc, khong ky lai:
+// Kiem han catalog ky (han hien tai 2027-02-10, WS1021 ky lai 45 ngay). Chi doc, khong ky lai:
 // khoa rieng nam ngoai repo tren may quan tri. Qua han: client giu ban
 // tot cuoi, khong tu bat muc moi; script nay de lich nhac ky lai truoc han.
 const url = process.env.CAI_CATALOG_URL
