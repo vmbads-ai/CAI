@@ -72,11 +72,11 @@ test('WS745 final manifest: 51 paths excl. self (3 registration + 10 tests + 38 
   // WS967A: pin chi khoa tren repo du lich su; clone squash/public (thieu afea4ce) bo qua assert pin.
   if (spawnSync('git', ['cat-file', '-e', 'afea4ce945186d2b4b8277bf62610383dce27bbc^{commit}'], { cwd: ROOT }).status === 0) assert.equal(trackedNow, pin745, 'ws732 tracked pin must describe HEAD (WS785 migration; was 1089 -> 1141 projection)');
   // Anchors (current hashes after WS744 registration edits are included).
-  assert.ok(sha(path.join(ROOT, 'package.json')).startsWith('a44dcae092560a7d507633446cc370b5dda6964960bf71543511a1584be84010'));
+  assert.ok(sha(path.join(ROOT, 'package.json')).startsWith('b65307ed2e2c305e353a07a41dbae15f63fd94ae3e317aa37dd59c0ce45d901f'));
   // WS748: ws600 anchor moved (4fb30376c003).
   assert.ok(sha(path.join(PC, 'tests/ws600-owner-initial-commit-decision.test.mjs')).startsWith('a727e6081219093fb4c6e2286ded398bbd8b74e129ba8c9b9fcb8bbe25559db6'));
   // WORK872: ws744 anchor moved (656af2e434f5; exact-set now 15 known mods).
-  assert.ok(sha(path.join(PC, 'tests/ws744-commit-readiness.test.mjs')).startsWith('fee5fd9140264a7e27845fdcc4fbd64e35f2973f3486e6757bc5a2345ace50d4'));
+  assert.ok(sha(path.join(PC, 'tests/ws744-commit-readiness.test.mjs')).startsWith('5e3a5b82d4419fce448c1ea32af0e636de87d020fdad9eb1e00b4c522771a19f'));
 });
 
 test('WS745 state-pin closure: the one content pin to move is ws732 tracked-count 1089 -> 1141', () => {
