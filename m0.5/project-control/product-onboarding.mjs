@@ -82,10 +82,8 @@ export function consentScreen(mode = 'simple') {
     mode: 'simple', oneTime: true,
     title: 'Cho phép CAI làm việc giúp bạn?',
     lines: [
-      'CAI được làm việc trong thư mục CAI và Việc của tôi.',
-      'CAI dùng bộ não AI miễn phí mặc định, không tự trừ tiền.',
-      'CAI không tự đọc thư mục cá nhân ngoài phạm vi, không đụng mật khẩu/chìa khóa.',
-      'Chỉ hỏi riêng khi việc vượt phạm vi, có thể mất dữ liệu, tốn tiền hoặc lộ riêng tư.',
+      'CAI chỉ làm trong thư mục CAI và Việc của tôi, dùng AI miễn phí, không tự trừ tiền, không đụng mật khẩu/chìa khóa.',
+      'Việc vượt phạm vi, có thể mất dữ liệu, tốn tiền hoặc lộ riêng tư thì CAI hỏi bạn trước.',
     ],
     buttons: ['Đồng ý', 'Chỉ xem, không sửa'],
     revocableIn: 'nút Bỏ quyền đã cho ở mục cấp quyền',
