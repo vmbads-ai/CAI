@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const monitor = readFileSync(new URL("../../../tools/cai-monitor/cai-monitor.mjs", import.meta.url), "utf8");
+test("WS991 bo cuc khoa hoc: nhom menu, uu tien nguoi moi, bo hop Cong cu khac", () => {
+  assert.match(monitor, /navGroup/);
+  assert.match(monitor, /Dùng hằng ngày/);
+  assert.match(monitor, /Máy của bạn/);
+  assert.match(monitor, /navSpacer/);
+  assert.match(monitor, /screenOrder/);
+  assert.match(monitor, /"viec-cua-toi":\["viec-lich","viec-do","lich-su"\]/);
+  assert.match(monitor, /"may-cua-toi":\["may-cua-toi","tai-nguyen"\]/);
+  assert.match(monitor, /"tro-giup":\["tro-giup","ho-tro","bi-ket"\]/);
+  assert.match(monitor, /if\(id==="bi-ket"\)return"tro-giup"/);
+  assert.match(monitor, /groupHead/);
+  assert.match(monitor, /Quyền của bạn/);
+  assert.match(monitor, /h\.hidden=true/);
+  assert.match(monitor, /class="toolChips"/);
+  assert.match(monitor, /data-tool="repair"/);
+  assert.match(monitor, /data-tool="web"/);
+  assert.doesNotMatch(monitor, /modeMore|Công cụ khác/);
+  assert.match(monitor, /nang-cao/); assert.match(monitor, /Dịch vụ AI và khóa kết nối/);
+});

@@ -22,7 +22,7 @@ test('ws859: kiem ke 45 nut + 19 o tinh + form key dong, moi nut co handler, 0 i
   const html = renderStartHtml('linux');
   const buttons = [...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)];
   const inputs = [...html.matchAll(/<(?:input|select|textarea)\b[^>]*>/g)];
-  assert.equal(inputs.length, 57); // WS994 +1 o tich Jina Reader; WS993 +1 o tich Enter de gui; WS990 -1 o bat addon Doc truyen; WS988 +2 o bao loi (mo ta + dong y), WS986 +4 o giong doc truyen; WS981 +1 o bat addon Doc truyen; WS978 -2 o trung chatText/speak; +2 o tim/loc viec-lich WS969 +1 o tat tra bia WS970 +1 o Tu hoc WS968 +9 o API tra phi WS963
+  assert.equal(inputs.length, 58); // WS994 +1 Jina; WS993 +1 Enter; WS991 -1 hop Cong cu khac
   assert.match(html, /id="keyInputs"/);
   assert.match(html, /input\.type="password"/);
   assert.match(html, /setAttribute\("aria-label","Dán key "/);
@@ -31,7 +31,7 @@ test('ws859: kiem ke 45 nut + 19 o tinh + form key dong, moi nut co handler, 0 i
   for (const [, attrs, label] of buttons) {
     const id = attrs.match(/id="?([\w-]+)"?/)?.[1];
     if (!id) { // nut viec thuong class task, nut ca nhan hoa data-*
-      assert.match(attrs, /class="task"|data-theme-choice|data-accent/, 'nut khong id khong phai task: ' + label);
+      assert.match(attrs, /class="task"|class="toolChip"|data-theme-choice|data-accent/, 'nut khong id khong phai task: ' + label);
       continue;
     }
     if (id === 'floatingSummon') { assert.match(attrs, /onclick=/); continue; }

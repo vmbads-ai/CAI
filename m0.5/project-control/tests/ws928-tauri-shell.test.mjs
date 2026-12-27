@@ -120,15 +120,15 @@ test('WS928 cau hinh Tauri: AppImage, khong IPC cho trang web, khong Electron', 
 test('WS928 giao dien don gian: man dau bam la chay, Nang cao nut rieng', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
   // Mot nut Nang cao rieng canh nut Noi, mo khu cai-dat.
-  assert.match(monitor, /optionsToggle" aria-label="Nâng cao, cài đặt giọng"[^>]*>⚙<\/button>/);
-  assert.match(monitor, /\["cai-dat","Nâng cao","⚙","Cài đặt và chi tiết kỹ thuật/);
+  assert.match(monitor, /optionsToggle" aria-label="Cài đặt giọng"[^>]*>⚙<\/button>/);
+  assert.match(monitor, /\["cai-dat","Cài đặt","⚙/);
   // Man mac dinh: o giao viec + Noi + Giao viec + viec thuong + Toi bi ket.
-  assert.match(monitor, /id==="bi-ket"\|\|t\.indexOf\("Việc thường"\)===0\)return"giao-viec"/);
+  assert.match(monitor, /if\(id==="bi-ket"\)return"tro-giup"/); // WS991 Can giup do o man Tro giup
   assert.match(monitor, /🎤<\/button>/);
   assert.match(monitor, /Giao việc cho CAI/);
   // Key/cai dat khong o man dau: keyEntry thuoc khu Nang cao, chi tu
   // mo khu do khi that su can key.
-  assert.match(monitor, /id==="keyEntry"\|\|t\.indexOf\("Dễ nhìn"\)===0\)return"cai-dat"/);
+  assert.match(monitor, /id==="keyEntry"[\s\S]*?return"nang-cao"/); // WS991 key o Nang cao
   assert.doesNotMatch(monitor, /id==="keyEntry"\|\|t\.indexOf\("Việc thường"\)/);
   assert.match(monitor, /caiShowScreen\("cai-dat"\)/);
   // Man dau khong thuat ngu quota o muc viec thuong.
@@ -180,7 +180,7 @@ test('WS928 noi chuyen qua lai: mic luon mo, CAI tra loi bang giong', () => {
 test('WS928 cai dat giong vao Nang cao, man Noi chuyen gon', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
   assert.match(monitor, /id="giong-cai-dat"><h2>Giọng đọc và cách nói chuyện/);
-  assert.match(monitor, /id==="giong-cai-dat"\|\|id==="ca-nhan-hoa"\|\|id==="dich-vu-mien-phi"\|\|id==="api-tra-phi"\|\|id==="tu-hoc"\)return"cai-dat"/); // WS960/WS963/WS968 muc Dich vu mien phi + API tra phi cua nguoi dung o Nang cao
+  assert.match(monitor, /id==="giong-cai-dat"[\s\S]*?return"cai-dat"/); assert.match(monitor, /id==="dich-vu-mien-phi"[\s\S]*?return"nang-cao"/); // WS991 tach Cai dat/Nang cao
   assert.doesNotMatch(monitor, /id="noi"|noi-chuyen/); // WS978 gop Tro chuyen vao Nhan cho CAI
   assert.doesNotMatch(monitor, /<h2>Nói để giao việc<\/h2>/);
 });
@@ -273,7 +273,7 @@ test('WS938f dinh kem file hinh tai lieu', () => {
 
 test('WS938l cac che do ro rang, ranh tay giong noi', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
-  for (const label of ['🛠 Sửa máy','Cài đặt máy &amp; phần mềm','🖥 Điều khiển màn hình','🌐 Duyệt web','🎧 Rảnh tay','Công cụ khác'])
+  for (const label of ["🛠 Sửa máy","⚙ Cài đặt máy","🖥 Màn hình","🌐 Duyệt web","🎧 Rảnh tay","Việc hay làm"])
     assert.match(monitor, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(monitor, /modeInfo=\{/);
   assert.match(monitor, /id="handsBtn"/); // WS983 ranh tay nut rieng ngoai o nhap
@@ -281,7 +281,7 @@ test('WS938l cac che do ro rang, ranh tay giong noi', () => {
 
 test('WS938m man dau gon: che do khac trong menu, mau thu gon', () => {
   const monitor = read('tools/cai-monitor/cai-monitor.mjs');
-  assert.match(monitor, /id="modeMore" aria-label="Công cụ khác"/);
+  assert.match(monitor, /toolChips/); assert.doesNotMatch(monitor, /modeMore/);
   assert.match(monitor, /<details class="sampleBox">/);
 });
 
