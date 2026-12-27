@@ -12,8 +12,8 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-27 11:35 +07 (Asia/Ho_Chi_Minh)
-- Master: `f1aaa06c6` (Merge pull request #183 kho riêng tư, WS975 gom)
+- Ảnh chụp lúc: 2026-12-27 11:40 +07 (Asia/Ho_Chi_Minh)
+- Master: `ea1c47a46` (Merge pull request #185 kho riêng tư, WS976 handoff sau WS975 PR183-184)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
   - `cai/ws973-logo-sunny 97a27be18`
   - `cai/ws972-handoff 088654083`
