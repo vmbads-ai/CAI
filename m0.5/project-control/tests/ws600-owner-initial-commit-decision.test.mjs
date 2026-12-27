@@ -1116,6 +1116,9 @@ function expectedManifest() {
   files.delete('m0.5/project-control/product-service-catalog.mjs');
   files.delete('m0.5/project-control/tests/ws960-service-catalog.test.mjs');
   files.delete('m0.5/project-control/tests/ws961-beta-p1.test.mjs');
+  files.delete('docs/WS963-EVIDENCE.md');
+  files.delete('m0.5/project-control/product-user-paid-api.mjs');
+  files.delete('m0.5/project-control/tests/ws963-user-paid-api.test.mjs');
   files.delete('docs/user/BETA-KIN-2-NGUOI.md');
   files.delete('m0.5/project-control/tests/ws869-beta-p0-two-testers.test.mjs');
   files.delete('m0.5/project-control/tests/ws868-clean-vm-current-head.test.mjs');

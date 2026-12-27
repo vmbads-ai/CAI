@@ -60,8 +60,8 @@ Nói thật để bạn không kỳ vọng quá:
   miễn phí có mạng và dùng hằng ngày dài hạn — đang bổ sung dần.
 - **Không mạnh hơn model nền**: CAI điều phối và kiểm chứng, chất lượng câu
   trả lời vẫn phụ thuộc model miễn phí đang dùng; hết lượt miễn phí thì phải
-  chờ lượt hồi phục. Phần cho bạn tự gắn API trả phí của chính bạn đang
-  được làm (xem mục dưới), chưa phải đường mặc định.
+  chờ lượt hồi phục. Bạn có thể tự gắn API trả phí của chính bạn (xem mục
+  dưới), nhưng đó không phải đường mặc định.
 - **Không thay bạn quyết việc quan trọng**: tiền bạc, pháp lý, bí mật, danh
   tính — CAI dừng lại hỏi bạn, không tự quyết.
 
@@ -96,11 +96,12 @@ bản dùng chính thức.
 - Nếu bạn tự nhập key riêng (không bắt buộc), key cất riêng trên máy bạn,
   không nằm trong nhật ký hay báo lỗi. Đừng đưa key vào báo lỗi hay biểu mẫu
   góp ý.
-- **API trả phí của chính bạn (đang làm, sắp có):** ai muốn dùng dịch vụ trả
-  phí của mình sẽ tự gắn key trong **⚙ Nâng cao**, tắt mặc định, tự chịu chi
-  phí, có trần chi phí và cảnh báo rõ trước khi bật; tuyến miễn phí vẫn đi
-  trước trừ khi bạn tự chọn ưu tiên trả phí. CAI không tự chuyển sang trả
-  phí khi bạn chưa bật.
+- **Bạn có thể gắn API trả phí của chính bạn** trong ⚙ Nâng cao → "API trả
+  phí của bạn" (không bắt buộc, tắt mặc định). Dịch vụ đó tính tiền vào tài
+  khoản của bạn; bạn tự đặt trần chi phí mỗi tháng, CAI ước tính từng lượt
+  và dừng khi chạm trần. Mặc định CAI vẫn dùng dịch vụ miễn phí trước, chỉ
+  dùng API trả phí khi bạn đã bật, và không bao giờ tự chuyển sang trả phí
+  khi bạn chưa bật. Xóa key trong cùng mục là tắt hẳn.
 
 ## Trạng thái hiện tại: beta kín
 
@@ -165,9 +166,9 @@ key, mật khẩu hay dữ liệu cá nhân. Cách báo lỗi bảo mật xem
 
 ## Giấy phép
 
-CAI dùng giấy phép **PolyForm Noncommercial 1.0.0**: được dùng cho mục đích
-phi thương mại theo điều khoản giấy phép. Dùng cho kinh doanh/thương mại phải
-xin phép chủ dự án bằng văn bản trước. Chi tiết trong [`LICENSE`](LICENSE),
+CAI dùng giấy phép **PolyForm Noncommercial License 1.0.0**: được dùng cho
+mục đích phi thương mại theo điều khoản giấy phép. Kinh doanh phải xin phép Ethan
+bằng văn bản trước. Chi tiết trong [`LICENSE`](LICENSE),
 [`NOTICE`](NOTICE) và [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 Muốn đóng góp code xem [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
