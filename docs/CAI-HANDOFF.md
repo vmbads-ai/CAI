@@ -12,11 +12,12 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-27 09:50 +07 (Asia/Ho_Chi_Minh)
-- Master: `67891fdbe` (Merge pull request #172 from vmbads-ai/cai/ws970-doc-sach-avatar-bia)
+- Ảnh chụp lúc: 2026-12-27 09:56 +07 (Asia/Ho_Chi_Minh)
+- Master: `ea3befc7a` (Merge pull request #173 from vmbads-ai/cai/ws969-dashboard)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
+  - `cai/ws969-dashboard bf1d0144c`
+  - `cai/ws970-handoff 55dee5c8b`
   - `cai/ws970-doc-sach-avatar-bia 5e36b216d`
-  - `cai/ws969-dashboard 57ef2024c`
   - `cai/ws967-handoff 23dd1479e`
   - `cai/ws967-integrity2 31cea4129`
   - `cai/ws968-rsi-learning 76f91b69b`
@@ -26,7 +27,6 @@
   - `cai/ws967b-sandbox-lock 86b0c6805`
   - `cai/ws966-p0-gaps 97872aaff`
   - `cai/ws967c-catalog 0230328b2`
-  - `cai/ws966-integrity 629e28cee`
 <!-- CAI-HANDOFF-DYNAMIC:END -->
 
 ## 1. CAI là gì, phạm vi bản hiện tại
