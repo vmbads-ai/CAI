@@ -12,9 +12,10 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-28 02:08 +07 (Asia/Ho_Chi_Minh)
-- Master: `618369e6` (Merge pull request #8 from vmbads-ai/cai/ws1016-ma-sat)
+- Ảnh chụp lúc: 2026-12-28 03:06 +07 (Asia/Ho_Chi_Minh)
+- Master: `32460816` (Merge pull request #9 from vmbads-ai/cai/ws1017-fix-16-test)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
+  - `cai/ws1017-fix-16-test abc71bcc`
   - `cai/ws1016-ma-sat 2c40ed33`
   - `cai/ws1015b-nghe-tiep-gon cd7e3bf0`
   - `cai/ws1015-tu-cuon-truyen 796c5de3`
