@@ -164,7 +164,7 @@ export function freezeBeta(root, outDir, { supersedes = '', pr = null, ciRun = n
     excluded_private_files: excluded,
     shareable_scan: 'WS1020: 0 private-path/email-ca-nhan/secret-that trong phan chia se (canary gia da phan loai)',
     artifact, artifact_sha256: sha256(artBuf), artifact_bytes: artBuf.length,
-    ci: pr || ciRun ? { pr, run: ciRun, note: 'CI xanh Node 18/26 tren head PR truoc merge; commit dong bang la merge commit' } : null,
+    ci: pr || ciRun ? { pr, run: ciRun, note: 'kiem thay the tren may Ethan (test dich + neo xanh truoc merge); Actions het han muc nen khong tuyen bo CI xanh; commit dong bang la merge commit' } : null,
     supersedes: supersedes ? `${supersedes} (khong moi goi cu)` : null,
     distro_scope: 'Debian 13, Ubuntu 24.04.5 LTS, Fedora 45, Arch snapshot; may yeu 1CPU/1GB dat; Windows 11 evaluation VM dat muc do duoc; ngoai ma tran best-effort',
     license: 'PolyForm Noncommercial 1.0.0 (LICENSE + NOTICE + THIRD-PARTY-NOTICES.md kem goi)',
