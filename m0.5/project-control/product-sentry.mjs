@@ -1,6 +1,9 @@
 // WS994: tu bat loi + gui Sentry cho ban beta, opt-in, danh sach trang.
-// Mac dinh TAT. Chi gui khi nguoi dung bat ro rang trong Cai dat/Nang cao
-// va da dan DSN vao cau hinh local tren may (khong nam trong repo/ban phat).
+// Mac dinh TAT (opt-in). DSN la khoa gui loi cong khai cua project Sentry
+// (khong phai khoa bi mat): ban beta mang san DSN mac dinh trong
+// sentry-default.json de moi nguoi dung chi can tick dong y, khong phai dan
+// ma. DSN dan rieng tren may (neu co) ghi de DSN mac dinh. Chong spam:
+// gioi han phia may + spike protection/quota phia Sentry, DSN xoay duoc.
 // Chi gui: loai loi, cau loi da loc, ten file + dong loi, phien ban CAI,
 // he dieu hanh, man hinh/tab. Khong bao gio gui noi dung chat/prompt, noi
 // dung file, key/token/mat khau, email, IP, duong dan nha, URL kem tham so.
@@ -37,15 +40,35 @@ export function parseDsn(dsn) {
   };
 }
 
-export function loadSentryConfig(home) {
+// DSN mac dinh cua ban beta: bien moi truong luc dong goi ghi de file
+// sentry-default.json canh module nay. Rong = chua gan, khong gui di dau.
+export function defaultSentryDsn(env = process.env) {
+  const fromEnv = typeof env?.CAI_SENTRY_DSN === 'string' ? env.CAI_SENTRY_DSN.trim() : '';
+  if (fromEnv) { try { parseDsn(fromEnv); return fromEnv; } catch { return ''; } }
+  try {
+    const raw = JSON.parse(fs.readFileSync(new URL('./sentry-default.json', import.meta.url), 'utf8'));
+    const dsn = typeof raw?.dsn === 'string' ? raw.dsn.trim() : '';
+    if (dsn) parseDsn(dsn);
+    return dsn;
+  } catch { return ''; }
+}
+
+function loadLocalSentryConfig(home) {
   try {
     const raw = JSON.parse(fs.readFileSync(sentryConfigFile(home), 'utf8'));
     return { enabled: raw?.enabled === true, dsn: typeof raw?.dsn === 'string' ? raw.dsn : '' };
   } catch { return { enabled: false, dsn: '' }; }
 }
 
+export function loadSentryConfig(home, env = process.env) {
+  const local = loadLocalSentryConfig(home);
+  if (local.dsn) return { ...local, dsnSource: 'local' };
+  const dsn = defaultSentryDsn(env);
+  return { enabled: local.enabled, dsn, dsnSource: dsn ? 'beta' : 'none' };
+}
+
 export function saveSentryConfig(home, { enabled, dsn } = {}) {
-  const current = loadSentryConfig(home);
+  const current = loadLocalSentryConfig(home); // khong chep DSN mac dinh vao file local
   const next = {
     enabled: enabled === true,
     dsn: typeof dsn === 'string' && dsn.trim() ? dsn.trim() : current.dsn,
@@ -60,19 +83,22 @@ export function saveSentryConfig(home, { enabled, dsn } = {}) {
   return next;
 }
 
-export function sentryStatus(home) {
-  const cfg = loadSentryConfig(home);
+export function sentryStatus(home, env = process.env) {
+  const cfg = loadSentryConfig(home, env);
   const hasDsn = Boolean(cfg.dsn);
   return {
     ok: true,
     enabled: cfg.enabled,
     hasDsn,
+    dsnSource: cfg.dsnSource,
     ready: cfg.enabled && hasDsn,
     notice: !hasDsn
       ? 'Chưa có mã kết nối Sentry trên máy này. CAI vẫn bắt lỗi tại chỗ cho nút Báo lỗi, chưa gửi đi đâu.'
       : cfg.enabled
         ? 'Đang bật: lỗi đã lọc sẽ tự gửi tới Sentry để sửa nhanh hơn. Tắt bất cứ lúc nào.'
-        : 'Đang tắt: CAI chỉ bắt lỗi tại chỗ cho nút Báo lỗi, không gửi ra ngoài.',
+        : cfg.dsnSource === 'beta'
+          ? 'Bản beta đã có mã kết nối sẵn, bạn không cần dán mã. Đang tắt: tick ô trên rồi Lưu mới gửi lỗi đã lọc.'
+          : 'Đang tắt: CAI chỉ bắt lỗi tại chỗ cho nút Báo lỗi, không gửi ra ngoài.',
   };
 }
 
@@ -108,10 +134,25 @@ export function buildSentryEvent(err, { release = 'cai-beta', os = process.platf
   };
 }
 
+// Chong spam/dot quota phia may: cung mot loi toi da 1 lan/60 giay,
+// tong toi da 30 loi/gio cho moi tien trinh. Sentry con spike protection.
+const sentryGuard = { stamps: [], lastByKey: new Map() };
+export function resetSentryGuardForTest() { sentryGuard.stamps = []; sentryGuard.lastByKey.clear(); }
+function sentryRateLimited(err, now = Date.now()) {
+  sentryGuard.stamps = sentryGuard.stamps.filter((t) => now - t < 3600000);
+  const key = `${cap(err?.name, 80)}|${scrubSentryText(err?.message || err, 200)}`;
+  if (now - (sentryGuard.lastByKey.get(key) ?? 0) < 60000) return true;
+  if (sentryGuard.stamps.length >= 30) return true;
+  sentryGuard.lastByKey.set(key, now);
+  sentryGuard.stamps.push(now);
+  return false;
+}
+
 // Tra {sent:false, reason} va KHONG goi mang khi tat/chua co DSN.
 export async function reportToSentry(err, config = {}, fetchImpl = globalThis.fetch) {
   if (config.enabled !== true) return { sent: false, reason: 'opt-in-off' };
   if (!config.dsn) return { sent: false, reason: 'no-dsn' };
+  if (config.skipRateLimit !== true && sentryRateLimited(err)) return { sent: false, reason: 'rate-limited' };
   let endpoint; let publicKey;
   try { ({ endpoint, publicKey } = parseDsn(config.dsn)); }
   catch { return { sent: false, reason: 'bad-dsn' }; }

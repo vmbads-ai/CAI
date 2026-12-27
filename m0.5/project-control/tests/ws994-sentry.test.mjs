@@ -21,8 +21,8 @@ test('ws994 DSN chi nhan may chu Sentry that', () => {
 
 test('ws994 cau hinh local: mac dinh tat, luu DSN quyen 600, trang thai khong lo DSN', () => {
   const home = tmpHome();
-  assert.deepEqual(loadSentryConfig(home), { enabled: false, dsn: '' });
-  assert.equal(sentryStatus(home).ready, false);
+  assert.deepEqual(loadSentryConfig(home, {}), { enabled: false, dsn: '', dsnSource: 'none' });
+  assert.equal(sentryStatus(home, {}).ready, false);
   saveSentryConfig(home, { enabled: true, dsn: DSN });
   const file = path.join(home, '.local', 'share', 'cai', 'sentry.json');
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
