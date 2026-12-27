@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  parseDsn, loadSentryConfig, saveSentryConfig, sentryStatus,
+  parseDsn, loadSentryConfig, saveSentryConfig, sentryStatus, defaultSentryDsn,
   buildSentryEvent, reportToSentry, reportBugReportToSentry, reportCapturedError,
 } from '../product-sentry.mjs';
 
@@ -21,7 +21,8 @@ test('ws994 DSN chi nhan may chu Sentry that', () => {
 
 test('ws994 cau hinh local: mac dinh tat, luu DSN quyen 600, trang thai khong lo DSN', () => {
   const home = tmpHome();
-  assert.deepEqual(loadSentryConfig(home, {}), { enabled: false, dsn: '', dsnSource: 'none' });
+  const betaDsn = defaultSentryDsn({}); // ban beta co the da gan DSN mac dinh
+  assert.deepEqual(loadSentryConfig(home, {}), { enabled: false, dsn: betaDsn, dsnSource: betaDsn ? 'beta' : 'none' });
   assert.equal(sentryStatus(home, {}).ready, false);
   saveSentryConfig(home, { enabled: true, dsn: DSN });
   const file = path.join(home, '.local', 'share', 'cai', 'sentry.json');

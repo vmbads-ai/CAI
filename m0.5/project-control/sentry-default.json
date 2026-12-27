@@ -1,4 +1,4 @@
 {
-  "dsn": "",
-  "_note": "DSN Sentry mac dinh cua ban beta CAI (khoa gui loi cong khai, khong phai khoa bi mat). Ethan dan mot lan bang scripts/cai-sentry-set-beta-dsn.mjs; moi nguoi dung beta chi can tick dong y gui loi da loc, khong phai dan ma. Rong = chua gan."
+  "dsn": "https://033f627481443604cb10b325a4f036b6@o4512672117555200.ingest.us.sentry.io/4512672120897537",
+  "_note": "DSN Sentry mac dinh cua ban beta CAI (khoa gui loi cong khai, khong phai khoa bi mat). Moi nguoi dung beta chi can tick dong y gui loi da loc, khong phai dan ma."
 }
