@@ -62,13 +62,13 @@ test.skip('WS743A reconciliation: pending = 43 paths (3 registration + 8 tests +
 });
 
 test.skip('WS743A group anchors: SHA256 spot-pins for each group root file [WS959: report/evidence da loai khoi cay hien tai, con trong lich su Git]', () => {
-  assert.ok(sha(path.join(ROOT, 'package.json')).startsWith('a0e1fdb4a02cdae63621a2e48aa9167f5dee55db54f4fead4434267647c8b295'));
+  assert.ok(sha(path.join(ROOT, 'package.json')).startsWith('8843453f22bae3f6d4d242c46dab4d5f039b1eb23f51b45b2669a881c4c23367'));
   // WS748: ws600 anchor moved (4fb30376c003).
   assert.ok(sha(path.join(PC, 'tests/ws600-owner-initial-commit-decision.test.mjs')).startsWith('a727e6081219093fb4c6e2286ded398bbd8b74e129ba8c9b9fcb8bbe25559db6'));
   // WORK872: ws736 anchor moved (AGENTS.md exclusion; a60c29520447).
   assert.ok(sha(path.join(PC, 'tests/ws736-core-runtime-audit.test.mjs')).startsWith('c84ecb579d6c5b805d2603570cacbad4466ef84b1c43f6929974b1bb06d95ac6'));
   // WORK872: ws743 anchor moved (18942fe64cb1).
-  assert.ok(sha(path.join(PC, 'tests/ws743-commit-review.test.mjs')).startsWith('79017f14ad1b4098f37d5498742f53c7e6aece1253cf9cffad1ca358fe637d30'));
+  assert.ok(sha(path.join(PC, 'tests/ws743-commit-review.test.mjs')).startsWith('c673d0124bf701750fc2cd5a0ea067c83fe6394f5cfd2fcad12e8a76e9ab5c09'));
   // WORK872: ws736 anchor moved (AGENTS.md exclusion; a60c29520447).
   // WORK872: ws743 anchor moved (18942fe64cb1).
   assert.ok(sha(path.join(ROOT, 'reports/CAI-WORK-742-FINAL-REPORT.md')).startsWith('4ed01e796ccb'));

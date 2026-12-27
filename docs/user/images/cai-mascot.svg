@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" role="img" aria-label="Linh vật CAI">
+  <line x1="50" y1="24" x2="50" y2="13" stroke="#0a7a5c" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="50" cy="9" r="5" fill="#ffc24b"/>
+  <ellipse cx="50" cy="58" rx="34" ry="30" fill="#0a7a5c"/>
+  <ellipse cx="50" cy="63" rx="24" ry="20" fill="#f4fff9"/>
+  <circle cx="41" cy="54" r="4.5" fill="#06231c"/>
+  <circle cx="59" cy="54" r="4.5" fill="#06231c"/>
+  <path d="M42 66 Q50 73 58 66" stroke="#06231c" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <circle cx="33" cy="63" r="4" fill="#ffc24b" opacity=".85"/>
+  <circle cx="67" cy="63" r="4" fill="#ffc24b" opacity=".85"/>
+  <path d="M80 62 Q92 54 90 42" stroke="#0a7a5c" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M20 62 Q10 70 14 80" stroke="#0a7a5c" stroke-width="7" fill="none" stroke-linecap="round"/>
+</svg>

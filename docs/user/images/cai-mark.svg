@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Biểu tượng CAI: vòng mở C ôm lõi A, điểm vàng là điểm kiểm chứng">
+  <path d="M741 306 A308 308 0 1 0 741 718" fill="none" stroke="#0a7a5c" stroke-width="118" stroke-linecap="round"/>
+  <path d="M432 664 L512 382 L592 664" fill="none" stroke="#06231c" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M466 578 H558" stroke="#06231c" stroke-width="46" stroke-linecap="round"/>
+  <circle cx="822" cy="512" r="50" fill="#e8a020"/>
+</svg>

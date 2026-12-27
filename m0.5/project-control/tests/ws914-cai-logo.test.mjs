@@ -18,7 +18,7 @@ test('WS914 logo SVG vector sach, co aria-label va mau thuong hieu', () => {
   assert.match(svg, /viewBox="0 0 1024 1024"/);
   assert.match(svg, /aria-label="Logo CAI/);
   assert.match(svg, /#2ee6a8/i);
-  assert.match(svg, /#ffb84d/i);
+  assert.match(svg, /#ffc24b/i);
   assert.ok(!/<script|href=/.test(svg), 'SVG logo khong script/link ngoai');
 });
 
