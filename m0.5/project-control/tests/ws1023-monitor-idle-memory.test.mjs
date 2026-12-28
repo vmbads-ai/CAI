@@ -12,12 +12,12 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('WS1023 moi duong mo monitor deu --jitless', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.match(pkg.scripts['cai:start'], /^node --jitless tools\/cai-monitor\/cai-monitor-boot\.mjs$/);
-  assert.match(read('Dockerfile'), /CMD \["node", "--jitless", "tools\/cai-monitor\/cai-monitor-boot\.mjs"\]/);
-  assert.match(read('m0.5/project-control/product-unified-app.mjs'), /nodeMajor >= 26 \? \['--jitless', boot\] : \[boot\]/);
-  assert.match(read('tools/cai-app/tauri/src-tauri/src/main.rs'), /cmd\.arg\("--jitless"\)\.arg\(&boot\)/);
+  assert.match(pkg.scripts['cai:start'], /^node --jitless --expose-gc --max-old-space-size=32 --max-semi-space-size=2 tools\/cai-monitor\/cai-monitor-boot\.mjs$/);
+  assert.match(read('Dockerfile'), /CMD \["node", "--jitless", "--expose-gc", "--max-old-space-size=32", "--max-semi-space-size=2", "tools\/cai-monitor\/cai-monitor-boot\.mjs"\]/);
+  assert.match(read('m0.5/project-control/product-unified-app.mjs'), /nodeMajor >= 26 \? \['--jitless', '--expose-gc', '--max-old-space-size=32', '--max-semi-space-size=2', boot\] : \['--expose-gc', '--max-old-space-size=32', '--max-semi-space-size=2', boot\]/);
+  assert.match(read('tools/cai-app/tauri/src-tauri/src/main.rs'), /cmd\.args\(\["--jitless", "--expose-gc", "--max-old-space-size=32", "--max-semi-space-size=2"\]\)\.arg\(&boot\)/);
   const entry = linuxAutostartEntry({ nodePath: '/usr/bin/node', monitorPath: '/opt/cai/tools/cai-monitor/cai-monitor-boot.mjs', rootPath: '/opt/cai' });
-  assert.match(entry, /^Exec=\/usr\/bin\/node --jitless \/opt\/cai\/tools\/cai-monitor\/cai-monitor-boot\.mjs$/m);
+  assert.match(entry, /^Exec=\/usr\/bin\/node --jitless --expose-gc --max-old-space-size=32 --max-semi-space-size=2 \/opt\/cai\/tools\/cai-monitor\/cai-monitor-boot\.mjs$/m);
 });
 
 test('WS1023 viec nen nang hoan toi yeu cau that dau tien, chi mot lan', () => {

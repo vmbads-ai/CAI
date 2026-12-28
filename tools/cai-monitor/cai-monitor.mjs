@@ -2062,6 +2062,30 @@ const wakeTemplateCache = new Map();
 // WS847: trang tinh render 1 lan, gzip + ETag/304 (truoc: /bat-dau
 // 36.734B moi lan tai, khong nen, khong dieu kien). Noi dung khong doi.
 const staticPageCache = new Map();
+
+// WS1055: monitor chinh chay ca ngay, cache trang/truyen/mau giong giu
+// RAM tang dan (do that 28/12: sau ~2 gio PSS 72MB, moi mo lai PSS
+// ~49MB; node tran RSS da ~50MB nen muc tieu tinh theo PSS). Khi ranh
+// lau khong ai goi thi bo cache dung lai duoc (trang tinh render lai,
+// truyen phan vai lai, mau giong nap lai) + goi GC neu duoc mo
+// --expose-gc, de RAM ranh tro ve gan muc moi mo. Khong dung job nhap
+// sach dang chay, khong doi noi dung tra loi.
+export function trimMonitorMemory(gcImpl = globalThis.gc) {
+  const cleared = { staticPages: staticPageCache.size,
+    storyParsed: storyParsedCache.size, wakeTemplates: wakeTemplateCache.size };
+  staticPageCache.clear(); storyParsedCache.clear(); wakeTemplateCache.clear();
+  let gcRan = false;
+  try { if (typeof gcImpl === 'function') { gcImpl(); gcRan = true; } } catch { /* GC loi khong duoc lam sap monitor */ }
+  return { ...cleared, gcRan };
+}
+export function monitorIdleTrimMs(env = process.env) {
+  const raw = env.CAI_MONITOR_IDLE_TRIM_MS;
+  if (raw !== undefined && raw !== '') {
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 1000 ? Math.floor(n) : 0;
+  }
+  return 300000;
+}
 export function staticPage(key, render) {
   if (!staticPageCache.has(key)) {
     const body = Buffer.from(render(), 'utf8');
@@ -2175,7 +2199,7 @@ export function parseJsonObject(body) {
 }
 const VIEW_ONLY_NOTICE = 'Bạn chưa bấm Đồng ý cấp quyền (hoặc đang ở chế độ chỉ xem) nên CAI chưa làm việc này. '
   + 'Việc và dữ liệu của bạn giữ nguyên. Muốn CAI làm giúp, bạn bấm Đồng ý ở mục cấp quyền phía trên.';
-export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 120000, linuxBetaRunner = null, sampleRunner = null, freeTaskRunner = null, historyDir = null, resilienceDir = null, personalityDir = null, voiceTools = null, desktopHome = null, prewarm = false, prewarmDelayMs = 1500, machinePrewarmDelayMs = 4000, probeCacheFile = undefined, scheduleToggleRunner = null, workDeps = null } = {}) {
+export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 120000, linuxBetaRunner = null, sampleRunner = null, freeTaskRunner = null, historyDir = null, resilienceDir = null, personalityDir = null, voiceTools = null, desktopHome = null, prewarm = false, prewarmDelayMs = 1500, machinePrewarmDelayMs = 4000, probeCacheFile = undefined, scheduleToggleRunner = null, workDeps = null, idleTrimMs = null, gcImpl = undefined } = {}) {
   const deskHome = desktopHome ?? process.env.HOME ?? process.env.USERPROFILE ?? (os.homedir() || root); // WS886: Windows khong co HOME
   let cache = null; let cacheAt = 0; let betaCache = null; let betaCacheAt = 0; let betaRefreshing = false; let drill = null; let sampleBusy = false; let freeBusy = false;
   // WS849: thu muc mac dinh resolve lazy cung module cua no, khong nap
@@ -2233,6 +2257,19 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
   // khong nap module nang luc monitor chi nam cho (ranh). Mo CAI la
   // bat nhu cu (danh muc khi mo + moi 6 gio), chi mot lan.
   let backgroundStarted = false;
+  // WS1055: don bo nho khi ranh (chi duong chay that prewarm, hoac
+  // test tiem idleTrimMs). Kiem moi phut, ranh du han moi don mot lan
+  // roi cho yeu cau moi tinh lai; timer unref khong giu tien trinh song.
+  let lastRequestAt = Date.now(); let idleTrimmed = false;
+  const trimMs = idleTrimMs ?? (prewarm ? monitorIdleTrimMs() : 0);
+  if (trimMs > 0) {
+    const ivTrim = setInterval(() => {
+      if (!idleTrimmed && Date.now() - lastRequestAt >= trimMs) {
+        idleTrimmed = true; trimMonitorMemory(gcImpl);
+      }
+    }, Math.min(60000, trimMs));
+    ivTrim.unref?.();
+  }
   const startBackgroundJobs = () => {
     if (!prewarm || backgroundStarted) return;
     backgroundStarted = true;
@@ -2332,6 +2369,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
         notice: monitorGateNotice(req) }));
       return;
     }
+    lastRequestAt = Date.now(); idleTrimmed = false; // WS1055
     startBackgroundJobs(); // WS1023
     // WS855 header an toan mot cho (writeHead sau van giu cac header nay).
     res.setHeader('x-content-type-options', 'nosniff');
