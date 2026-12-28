@@ -32,9 +32,11 @@ test('quyen test gioi han: xem+chat duoc, key/cai dat/xoa bi chan', () => {
   assert.equal(lanTestRouteAllowed('GET', '/bat-dau'), true);
   assert.equal(lanTestRouteAllowed('POST', '/api/free-task'), true);
   assert.equal(lanTestRouteAllowed('POST', '/api/voice-native/story-position'), true);
+  assert.equal(lanTestRouteAllowed('POST', '/api/voice-native/story-import'), true, 'them truyen tu dien thoai');
+  assert.equal(lanTestRouteAllowed('POST', '/api/voice-native/story-library'), true, 'thu vien tu dien thoai');
   for (const p of ['/api/key-entry', '/api/user-paid', '/api/sentry',
     '/api/history/delete', '/api/desktop-summon', '/api/organize',
-    '/api/voice-native/story-import', '/api/personality'])
+    '/api/personality'])
     assert.equal(lanTestRouteAllowed('POST', p), false, p);
   assert.equal(lanTestRouteAllowed('GET', '/api/key-entry'), false);
 });
@@ -59,6 +61,20 @@ test('khong ma/sai ma bi chan, ma dung 1 lan vao duoc, dung lai bi chan', async 
   const chat = await fetch(base + '/api/free-task',
     { method: 'POST', headers: { cookie } });
   assert.equal(chat.status, 200);
+});
+
+test('them truyen qua LAN duoc, xoa sach bi chan', async (t) => {
+  const { base } = await setup(t);
+  const good = await fetch(base + '/__lan/vao?ma=MA-TEST-1234', { redirect: 'manual' });
+  const cookie = good.headers.get('set-cookie');
+  const post = (path, body) => fetch(base + path, { method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await post('/api/voice-native/story-import', { action: 'chunk' })).status, 200);
+  assert.equal((await post('/api/voice-native/story-library', { action: 'add', text: 'x' })).status, 200);
+  assert.equal((await post('/api/voice-native/story-library', { action: 'list' })).status, 200);
+  const del = await post('/api/voice-native/story-library', { action: 'delete', id: '1' });
+  assert.equal(del.status, 403);
+  assert.match((await del.json()).notice, /máy tính/);
 });
 
 test('het han thi 410 va dong cong', async (t) => {
