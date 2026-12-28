@@ -215,7 +215,7 @@ export async function openUnifiedApp({
     const nodeMajor = Number(String(process.versions.node || '0').split('.')[0]);
     const child = spawnImpl(process.execPath, nodeMajor >= 26 ? ['--jitless', '--expose-gc', '--max-old-space-size=32', '--max-semi-space-size=2', boot] : ['--expose-gc', '--max-old-space-size=32', '--max-semi-space-size=2', boot], {
       detached: true, stdio: 'ignore',
-      env: { ...env, CAI_ROOT: root, CAI_MONITOR_PORT: String(port), HOME: guard.home },
+      env: { MALLOC_ARENA_MAX: '1', MALLOC_TRIM_THRESHOLD_: '65536', ...env, CAI_ROOT: root, CAI_MONITOR_PORT: String(port), HOME: guard.home }, // WS1057: it vung nho thua, env nguoi dung ghi de duoc
     });
     spawnedPid = child?.pid ?? null;
     child?.unref?.();

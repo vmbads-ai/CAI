@@ -2072,8 +2072,10 @@ const staticPageCache = new Map();
 // sach dang chay, khong doi noi dung tra loi.
 export function trimMonitorMemory(gcImpl = globalThis.gc) {
   const cleared = { staticPages: staticPageCache.size,
-    storyParsed: storyParsedCache.size, wakeTemplates: wakeTemplateCache.size };
+    storyParsed: storyParsedCache.size, wakeTemplates: wakeTemplateCache.size,
+    statusProbes: statusProbeCache.size };
   staticPageCache.clear(); storyParsedCache.clear(); wakeTemplateCache.clear();
+  statusProbeCache.clear(); // WS1057: ket qua do may cu, do lai khi can
   let gcRan = false;
   try { if (typeof gcImpl === 'function') { gcImpl(); gcRan = true; } } catch { /* GC loi khong duoc lam sap monitor */ }
   return { ...cleared, gcRan };
@@ -2265,7 +2267,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
   if (trimMs > 0) {
     const ivTrim = setInterval(() => {
       if (!idleTrimmed && Date.now() - lastRequestAt >= trimMs) {
-        idleTrimmed = true; trimMonitorMemory(gcImpl);
+        idleTrimmed = true; cache = null; betaCache = null; trimMonitorMemory(gcImpl); // WS1057
       }
     }, Math.min(60000, trimMs));
     ivTrim.unref?.();

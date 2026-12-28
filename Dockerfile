@@ -8,7 +8,9 @@ ENV NODE_ENV=production \
     CAI_ROOT=/opt/cai \
     CAI_MONITOR_HOST=0.0.0.0 \
     CAI_MONITOR_PORT=49380 \
-    HOME=/home/cai
+    HOME=/home/cai \
+    MALLOC_ARENA_MAX=1 \
+    MALLOC_TRIM_THRESHOLD_=65536
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates tini \
  && rm -rf /var/lib/apt/lists/* \
