@@ -629,18 +629,34 @@ export function toggleBookmark(dir, id, bookmark) {
 }
 // Muc luc chuong + tim trong truyen tren segments da phan vai.
 export function chapterToc(segments) {
+  // WS1036: nhan muc luc kem ten chuong neu co, ke ca khi tieu de
+  // khong phai doan dau cua chuong; chuong trung so (quyen moi) van
+  // co muc rieng theo thu tu xuat hien.
   const toc = [];
-  const seen = new Set();
+  let cur = null;
   (segments ?? []).forEach((s, i) => {
-    if (s.kind === 'chapter' || !seen.has(s.chapter)) {
-      if (!seen.has(s.chapter)) {
-        seen.add(s.chapter);
-        toc.push({ chapter: s.chapter, segmentIndex: i,
-          label: s.kind === 'chapter' ? s.text.slice(0, 90) : `Chuong ${s.chapter}` });
+    if (!cur || s.chapter !== cur.chapter || s.kind === 'chapter') {
+      if (cur && s.chapter === cur.chapter && s.kind === 'chapter'
+          && cur.label === `Chương ${s.chapter}`) {
+        cur.label = s.text.slice(0, 90); return;
       }
+      if (cur && s.chapter === cur.chapter && s.kind !== 'chapter') return;
+      cur = { chapter: s.chapter, segmentIndex: i,
+        label: s.kind === 'chapter' ? s.text.slice(0, 90) : `Chương ${s.chapter}` };
+      toc.push(cur);
     }
   });
   return toc;
+}
+// WS1036: luu muc luc da tu lap vao muc thu vien de lan sau mo nhanh.
+export function saveLibraryToc(dir, id, toc) {
+  const items = loadLibrary(dir);
+  const item = items.find((x) => x.id === id);
+  if (!item || !Array.isArray(toc) || !toc.length) return { ok: false };
+  item.toc = toc.slice(0, 5000).map((t) => ({ chapter: t.chapter,
+    segmentIndex: t.segmentIndex, label: String(t.label ?? '').slice(0, 120) }));
+  saveLibrary(dir, items);
+  return { ok: true, toc: item.toc };
 }
 export function searchStory(segments, query, limit = 30) {
   const q = String(query ?? '').trim().toLowerCase();
