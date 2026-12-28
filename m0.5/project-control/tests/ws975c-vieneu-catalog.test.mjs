@@ -43,13 +43,14 @@ test('ws975c giong tat khong chon duoc o picker/phan vai/chia doan, clone tat', 
   assert.equal(st.disabledVoices.length, 13);
 });
 
-test('ws975c collector trong repo, VETTED 11 khop enabled, timer canh bao han', () => {
+test('ws975c collector trong repo, VETTED 17 khop enabled, timer canh bao han', () => {
   assert.deepEqual(VETTED_ENABLED.map((e) => e.id).sort(), [
-    'ai-horde-anonymous','apertium','edge-tts','gtts','jina-reader','kilo-anonymous',
-    'mymemory','open-meteo','ovh-anonymous','pollinations-image','vlmrun-ocr',
+    'ai-horde-anonymous','apertium','edge-tts','frankfurter','gtts','jina-reader',
+    'kilo-anonymous','mymemory','nager-date','npm-registry','open-library','open-meteo',
+    'ovh-anonymous','pollinations-image','pypi','vlmrun-ocr','wikimedia',
   ]);
   const c = evaluate([], new Date('2026-12-27T00:00:00Z'));
-  assert.equal(c.entries.filter((e) => e.status === 'enabled').length, 11);
+  assert.equal(c.entries.filter((e) => e.status === 'enabled').length, 11) // catalog ky hien tai 11; VETTED 17 cho lan ky lai WS1028;
   const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   assert.match(read('tools/cai-catalog-collector/deploy/cai-catalog-collector.timer'), /OnUnitActiveSec=6h/);
   assert.match(read('tools/cai-catalog-collector/deploy/cai-catalog-expiry.service'), /CAI_CATALOG_WARN_DAYS=3/);

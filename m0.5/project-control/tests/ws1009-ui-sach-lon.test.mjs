@@ -42,9 +42,9 @@ test('WS1009 man nghe nhan nguoi noi chi khi doi nguoi, phan vai bang noi', () =
 });
 
 test('WS1009 dich vu AI gioi thieu tinh nang that, chi tiet khi bam', () => {
-  assert.match(monitor, /"edge-tts":"Đọc chữ thành tiếng"/);
-  assert.match(monitor, /svcKey/);
-  assert.match(monitor, /không key/);
+  assert.match(monitor, /sv\.capabilityVi/);
+  assert.match(monitor, /Dữ liệu rời máy/);
+  assert.match(monitor, /Không cần đăng ký/);
   assert.doesNotMatch(monitor, /var desc=sv\.reasonVi/);
 });
 
