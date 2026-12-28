@@ -97,7 +97,7 @@ test("ws844: parse WAV/MFCC tat dinh, doan dai khong tu mo", () => {
   const long = makeWav([[500, 0.18], [900, 0.3], [300, 0.9], [700, 0.6]]);
   const r = detectWakeAudio(long, { enabled: true, templates });
   assert.equal(r.listening, false);
-  assert.ok(["WAKE_SEGMENT_TOO_LONG", "NO_WAKE_MATCH"].includes(r.reason), r.reason);
+  assert.ok(["WAKE_GATE_ASR_CONFIRM", "NO_WAKE_MATCH"].includes(r.reason), r.reason); // WS1039: dai qua xac nhan ASR, khong tu mo
 });
 
 test("ws844: xac nhan ASR cau goi + sua loi dau cau wakeWord", () => {
