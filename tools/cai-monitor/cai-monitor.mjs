@@ -1562,7 +1562,7 @@ export function renderStartHtml(platform = process.platform) {
  + "function setup(){var sc=$('screen-viec-cua-toi');if(!sc||$('workBoard'))return;var board=document.createElement('div');board.id='workBoard';board.setAttribute('aria-label','Việc theo trạng thái');\n"
  + " var head=sc.querySelector('.screenHead');if(head)head.after(board);else sc.prepend(board);\n"
  + " var lich=$('viec-lich');if(lich&&!$('workMoreFold')){var det=document.createElement('details');det.id='workMoreFold';var sum=document.createElement('summary');sum.textContent='Tìm việc và lịch tự động';det.appendChild(sum);lich.before(det);det.appendChild(lich);}}\n"
- + "function tick(){var sc=$('screen-viec-cua-toi');if(!sc||sc.hidden)return;setup();fetch('/api/work').then(function(r){return r.json();}).then(window.caiWorkBoardRender).catch(function(){});}\n"
+ + "function tick(){var sc=$('screen-viec-cua-toi');if(!sc||sc.hidden)return;setup();var b=$('workBoard');if(b&&!b.children.length)window.caiWorkBoardRender({});fetch('/api/work').then(function(r){return r.json();}).then(window.caiWorkBoardRender).catch(function(){var b2=$('workBoard');if(b2&&!b2.children.length)window.caiWorkBoardRender({});});}\n"
  + "setup();tick();setInterval(tick,15000);})();</script>\n"
  + "<style>/* WS1038d linh vat trong o Tro chuyen */\n"
  + ".composerBox{position:relative}\n"
@@ -1608,7 +1608,7 @@ export function renderStartHtml(platform = process.platform) {
  + "var board=$('workBoard');if(board)board.after(workRow);\n"
  + "var lastChat='',lastWork='';\n"
  + "function tick(){var bubbles=document.querySelector('.chatRow.me')?document.querySelectorAll('.chatRow:not(.me) .chatBubble'):[];var last=bubbles.length?bubbles[bubbles.length-1].textContent:'';\n"
- + " var rb=$('resultBox');if(rb&&rb.textContent.trim())last=rb.textContent;\n"
+ + " if(!last)chatRow.hidden=true;\n"
  + " if(last&&last!==lastChat){lastChat=last;render(chatRow,last,false);}\n"
  + " var wb=$('workBoard');if(wb&&!workRow.isConnected)wb.after(workRow);\n"
  + " var done=wb?wb.querySelector('.g-done .count'):null,appr=wb?wb.querySelector('.g-approve .count'):null;\n"
@@ -1663,6 +1663,18 @@ export function renderStartHtml(platform = process.platform) {
  + " if(mic)mic.setAttribute('aria-pressed',listening?'true':'false');\n"
  + " if(hands&&listening)hands.setAttribute('aria-pressed','true');}\n"
  + "tick();setInterval(tick,500);})();</script>\n"
+ + "<style>/* WS1042 mau chuan: mot thang chu, chip goi y mot dong, o nhap de doc */\n"
+ + "#freePrompt{font-size:1rem!important;line-height:1.45;text-align:left!important}#freePrompt::placeholder{font-size:1rem;text-align:left!important}\n"
+ + ".composerBox #freePrompt{padding-left:14px!important;padding-bottom:66px!important}.composerBox.mascot-mini #freePrompt{padding-left:44px!important;padding-bottom:14px!important}\n"
+ + ".nextStepCards{gap:.4rem}.nextStepCard{border-radius:999px;padding:.45rem .8rem;min-height:40px;font-size:.95rem}.nextStepCard small{display:none}\n"
+ + ".nextStepRow h3{font-size:.9rem}\n"
+ + "</style>\n"
+ + "<script>(function(){var $=function(id){return document.getElementById(id);};\n"
+ + "function fillBoard(){var sc=$('screen-viec-cua-toi'),b=$('workBoard');if(!sc||sc.hidden||!b||b.children.length)return;\n"
+ + " if(window.caiWorkBoardRender)window.caiWorkBoardRender({});\n"
+ + " fetch('/api/work').then(function(r){return r.json();}).then(function(d){if(window.caiWorkBoardRender)window.caiWorkBoardRender(d);}).catch(function(){});}\n"
+ + "fillBoard();setInterval(fillBoard,1000);})();</script>\n"
+
 
 
 
