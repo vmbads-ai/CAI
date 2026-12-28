@@ -142,7 +142,7 @@ test('WS1064 link kich hoat: cung mien/mien con nhan, mien la chan', () => {
     body: 'Mo https://accounts.example.com/confirm?t=abc', site: 'example.com',
   }).ok, true);
   const foreign = extractActivationLink({
-    body: 'Mo https://evil-example.net/verify?t=abc', site: 'example.com',
+    body: 'Mo https://evil.invalid/verify?t=abc', site: 'example.com',
   });
   assert.equal(foreign.ok, false);
   assert.equal(foreign.reason, 'foreign-link-blocked');
@@ -155,7 +155,7 @@ test('WS1064 IMAP gia: ma dung mien moi, thu cu/mien la bi loai, so khong body',
   const now = Date.now();
   const server = await fakeImap([
     { from: 'no-reply@example.com', subject: 'Ma cu', body: 'Your verification code is 111111', at: now - 60 * 60 * 1000 },
-    { from: 'no-reply@other-site.net', subject: 'Ma la', body: 'Your verification code is 222222', at: now - 60 * 1000 },
+    { from: 'no-reply@other.invalid', subject: 'Ma la', body: 'Your verification code is 222222', at: now - 60 * 1000 },
     { from: 'no-reply@mail.example.com', subject: 'Xac minh', body: 'Ma xac minh cua ban la 483920. Noi dung rieng BODY-SECRET-XYZ', at: now - 30 * 1000 },
   ]);
   try {
@@ -194,7 +194,7 @@ test('WS1064 IMAP gia: link cung mien nhan, chi link la thi chan', async () => {
   } finally { await good.close(); }
 
   const bad = await fakeImap([
-    { from: 'no-reply@example.com', subject: 'Kich hoat', body: 'Bam https://phishing.example.net/activate?t=tok123', at: now - 1000 },
+    { from: 'no-reply@example.com', subject: 'Kich hoat', body: 'Bam https://phishing.invalid/activate?t=tok123', at: now - 1000 },
   ]);
   try {
     const { dir, runner } = await configuredDir(bad.port);
