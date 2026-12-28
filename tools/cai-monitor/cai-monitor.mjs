@@ -1232,7 +1232,7 @@ export function renderStartHtml(platform = process.platform) {
  + ".ws1026Fold{margin:0}\n"
  + "#workSearch{width:100%;max-width:24rem;min-height:48px}\n"
  + ".libIconBtn{width:auto!important;padding:0 .7rem!important;border-radius:999px!important;font-size:.92rem!important}\n"
- + ".storyLibTools{flex-wrap:wrap!important}\n"
+ + ".storyLibTools{flex-wrap:wrap!important}\n#storyLibrary .storyMore{position:static!important;align-self:flex-start}\n#storyLibrary .storyMore>summary{font-size:.92rem!important;width:fit-content!important;height:auto!important;min-width:0!important;min-height:40px!important;padding:.3rem .9rem!important;border:1px solid #c9d8cf;border-radius:999px!important;background:#eef3f0;white-space:nowrap;box-sizing:border-box}\n.storyLibTools input[type=search]{flex:1 1 100%!important}\n"
  + "</style>\n"
  + "<script>(function(){var $=function(id){return document.getElementById(id);};\n"
  + "/* Thanh noi khong che dieu huong duoi: do chieu cao nav that */\n"
