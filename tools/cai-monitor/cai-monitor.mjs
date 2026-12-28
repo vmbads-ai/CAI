@@ -50,6 +50,7 @@ const loadBugReport = lazyModule('../../m0.5/project-control/product-bug-report.
 const loadSentry = lazyModule('../../m0.5/project-control/product-sentry.mjs');
 const loadIpLocale = lazyModule('../../m0.5/project-control/product-ip-locale.mjs');
 const loadOcr = lazyModule('../../m0.5/project-control/product-ocr.mjs');
+const loadAutoLogin = lazyModule('../../m0.5/project-control/product-auto-login.mjs');
 import os from 'node:os';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
@@ -2189,6 +2190,7 @@ export const API_ROUTES = {
   '/api/sentry': ['GET', 'POST'],
   '/api/ip-locale': ['GET', 'POST'],
   '/api/ocr': ['GET', 'POST'],
+  '/api/auto-login': ['GET', 'POST'],
   '/api/translate': ['POST'],
   '/api/error-capture': ['POST'],
 };
@@ -3203,6 +3205,40 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
           res.writeHead(200, { 'content-type': 'application/json' });
           res.end(JSON.stringify({ ok: false, reason: 'BAD_LOCALE', notice: 'Quốc gia, múi giờ hoặc ngôn ngữ chưa đúng dạng. Bạn kiểm tra lại nhé, chưa có gì được lưu.' }));
         }
+      });
+      return;
+    }
+    if (req.url === '/api/auto-login') {
+      // WS1061: tu dang nhap khi vang mat — chi xem danh sach ky vi + so
+      // dang nhap va cho phep/go trang ky vi. Khong bao gio tra mat khau,
+      // khoa vi hay ma xac minh qua API nay.
+      const am = await loadAutoLogin();
+      const loginDir = path.join(deskHome, '.config', 'cai');
+      const status = () => ({
+        ok: true,
+        walletAllowlist: am.readWalletAllowlist({ dir: loginDir }),
+        recentLedger: am.readLoginLedger({ dir: loginDir, limit: 20 }),
+        notice: 'CAI tu dang nhap bang Google, email+ma, mat khau da luu; vi chi ky dang nhap trang ban cho phep, khong chuyen tien/duyet hop dong.',
+      });
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(status())); return;
+      }
+      readBody(req, res, 4096, async (body) => {
+        const input = parseJsonObject(body);
+        if (await isViewOnly()) { sendViewOnly(res); return; }
+        const site = am.siteIdFromUrl(String(input.site ?? '').includes('://') ? input.site : `https://${input.site ?? ''}`);
+        if (!site || !['allow-wallet', 'deny-wallet'].includes(input.action)) {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, reason: 'ACTION_UNKNOWN', notice: 'CAI chua ro ban muon cho phep hay go trang ky vi nao.' })); return;
+        }
+        const current = am.readWalletAllowlist({ dir: loginDir });
+        const sites = input.action === 'allow-wallet'
+          ? [...new Set([...current.walletSites, site])]
+          : current.walletSites.filter((x) => x !== site);
+        am.setWalletAllowlist({ dir: loginDir, walletSites: sites });
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ...status(), notice: input.action === 'allow-wallet' ? `Da cho phep CAI ky dang nhap vi cho ${site} khi ban vang mat.` : `Da go ${site} khoi danh sach ky vi.` }));
       });
       return;
     }

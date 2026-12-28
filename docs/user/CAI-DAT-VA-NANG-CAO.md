@@ -188,3 +188,53 @@ Bạn chọn cách CAI nói chuyện và tên gọi trợ lý theo ý mình. CAI
 - Tên quá dài, có ký tự lạ hoặc trùng lệnh hệ thống (ví dụ “sudo”): CAI báo bình dân và giữ tên cũ, không hỏng cài đặt. Bạn đặt tên ngắn chỉ có chữ, số và khoảng trắng.
 - Chưa lưu được cài đặt: lựa chọn cũ vẫn giữ nguyên, bạn thử lại hoặc bấm “Cần giúp đỡ”.
 - CAI là trợ lý AI, không phải người. Việc chưa xong hoặc chưa kiểm chứng đạt, CAI nói thật, không nịnh là đã xong.
+
+---
+
+## Tự đăng nhập khi bạn vắng mặt
+
+CAI có thể tự đăng nhập/xác nhận giúp bạn khi bạn không ở máy, trong
+phạm vi an toàn dưới đây. Mật khẩu và khóa ví chỉ ở trên máy của bạn,
+không lên máy chủ, GitHub hay khung chat.
+
+## CAI tự làm được
+
+- Tự chọn cách vào theo thứ tự: **Google** (khi trình duyệt trên máy đã
+  đăng nhập sẵn) → **email + mã xác minh** (CAI tự lấy mã trong hộp thư
+  đã kết nối, chỉ nhận thư mới và đúng miền của trang) → **mật khẩu đã
+  lưu** → **ví Web3** (chỉ trang bạn đã cho phép).
+- Khi đăng ký trang mới, CAI tạo **mật khẩu mạnh riêng cho từng trang**
+  (24 ký tự ngẫu nhiên) và lưu vào **kho khóa của hệ điều hành**. Nếu
+  kho hệ thống chưa dùng được, mật khẩu tạm lưu trong file quyền riêng
+  tư trên máy và CAI báo rõ điều đó.
+- Ví Web3 chỉ **ký đăng nhập** theo chuẩn SIWE cho trang trong danh
+  sách bạn cho phép, ký ngay trên máy. Khóa ví chỉ nằm trong kho khóa
+  hệ điều hành, không bao giờ lưu file thường.
+
+## CAI luôn dừng chờ bạn
+
+- Trang đòi **giấy tờ tùy thân**, **thẻ/thanh toán**, **mã gửi về điện
+  thoại**, **ký văn bản/hợp đồng**, hoặc xác minh người thật (CAPTCHA).
+- Mọi yêu cầu ví không phải ký đăng nhập: **chuyển tiền, duyệt hợp
+  đồng/token, giao dịch tốn phí gas, ký dữ liệu permit** — CAI chặn
+  hết khi bạn vắng mặt, kể cả khi trang gọi đó là "đăng nhập".
+- Trang đăng nhập lạ, CAI không nhận diện chắc chắn.
+
+## Sổ đăng nhập
+
+Mỗi lượt đăng nhập/ký đều ghi vào sổ trên máy
+(`~/.config/cai/login-ledger.jsonl`): trang nào, cách nào, kết quả gì.
+Sổ không chứa mật khẩu, mã xác minh, khóa ví hay chữ ký đầy đủ.
+
+## Lệnh trên máy
+
+```bash
+node tools/cai-auto-login/cai-auto-login.mjs status
+node tools/cai-auto-login/cai-auto-login.mjs ledger
+node tools/cai-auto-login/cai-auto-login.mjs allow-wallet example.com
+node tools/cai-auto-login/cai-auto-login.mjs deny-wallet example.com
+node tools/cai-auto-login/cai-auto-login.mjs create-password example.com
+```
+
+Mặc định danh sách ký ví trống: chưa cho phép trang nào thì CAI không
+ký ví ở đâu cả.

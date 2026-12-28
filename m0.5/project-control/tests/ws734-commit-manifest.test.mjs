@@ -229,6 +229,8 @@ test('WS734 credential scan (§B): refined assignment pattern over INCLUDE text 
     'm0.5/project-control/tests/ws988-bug-report.test.mjs',
     // WS999: red-team test dung canary gia de kiem che secret/SSRF, khong phai key that.
     'm0.5/project-control/tests/ws999-redteam.test.mjs',
+    // WS1061: khoa vi gia cong khai (private key = 1) de kiem ky SIWE, khong phai khoa that.
+    'm0.5/project-control/tests/ws1061-auto-login.test.mjs',
   ]);
   const unexpected = hits.filter((h) => !known.has(h));
   assert.deepEqual(unexpected, [], `unexpected credential-shaped assignments: ${unexpected.join(', ')}`);
