@@ -51,6 +51,7 @@ const loadSentry = lazyModule('../../m0.5/project-control/product-sentry.mjs');
 const loadIpLocale = lazyModule('../../m0.5/project-control/product-ip-locale.mjs');
 const loadOcr = lazyModule('../../m0.5/project-control/product-ocr.mjs');
 const loadAutoLogin = lazyModule('../../m0.5/project-control/product-auto-login.mjs');
+const loadSignupMailbox = lazyModule('../../m0.5/project-control/product-signup-mailbox.mjs');
 import os from 'node:os';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
@@ -3221,11 +3222,17 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       // dang nhap va cho phep/go trang ky vi. Khong bao gio tra mat khau,
       // khoa vi hay ma xac minh qua API nay.
       const am = await loadAutoLogin();
+      const mm = await loadSignupMailbox();
       const loginDir = path.join(deskHome, '.config', 'cai');
       const status = () => ({
         ok: true,
         walletAllowlist: am.readWalletAllowlist({ dir: loginDir }),
         recentLedger: am.readLoginLedger({ dir: loginDir, limit: 20 }),
+        // WS1064: hop thu rieng dang ky — chi trang thai cau hinh (mat
+        // khau o kho khoa he dieu hanh, khong bao gio tra qua API) + so
+        // lay ma/link (chi ma bam, khong noi dung thu).
+        signupMailbox: mm.mailboxStatus({ dir: loginDir }),
+        signupMailLedger: mm.readSignupMailLedger({ dir: loginDir, limit: 20 }),
         notice: 'CAI tu dang nhap bang Google, email+ma, mat khau da luu; vi chi ky dang nhap trang ban cho phep, khong chuyen tien/duyet hop dong.',
       });
       if (req.method === 'GET') {

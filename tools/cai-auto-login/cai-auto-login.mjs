@@ -8,6 +8,13 @@
 //   create-password <trang>     tao mat khau manh rieng va luu kho khoa
 //   plan <url>                  doc tin hieu trang JSON tu stdin, in ke hoach
 //   sign-siwe <url>             doc thong diep SIWE tu stdin, ky neu dat kiem
+//   mailbox-status              trang thai hop thu rieng dang ky (khong mat khau)
+//   mailbox-configure <host> <user> [port]
+//                               luu cau hinh hop thu rieng; mat khau doc tu
+//                               stdin, chi vao kho khoa he dieu hanh
+//   mailbox-ledger [n]          so lay ma/link (chi ma bam, khong noi dung thu)
+//   mailbox-fetch <trang>       lay ma/link tu hop thu rieng (mac dinh chi
+//                               bao co/khong; --for-adapter moi tra ma/link)
 //   extract-code <trang>        doc thu JSON tu stdin, in trang thai boc ma
 //                               (ma chi tra cho tien trinh goi qua stdout noi bo
 //                               khi co --for-adapter; mac dinh chi bao co/khong)
@@ -18,6 +25,10 @@ import {
   lookupLoginSecret,
 } from '../../m0.5/project-control/product-auto-login.mjs';
 import { keyStoreStatus } from '../../m0.5/project-control/product-key-store.mjs';
+import {
+  saveMailboxConfig, storeMailboxPassword, mailboxStatus,
+  fetchSignupCode, readSignupMailLedger,
+} from '../../m0.5/project-control/product-signup-mailbox.mjs';
 
 const [command, arg] = process.argv.slice(2);
 const print = (obj) => process.stdout.write(`${JSON.stringify(obj, null, 2)}\n`);
@@ -72,7 +83,26 @@ if (command === 'status') {
   if (process.argv.includes('--for-adapter')) print(result);
   else print({ ok: result.ok, reason: result.reason, codeLength: result.code?.length ?? 0 });
   if (!result.ok) process.exit(1);
+} else if (command === 'mailbox-status') {
+  print({ ...mailboxStatus({}), recentLedger: readSignupMailLedger({ limit: 10 }) });
+} else if (command === 'mailbox-configure') {
+  const [, host, user, port] = process.argv.slice(2);
+  const saved = saveMailboxConfig({ config: { host, user, port: port ? Number(port) : undefined } });
+  if (!saved.ok) { print(saved); process.exit(1); }
+  const password = readStdin().replace(/\r?\n$/, '');
+  const stored = password ? storeMailboxPassword({ password }) : { ok: false, reason: 'no-password-given' };
+  print({ configSaved: true, passwordStored: stored.ok, backend: stored.backend ?? null, reason: stored.reason ?? null, status: mailboxStatus({}) });
+  if (!stored.ok) process.exit(1);
+} else if (command === 'mailbox-ledger') {
+  print(readSignupMailLedger({ limit: Math.min(200, Number(arg) || 50) }));
+} else if (command === 'mailbox-fetch') {
+  const site = siteIdFromUrl(arg?.includes('://') ? arg : `https://${arg}`);
+  if (!site) { print({ ok: false, reason: 'invalid-site' }); process.exit(1); }
+  const result = await fetchSignupCode({ site });
+  if (process.argv.includes('--for-adapter')) print(result);
+  else print({ ok: result.ok, kind: result.kind, reason: result.reason });
+  if (!result.ok) process.exit(1);
 } else {
-  process.stderr.write('Dung: cai-auto-login.mjs status|ledger|allow-wallet <trang>|deny-wallet <trang>|create-password <trang>|plan <url>|sign-siwe <url>|extract-code <trang>\n');
+  process.stderr.write('Dung: cai-auto-login.mjs status|ledger|allow-wallet <trang>|deny-wallet <trang>|create-password <trang>|plan <url>|sign-siwe <url>|extract-code <trang>|mailbox-status|mailbox-configure <host> <user> [port]|mailbox-ledger|mailbox-fetch <trang>\n');
   process.exit(64);
 }
