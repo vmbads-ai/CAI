@@ -462,6 +462,121 @@ export async function ovhAnonymousImage({ prompt, model = OVH_IMAGE_MODEL,
   } finally { clearTimeout(timer); }
 }
 
+// WS1027: VLM Run OCR an danh du phong tai lieu CONG KHAI (Ethan
+// 2026-12-28 "them"), sau OCR tren may (LiteParse/OCRia). Chinh
+// thuc docs.vlm.run/gateway/faq + /models + /guides/document-ocr
+// (doi chieu 2026-12-28): an danh Bearer vlmrun, 10/phut +
+// 30/gio + 100/ngay/IP, tran chi tieu an danh 2 USD/ngay/IP,
+// khong tai khoan/the/key nen khong co co che tu charge; model
+// (paid)/(API key) CAM, chi allowlist OCR khong danh dau:
+// paddlepaddle/paddleocr-vl-1.8 (chinh) + vlm-run/ocr:auto
+// (du phong loi may chu). FAQ: khong luu/khong huan luyen du
+// lieu vao-ra, nhung CAI van chi gui tai lieu cong khai khi
+// nguoi dung dong y ro (consent) + dataClass public; rieng tu/
+// chua dong y DENY truoc mang. Tran noi bo 8/phut + 80/ngay
+// (80% tran nha cung cap), file <=10MB, PDF <=20 trang/luot,
+// User-Agent that (thieu la 429). Do that may Ethan 2026-12-28:
+// anh PNG tieng Viet tu tao ocr:auto 200 dung dau, PDF
+// paddleocr-vl-1.8 200 dung dau, usage.cost 0.001 USD tru tran
+// an danh, 0 USD nguoi dung. Het luot dung, khong paid fallback.
+export const VLM_OCR_MODELS = Object.freeze([
+  'paddlepaddle/paddleocr-vl-1.8', 'vlm-run/ocr:auto']);
+export const VLM_OCR_DAILY_INTERNAL_CAP = 80;
+export const VLM_OCR_MAX_BYTES = 10 * 1024 * 1024;
+export const VLM_OCR_MAX_PAGES = 20;
+const VLM_OCR_MIME = { pdf: 'application/pdf', png: 'image/png',
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+export function vlmOcrText(content) {
+  const raw = String(content ?? '');
+  const pages = [...raw.matchAll(/<page\b[^>]*>([\s\S]*?)<\/page>/g)]
+    .map((m) => m[1].trim()).filter(Boolean);
+  const text = (pages.length ? pages.join('\n\n') : raw
+    .replace(/<\/?document\b[^>]*>/g, '').replace(/<page\b[^>]*\/>/g, ''))
+    .trim();
+  return { text, pages: pages.length || (text ? 1 : 0) };
+}
+export async function vlmRunOcr({ name, buf, dataClass = 'public',
+  consent = false, model = VLM_OCR_MODELS[0], fetchImpl = fetch,
+  timeoutMs = 180000, now } = {}) {
+  const deny = (reason, notice) => ({ ok: false, provider: 'vlmrun',
+    reason, paid_fallback: false, ...(notice ? { notice } : {}) });
+  if (consent !== true || dataClass !== 'public') {
+    return deny('VLM_OCR_CONSENT_DENIED',
+      'CAI chỉ gửi tài liệu công khai tới VLM Run khi bạn tick đồng ý. Tài liệu riêng tư vẫn đọc trên máy này.');
+  }
+  if (!VLM_OCR_MODELS.includes(model)) return deny('VLM_OCR_MODEL_DENIED');
+  if (!Buffer.isBuffer(buf) || !buf.length) return deny('FILE_RONG',
+    'File rỗng, chưa đọc được.');
+  if (buf.length > VLM_OCR_MAX_BYTES) return deny('FILE_QUA_LON',
+    'File lớn hơn 10 MB, nguồn OCR dự phòng chưa nhận. Bạn tách file nhỏ hơn giúp CAI nhé.');
+  const ext = String(name ?? '').toLowerCase().split('.').pop();
+  const mime = VLM_OCR_MIME[ext];
+  if (!mime) return deny('DINH_DANG_CHUA_HO_TRO',
+    'Nguồn OCR dự phòng chỉ nhận PDF hoặc ảnh PNG/JPG/WebP.');
+  const nowMs = typeof now === 'number' ? now : Date.now();
+  const day = reserveNoregDaily('vlmrun-ocr', 1,
+    VLM_OCR_DAILY_INTERNAL_CAP, nowMs);
+  if (!day.ok) return deny('VLM_OCR_DAILY_CAP',
+    'Nguồn OCR miễn phí dự phòng đã chạm trần trong ngày, CAI không chuyển sang dịch vụ trả phí.');
+  const part = ext === 'pdf'
+    ? { type: 'document_url', document_url: {
+        url: `data:${mime};base64,${buf.toString('base64')}` } }
+    : { type: 'image_url', image_url: {
+        url: `data:${mime};base64,${buf.toString('base64')}` } };
+  const attempts = [];
+  for (const m of [model, ...VLM_OCR_MODELS.filter((x) => x !== model)]) {
+    const slot = reserveNoKeyProviderSlot('vlmrun', m, nowMs);
+    if (!slot.ok) { attempts.push({ model: m, ok: false,
+      reason: slot.reason }); continue; }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetchImpl(
+        'https://gateway.vlm.run/openai/chat/completions', {
+          method: 'POST', signal: ctrl.signal,
+          headers: { 'content-type': 'application/json',
+            authorization: 'Bearer vlmrun',
+            'user-agent': 'CAI/1.0 (local OCR fallback)' },
+          body: JSON.stringify({ model: m, method: 'markdown',
+            ...(ext === 'pdf'
+              ? { document_max_pages: VLM_OCR_MAX_PAGES } : {}),
+            messages: [{ role: 'user', content: [
+              { type: 'text',
+                text: 'Extract all text as markdown, keep Vietnamese diacritics.' },
+              part] }] }),
+        });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        attempts.push({ model: m, ok: false, status: res.status });
+        if (res.status === 429) return { ...deny('VLM_OCR_RATE_LIMITED',
+          'Nguồn OCR miễn phí dự phòng đã hết lượt ẩn danh lúc này (100 lượt/ngày theo mạng), CAI không chuyển sang dịch vụ trả phí. Bạn thử lại sau giúp CAI nhé.'),
+          status: 429, attempts };
+        if (res.status >= 500 || res.status === 404) continue;
+        return { ...deny('VLM_OCR_HTTP_ERROR',
+          'Nguồn OCR dự phòng chưa đọc được file này, CAI không chuyển sang dịch vụ trả phí.'),
+          status: res.status, attempts };
+      }
+      const { text, pages } = vlmOcrText(
+        data?.choices?.[0]?.message?.content);
+      if (!text) { attempts.push({ model: m, ok: false,
+        reason: 'KHONG_CO_CHU' }); continue; }
+      return { ok: true, provider: 'vlmrun', model: m, text,
+        markdown: text, pages, chars: text.length,
+        component: 'VLM Run OCR ẩn danh (dự phòng công khai)',
+        cost_usd: 0, cost_class: 'FREE', anonymous: true,
+        anonymous_spend_usd: typeof data?.usage?.cost === 'number'
+          ? data.usage.cost : null,
+        paid_fallback: false, status: res.status, attempts,
+        notice: `Đã đọc OCR dự phòng ${pages} trang, ${text.length} ký tự, bằng VLM Run ẩn danh (tài liệu công khai, không cần khóa).` };
+    } catch {
+      attempts.push({ model: m, ok: false, reason: 'NETWORK' });
+    } finally { clearTimeout(timer); }
+  }
+  return { ...deny('VLM_OCR_ALL_FAILED',
+    'Nguồn OCR dự phòng chưa trả lời được, CAI không chuyển sang dịch vụ trả phí. Bạn kiểm tra mạng rồi thử lại giúp CAI nhé.'),
+    attempts };
+}
+
 // WS944: dich vu mac dinh khong dang ky cho nguoi dung cuoi
 // (Ethan 2026-12-26: mac dinh dung ngay khong dang ky/key/the,
 // dich vu can key chi tuy chon Nang cao; Edge TTS chan mot IP

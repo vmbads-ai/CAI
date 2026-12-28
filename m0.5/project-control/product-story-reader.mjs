@@ -19,7 +19,7 @@ import net from 'node:net';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { normalizeIsbn, extractIsbn } from './product-story-visuals.mjs';
-import { ocrFile } from './product-ocr.mjs';
+import { ocrFile, ocrFileSmart } from './product-ocr.mjs';
 
 const execFileP = promisify(execFile);
 export const READER_FORMATS = ['txt', 'md', 'epub', 'prc', 'mobi', 'pdf', 'docx', 'doc', 'html', 'htm', 'png', 'jpg', 'jpeg', 'webp'];
@@ -273,7 +273,7 @@ export function detectFormat(name, buf) {
   return 'txt';
 }
 
-export async function extractStoryFile(name, buf, { tmpDir = null, ocrImpl = null, home = undefined } = {}) {
+export async function extractStoryFile(name, buf, { tmpDir = null, ocrImpl = null, home = undefined, allowOnlineOcrPublic = false, onlineOcrImpl = null } = {}) {
   if (!Buffer.isBuffer(buf) || !buf.length) return { ok: false, reason: 'FILE_RONG', notice: 'File rong, chua doc duoc.' };
   if (buf.length > MAX_BYTES) return { ok: false, reason: 'FILE_QUA_LON', notice: 'File lon hon 80 MB, CAI chua mo duoc. Ban tach file hoac nen nho lai roi them lai.' };
   const format = detectFormat(name, buf);
@@ -289,10 +289,10 @@ export async function extractStoryFile(name, buf, { tmpDir = null, ocrImpl = nul
     else if (format === 'docx') r = extractDocx(buf);
     else if (format === 'prc' || format === 'mobi') r = extractMobi(buf);
     else if (format === 'pdf') { r = await extractPdf(buf, tmpDir);
-      if (!r.text) { const o = await ocrFile(name, buf, { tmpDir, parserImpl: ocrImpl, ...(home ? { home } : {}) });
+      if (!r.text) { const o = await ocrFileSmart(name, buf, { tmpDir, parserImpl: ocrImpl, allowOnlinePublic: allowOnlineOcrPublic, onlineImpl: onlineOcrImpl, ...(home ? { home } : {}) });
         r = o.ok ? { title: '', text: cleanText(o.text), component: o.component } : { title: '', text: '', component: 'OCR', notice: o.notice }; } }
     else if (['png', 'jpg', 'jpeg', 'webp'].includes(format)) {
-      const o = await ocrFile(name, buf, { tmpDir, parserImpl: ocrImpl, ...(home ? { home } : {}) });
+      const o = await ocrFileSmart(name, buf, { tmpDir, parserImpl: ocrImpl, allowOnlinePublic: allowOnlineOcrPublic, onlineImpl: onlineOcrImpl, ...(home ? { home } : {}) });
       r = o.ok ? { title: '', text: cleanText(o.text), component: o.component } : { title: '', text: '', component: 'OCR', notice: o.notice }; }
     else if (format === 'doc') r = await extractDoc(buf, tmpDir);
     else r = { title: '', text: cleanText(buf.toString('utf8')) };
@@ -751,7 +751,7 @@ const zipBombCheck = (idx, bufLen) => idx.entries.length > 5000
 // signal.aborted -> dung sach, tra cancelled. Phan loi -> failedParts,
 // van tiep cac phan con lai.
 export async function extractStoryFileParts(name, buf, {
-  onPart = null, onTotal = null, signal = null, maxPartChars = PART_MAX_CHARS, tmpDir = null, onlyParts = null,
+  onPart = null, onTotal = null, signal = null, maxPartChars = PART_MAX_CHARS, tmpDir = null, onlyParts = null, allowOnlineOcrPublic = false, onlineOcrImpl = null, ocrImpl = null, home = undefined,
 } = {}) {
   if (!Buffer.isBuffer(buf) || !buf.length) {
     return { ok: false, reason: 'FILE_RONG', notice: 'File rỗng, chưa đọc được.' };
@@ -905,10 +905,14 @@ export async function extractStoryFileParts(name, buf, {
         await emit(/<html|<p[\s>]/i.test(pending) ? htmlToText(pending) : pending, 'Phần cuối');
       }
     } else if (format === 'pdf') {
-      const r = await extractPdf(buf, tmpDir);
+      let r = await extractPdf(buf, tmpDir);
       if (!r.text) {
-        return { ok: false, format, reason: 'KHONG_CO_CHU',
-          notice: r.notice || 'Chưa trích được chữ từ PDF này.' };
+        const o = await ocrFileSmart(name, buf, { tmpDir, parserImpl: ocrImpl,
+          allowOnlinePublic: allowOnlineOcrPublic, onlineImpl: onlineOcrImpl,
+          ...(home ? { home } : {}) });
+        if (!o.ok) return { ok: false, format, reason: 'KHONG_CO_CHU',
+          notice: o.notice || r.notice || 'Chưa trích được chữ từ PDF này.' };
+        r = { text: o.text, component: o.component };
       }
       // pdftotext ngan trang bang \f: chia theo trang truoc, doan sau.
       for (const page of r.text.split('\f')) {
@@ -916,7 +920,7 @@ export async function extractStoryFileParts(name, buf, {
         if (page.trim()) await emit(page, 'Trang');
       }
     } else {
-      const r = await extractStoryFile(name, buf, { tmpDir });
+      const r = await extractStoryFile(name, buf, { tmpDir, allowOnlineOcrPublic, onlineOcrImpl, ocrImpl, home });
       if (!r.ok) return r;
       title = r.title; author = r.author ?? ''; isbn = r.isbn ?? null;
       embeddedCover = r.embeddedCover ?? null;
