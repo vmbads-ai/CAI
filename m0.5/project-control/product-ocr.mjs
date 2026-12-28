@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { vlmRunOcr } from './product-noreg-providers.mjs';
 
 const execFileP = promisify(execFile);
 export const OCR_PACKAGE = '@llamaindex/liteparse';
@@ -120,4 +121,21 @@ export async function ocrFile(name, buf, { home = os.homedir(), tmpDir = null,
     if (ownParser) { try { parserCache?.parser?.close?.(); } catch {} parserCache = null; }
     try { fs.unlinkSync(tmp); } catch { /* xoa tam */ }
   }
+}
+
+// WS1027: OCR tren may truoc; chi khi tren may chua doc duoc VA
+// nguoi dung da dong y ro tai lieu cong khai (allowOnlinePublic)
+// moi gui VLM Run an danh du phong. Mac dinh tat: file rieng tu
+// khong bao gio roi may.
+export async function ocrFileSmart(name, buf, { allowOnlinePublic = false,
+  onlineImpl = null, ...rest } = {}) {
+  const local = await ocrFile(name, buf, rest);
+  if (local.ok || !allowOnlinePublic) return local;
+  const online = onlineImpl
+    ? await onlineImpl(name, buf)
+    : await vlmRunOcr({ name, buf, dataClass: 'public', consent: true });
+  return online?.ok ? { ...online, fallback_used: true,
+    local_reason: local.reason } : { ...local,
+    online_reason: online?.reason ?? 'VLM_OCR_ALL_FAILED',
+    notice: `${local.notice} ${online?.notice ?? ''}`.trim() };
 }

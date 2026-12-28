@@ -28,6 +28,7 @@ export const VETTED_ENABLED = [
   { id: 'kilo-anonymous', name: 'Kilo anonymous', kind: 'llm', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: '200 req/hour/IP, only when observed cost is exactly 0' },
   { id: 'ovh-anonymous', name: 'OVHcloud anonymous', kind: 'llm', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: 'allowlist Qwen3.8-27B only, prompt <=950 chars, 2 req/min' },
   { id: 'ai-horde-anonymous', name: 'AI Horde anonymous', kind: 'llm', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: 'anonymous key, low priority queue' },
+  { id: 'vlmrun-ocr', name: 'VLM Run OCR', kind: 'ocr', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public', limits: 'anonymous 10/min 30/hr 100/day/IP, internal cap 80/day, public docs with consent only, no paid/API-key models' },
   { id: 'jina-reader', name: 'Jina Reader', kind: 'web-read', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public', limits: 'keyless rate limit per IP' },
   { id: 'pollinations-image', name: 'Pollinations image', kind: 'image', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: 'keyless, per IP' },
   { id: 'edge-tts', name: 'Edge TTS', kind: 'tts', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: 'per IP; blocked IP falls back to gTTS then local voice' },
