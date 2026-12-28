@@ -19,7 +19,7 @@ test('WS1055 don cache trang tinh va goi GC, loi GC khong sap', () => {
   staticPage('ws1055-probe', () => '<p>probe</p>');
   let gcCalls = 0;
   const out = trimMonitorMemory(() => { gcCalls += 1; });
-  assert.ok(out.staticPages >= 1); assert.equal(out.gcRan, true); assert.equal(gcCalls, 1);
+  assert.ok(out.staticPages >= 1); assert.equal(out.gcRan, true); assert.ok(gcCalls >= 1); // WS1058 don lap lai khi ranh
   const out2 = trimMonitorMemory(() => { throw new Error('gc loi'); });
   assert.equal(out2.gcRan, false);
   assert.equal(trimMonitorMemory(null).gcRan, false);
