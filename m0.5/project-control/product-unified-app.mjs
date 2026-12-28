@@ -212,7 +212,7 @@ export async function openUnifiedApp({
   let spawnedPid = null;
   if (!(await probeImpl({ port }))) {
     const boot = path.join(root, 'tools', 'cai-monitor', 'cai-monitor-boot.mjs');
-    const child = spawnImpl(process.execPath, [boot], {
+    const child = spawnImpl(process.execPath, ['--jitless', boot], {
       detached: true, stdio: 'ignore',
       env: { ...env, CAI_ROOT: root, CAI_MONITOR_PORT: String(port), HOME: guard.home },
     });

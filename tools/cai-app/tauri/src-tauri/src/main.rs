@@ -95,7 +95,7 @@ fn ensure_monitor(port: u16) -> bool {
     let boot = root.join("tools/cai-monitor/cai-monitor-boot.mjs");
     let node = std::env::var("CAI_NODE").unwrap_or_else(|_| "node".to_string());
     let mut cmd = Command::new(node);
-    cmd.arg(&boot)
+    cmd.arg("--jitless").arg(&boot)
         .env("CAI_ROOT", &root)
         .env("CAI_MONITOR_PORT", port.to_string())
         .stdin(Stdio::null())

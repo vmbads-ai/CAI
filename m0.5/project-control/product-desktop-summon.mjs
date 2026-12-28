@@ -38,7 +38,7 @@ export function linuxAutostartEntry({ name = 'CAI', nodePath = 'node', monitorPa
     'Type=Application',
     `Name=${sanitizeDesktopName(name)} — Tự khởi động`,
     'Comment=Mở trợ lý CAI trên máy này khi bạn đăng nhập (chỉ khi bạn đã bật)',
-    `Exec=${quoteDesktopExecArg(nodePath)} ${quoteDesktopExecArg(monitorPath)}`,
+    `Exec=${quoteDesktopExecArg(nodePath)} --jitless ${quoteDesktopExecArg(monitorPath)}`,
   ];
   if (rootPath && path.isAbsolute(rootPath)) lines.push(`Path=${rootPath}`);
   lines.push(
