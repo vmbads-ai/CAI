@@ -2,7 +2,7 @@
 
 Push file workflow bị GitHub chặn vì token thiếu workflow scope (thử lại WS811 2026-12-24, vẫn bị chặn: refusing to allow an OAuth App to create or update workflow without workflow scope). Cách bật: Ethan chạy gh auth refresh -h github.com -s workflow trên máy mình, hoặc tạo file .github/workflows/product-matrix.yml trên GitHub web bằng nội dung dưới đây.
 Khi được cấp quyền, chuyển nội dung dưới vào thư mục workflows của GitHub
-với tên product-matrix.yml. Ma trận: Windows/macOS/Ubuntu × Node 18/26,
+với tên product-matrix.yml. Ma trận: Windows/macOS/Ubuntu × Node 22/26,
 kiểm Git có sẵn trên máy CI sạch, chạy test lớp sản phẩm ws810.
 
 ```yaml
@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        node-version: [18, 26]
+        node-version: [22, 26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:

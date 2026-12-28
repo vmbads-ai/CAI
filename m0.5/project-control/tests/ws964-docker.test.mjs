@@ -16,7 +16,7 @@ test('WS964 monitor chi nghe loopback mac dinh, Docker moi nghe 0.0.0.0', () => 
 
 test('WS964 Dockerfile gon, khong root, healthcheck, khong secret', () => {
   const d = read('Dockerfile');
-  assert.match(d, /FROM node:26-slim AS cai/);
+  assert.match(d, /FROM node:26.15.1-slim AS cai/);
   assert.match(d, /USER cai/);
   assert.match(d, /HEALTHCHECK/);
   assert.match(d, /AS cai-opencode/);

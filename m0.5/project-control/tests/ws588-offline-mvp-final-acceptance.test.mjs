@@ -152,11 +152,11 @@ test('WS588 handoff documents common errors and Node status; package metadata is
   assert.match(handoff, /Lỗi thường gặp và cách sửa/);
   assert.match(handoff, /DUPLICATE_REQUEST_ID/);
   assert.match(handoff, /MISSING_DEPENDENCY/);
-  assert.match(handoff, /Node 18 chưa được kiểm chứng/);
+  assert.match(handoff, /Node 20 trở xuống đã hết hỗ trợ bảo mật/);
   assert.equal(handoff.includes('/home/user/linux-setup'), false);
 
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.engines?.node, '>=20');
+  assert.equal(pkg.engines?.node, '>=22');
   for (const name of ['mvp:workflow', 'mvp:intake', 'mvp:submit', 'mvp:board', 'mvp:check', 'mvp:export', 'mvp:import', 'mvp:pack', 'mvp:smoke', 'test:mvp']) {
     assert.equal(typeof pkg.scripts?.[name], 'string', name);
   }

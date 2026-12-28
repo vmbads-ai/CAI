@@ -14,7 +14,7 @@ test('WS1023 moi duong mo monitor deu --jitless', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.match(pkg.scripts['cai:start'], /^node --jitless tools\/cai-monitor\/cai-monitor-boot\.mjs$/);
   assert.match(read('Dockerfile'), /CMD \["node", "--jitless", "tools\/cai-monitor\/cai-monitor-boot\.mjs"\]/);
-  assert.match(read('m0.5/project-control/product-unified-app.mjs'), /spawnImpl\(process\.execPath, \['--jitless', boot\]/);
+  assert.match(read('m0.5/project-control/product-unified-app.mjs'), /nodeMajor >= 26 \? \['--jitless', boot\] : \[boot\]/);
   assert.match(read('tools/cai-app/tauri/src-tauri/src/main.rs'), /cmd\.arg\("--jitless"\)\.arg\(&boot\)/);
   const entry = linuxAutostartEntry({ nodePath: '/usr/bin/node', monitorPath: '/opt/cai/tools/cai-monitor/cai-monitor-boot.mjs', rootPath: '/opt/cai' });
   assert.match(entry, /^Exec=\/usr\/bin\/node --jitless \/opt\/cai\/tools\/cai-monitor\/cai-monitor-boot\.mjs$/m);

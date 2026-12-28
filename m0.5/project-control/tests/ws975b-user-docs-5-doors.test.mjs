@@ -97,7 +97,7 @@ test('ws975b: CURRENT mot trang khop that, KB tro thang cua moi', () => {
     const matrix = read(wfPath).match(/node-version:\s*\[([^\]]+)\]/)[1].trim();
     assert.ok(cur.includes(`[${matrix}]`), 'ma tran CI lech CURRENT');
   } else {
-    assert.match(cur, /ma trận \[18, 26\]/, 'CURRENT thieu ma tran CI');
+    assert.match(cur, /ma trận \[22, 26\]/, 'CURRENT thieu ma tran CI');
   }
   const kb = read(path.join(ROOT, 'm0.5/project-control/product-kb-access.mjs'));
   for (const m of kb.matchAll(/doc:\s*'([^']+)'/g)) {
