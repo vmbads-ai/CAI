@@ -15,7 +15,7 @@ npm test               # bộ test chính (test:mvp)
 npm run mvp:smoke
 ```
 
-Node: `package.json` yêu cầu Node >= 22. CI hiện chạy ma trận [22, 26]
+Node: `package.json` yêu cầu Node >= 22. CI hiện chạy ma trận [18, 26] (chờ quyền workflow để đổi 18 sang 22)
 (`.github/workflows/mvp.yml`) — Node 20 trở xuống đã hết vòng đời bảo mật,
 không dùng; mốc an toàn 12/2026: 22.24.0 / 24.24.0 / 26.15.1 trở lên.
 
