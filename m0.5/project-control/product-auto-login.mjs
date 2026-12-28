@@ -713,9 +713,12 @@ export async function runAutoLoginAbsent({
   pageUrl, signals = {}, available = [], googleSignedIn = false,
   emailReader = null, allowedWalletSites = [], allowedChainIds = [1],
   adapter = {}, dir, env = process.env, runner, now = Date.now(),
+  osOnlyPassword = false,
 } = {}) {
   const site = siteIdFromUrl(pageUrl);
-  const saved = site ? lookupLoginSecret({ site, kind: 'password', dir, env, runner }) : { ok: false };
+  // WS1065: adapter trinh duyet bat osOnlyPassword — mat khau dien vao
+  // trang chi tu kho khoa he dieu hanh, khong lui file 600.
+  const saved = site ? lookupLoginSecret({ site, kind: 'password', dir, env, runner, osOnly: osOnlyPassword }) : { ok: false };
   const walletKey = site
     ? lookupLoginSecret({ site, kind: 'wallet-key', dir, env, runner, osOnly: true })
     : { ok: false };

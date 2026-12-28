@@ -12,11 +12,14 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-29 04:58 +07 (Asia/Ho_Chi_Minh)
-- Master: `033e1e567` (Merge pull request #289 from vmbads-ai/cai/ws1062-mo-sach-nhanh)
+- Ảnh chụp lúc: 2026-12-29 06:38 +07 (Asia/Ho_Chi_Minh)
+- Master: `9fd0942c3` (Merge pull request #290 from vmbads-ai/cai/ws1064-hop-thu-dang-ky)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
+  - `cai/ws1062-mo-sach-nhanh d228f4740`
+  - `cai/ws1060-quy-trinh-kiem-thu c8938f800`
   - `cai/ws1061-auto-login 6a738df16`
   - `cai/ws1058-monitor-don-job 8c8a97b2a`
+  - `cai/ws1057-monitor-nhe 32fd0b326`
   - `cai/ws1056-handoff-cap-nhat 464c89fb5`
   - `cai/ws1055-test-mvp 26988b203`
   - `cai/ws1055-monitor-nhe eb07e8e43`
@@ -24,9 +27,6 @@
   - `cai/ws1048-thu-gon-thu-vien 52d66bf5f`
   - `cai/ws1047-so-mau-giao-dien 88ea1f16b`
   - `cai/ws1053-tro-chuyen-day-du 221d9d7c2`
-  - `cai/ws1052-hoi-dap f5d75939f`
-  - `cai/ws1049b-resource-log 1fe35b5e3`
-  - `cai/ws1049-resource-log e3cc90141`
 <!-- CAI-HANDOFF-DYNAMIC:END -->
 
 ## Trạng thái hiện tại (2026-12-29 04:56 +07; đo lại trước khi tin)
