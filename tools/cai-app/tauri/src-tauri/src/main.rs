@@ -98,6 +98,8 @@ fn ensure_monitor(port: u16) -> bool {
     cmd.args(["--jitless", "--expose-gc", "--max-old-space-size=32", "--max-semi-space-size=2"]).arg(&boot)
         .env("CAI_ROOT", &root)
         .env("CAI_MONITOR_PORT", port.to_string())
+        .env("MALLOC_ARENA_MAX", std::env::var("MALLOC_ARENA_MAX").unwrap_or_else(|_| "1".to_string()))
+        .env("MALLOC_TRIM_THRESHOLD_", std::env::var("MALLOC_TRIM_THRESHOLD_").unwrap_or_else(|_| "65536".to_string()))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
