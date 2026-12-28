@@ -2426,6 +2426,14 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       return;
     } else if (pathname === '/bat-dau') {
       req.url = '/bat-dau';
+    } else if (pathname !== '/') {
+      // WS1060 (charter kiem that): duong la/traversal (/../package.json,
+      // /%2e%2e/...) truoc day roi xuong trang index 200. Khong lo file
+      // nhung dong gia thanh cong va gay nham lan; chi / va /bat-dau la
+      // trang, con lai 404 binh dan, khong echo duong dan.
+      res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><html lang="vi"><meta charset="utf-8"><title>CAI</title><main><h1>CAI không có trang này</h1><p>Bạn mở lại <a href="/bat-dau">trang Bắt đầu của CAI</a> giúp CAI nhé. Máy của bạn không bị đụng gì cả.</p></main>');
+      return;
     }
     if (req.method === 'POST' && ['/api/sample', '/api/free-task', '/api/research',
       '/api/history/delete', '/api/machine/drill', '/api/recovery-drill', '/api/drill'].includes(pathname)
@@ -3596,11 +3604,19 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
               }
               try { rd.saveLibraryToc(persDir, libItem.id, outToc); } catch { /* khong chan mo */ }
               const vs4 = await loadVisuals();
-              const characters = await Promise.all(meta2.characters.map(async (c) => ({ ...c,
+              // WS1060 (loi that may Ethan): sach 12,6 trieu ky tu co
+              // 291 nhan vat; avatar ca cuon + muc luc trung trong item
+              // lam heap 32MB OOM sap monitor khi mo chuong. Chi tra
+              // nhan vat xuat hien trong cua so dang doc, bo toc trung.
+              const winSpeakers = new Set(outSegs.map((x) => x.speaker));
+              const characters = await Promise.all(meta2.characters
+                .filter((c) => winSpeakers.has(c.name))
+                .map(async (c) => ({ ...c,
                 avatarSvg: (await vs4.characterAvatar({ storyHash: meta2.hash, name: c.name, cacheDir: persDir })).svg })));
               const narratorAvatar = (await vs4.characterAvatar({ storyHash: meta2.hash,
                 name: meta2.narrator.name, cacheDir: persDir })).svg;
-              res.end(JSON.stringify({ ok: true, large: true, item: libItem,
+              const { toc: _tocTrung, ...itemMeta } = libItem;
+              res.end(JSON.stringify({ ok: true, large: true, item: itemMeta,
                 toc: outToc, totalSegments: total,
                 totalChars: libItem.chars || meta2.totalChars,
                 windowStart: start, windowEnd: end, segments: outSegs,
