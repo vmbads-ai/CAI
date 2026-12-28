@@ -78,6 +78,6 @@ test('WS1006 nang cao: tab mot muc mo san, dich vu mot dong gon', () => {
   assert.match(monitor, /t\[2\]\.length===1/);
   assert.match(monitor, /tg\.hidden=true/);
   assert.match(monitor, /svcRow/);
-  assert.match(monitor, /cần đăng ký\/key/);
+  assert.match(monitor, /Cần tài khoản\/key của bạn/);
   assert.match(monitor, /#storyFontDown,#storyFontUp,#storyThemeBtn\{display:none\}/);
 });

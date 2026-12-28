@@ -18,7 +18,7 @@ test('consensus candidate, deny stays deny, single-source dropped, vetted enable
   assert.equal(byId['solo'], undefined);
   assert.equal(byId['open-meteo'].status, 'enabled');
   assert.equal(pickRoute(c, 'weather').id, 'open-meteo');
-  assert.equal(pickRoute(c, 'llm').signup, 'none');
+  assert.equal(pickRoute(c, 'llm'), null); // WS1028: AI anonymous ha candidate, khong tu route
 });
 
 test('sign + verify, tamper and downgrade and expiry rejected', () => {

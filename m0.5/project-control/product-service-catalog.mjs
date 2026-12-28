@@ -27,6 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, createPublicKey, verify as edVerify } from 'node:crypto';
 import { checkPermission } from './product-resilience.mjs';
+import { mergeAddonServices } from './product-free-addons.mjs';
 
 export const SERVICE_CATALOG_URL =
   'https://raw.githubusercontent.com/vmbads-ai/cai-catalog/main/catalog.json';
@@ -93,37 +94,6 @@ export function verifyServiceCatalog(catalog, {
   if (!Array.isArray(catalog.entries) || catalog.entries.length > MAX_ENTRIES) {
     return deny('CATALOG_ENTRIES');
   }
-  const seen = new Set();
-  for (const e of catalog.entries) {
-    if (!isPlainObject(e)) return deny('CATALOG_ENTRY');
-    if (!shortString(e.id, 100) || !/^[a-z0-9][a-z0-9-]*$/.test(e.id)) {
-      return deny('CATALOG_ENTRY_ID');
-    }
-    if (seen.has(e.id)) return deny('CATALOG_ENTRY_DUPLICATE');
-    seen.add(e.id);
-    if (!shortString(e.name, 200) || !shortString(e.kind, 50)) {
-      return deny('CATALOG_ENTRY');
-    }
-    if (!['enabled', 'candidate', 'deny'].includes(e.status)) {
-      return deny('CATALOG_ENTRY_STATUS');
-    }
-    // card=null nghia la chua ro (muc cho xet duyet): cho ghi, nhung
-    // cong cung chi tu bat khi card === false chac chan.
-    if (!shortString(e.cost_class, 20)
-        || (typeof e.card !== 'boolean' && e.card !== null)) {
-      return deny('CATALOG_ENTRY');
-    }
-    for (const k of ['signup', 'data_class', 'limits', 'reason_vi']) {
-      if (e[k] !== undefined && e[k] !== null && !shortString(e[k])) {
-        return deny('CATALOG_ENTRY');
-      }
-    }
-    if (e.sources !== undefined
-        && (!Array.isArray(e.sources) || e.sources.length > 20
-          || e.sources.some((s) => !shortString(s, 500)))) {
-      return deny('CATALOG_ENTRY');
-    }
-  }
   // Chu ky: chi Ed25519 bang khoa ghim, dung key_id. unsigned-dev,
   // thieu chu ky, sai khoa deu loai (fail-closed).
   if (catalog.signature_alg !== 'ed25519') return deny('CATALOG_UNSIGNED');
@@ -141,7 +111,61 @@ export function verifyServiceCatalog(catalog, {
       Buffer.from(catalog.signature, 'base64'));
   } catch { signatureOk = false; }
   if (!signatureOk) return deny('CATALOG_SIGNATURE');
-  return { ok: true, version: catalog.version };
+  // WS1028: chu ky dung nhung tung muc hu/sai dinh dang/trung id thi
+  // bo rieng muc do, giu cac muc tot, khong lam hong ca danh sach.
+  // Chu ky sai thi da loai ca ban o tren, giu ban tot cuoi.
+  const { entries, droppedEntries } = sanitizeCatalogEntries(catalog.entries);
+  return { ok: true, version: catalog.version, entries, droppedEntries };
+}
+
+// Kiem 1 muc catalog. Tra ly do loi hoac null neu muc tot.
+export function catalogEntryProblem(e, seen = new Set()) {
+  if (!isPlainObject(e)) return 'CATALOG_ENTRY';
+  if (!shortString(e.id, 100) || !/^[a-z0-9][a-z0-9-]*$/.test(e.id)) {
+    return 'CATALOG_ENTRY_ID';
+  }
+  if (seen.has(e.id)) return 'CATALOG_ENTRY_DUPLICATE';
+  if (!shortString(e.name, 200) || !shortString(e.kind, 50)) {
+    return 'CATALOG_ENTRY';
+  }
+  if (!['enabled', 'candidate', 'deny'].includes(e.status)) {
+    return 'CATALOG_ENTRY_STATUS';
+  }
+  // card=null nghia la chua ro (muc cho xet duyet): cho ghi, nhung
+  // cong cung chi tu bat khi card === false chac chan.
+  if (!shortString(e.cost_class, 20)
+      || (typeof e.card !== 'boolean' && e.card !== null)) {
+    return 'CATALOG_ENTRY';
+  }
+  for (const k of ['signup', 'data_class', 'limits', 'reason_vi',
+    'verified_at', 'review_at']) {
+    if (e[k] !== undefined && e[k] !== null && !shortString(e[k])) {
+      return 'CATALOG_ENTRY';
+    }
+  }
+  if (e.sources !== undefined
+      && (!Array.isArray(e.sources) || e.sources.length > 20
+        || e.sources.some((s) => !shortString(s, 500)))) {
+    return 'CATALOG_ENTRY';
+  }
+  return null;
+}
+export function sanitizeCatalogEntries(list) {
+  const seen = new Set(); const entries = []; const droppedEntries = [];
+  for (const e of Array.isArray(list) ? list : []) {
+    const problem = catalogEntryProblem(e, seen);
+    if (problem) {
+      droppedEntries.push({
+        id: typeof e?.id === 'string' ? e.id.slice(0, 100) : null,
+        reason: problem,
+        reasonVi: 'Một mục dịch vụ bị hỏng nên CAI đã bỏ mục đó, '
+          + 'các mục còn lại vẫn dùng bình thường.',
+      });
+      continue;
+    }
+    seen.add(e.id); entries.push(e);
+  }
+  return { entries, droppedEntries };
 }
 
 // Cong cung tai may: catalog ghi enabled chua du. PAID/DENY/UNKNOWN
@@ -165,6 +189,7 @@ export function effectiveServiceStates(catalog, userDisabled = []) {
       id: e.id, name: e.name, kind: e.kind, status: e.status,
       costClass: e.cost_class, card: e.card, signup: e.signup ?? null,
       limits: e.limits ?? null, reasonVi: e.reason_vi ?? null,
+      verifiedAt: e.verified_at ?? null, reviewAt: e.review_at ?? null,
       state, enabled: state === 'on',
     };
   });
@@ -172,6 +197,12 @@ export function effectiveServiceStates(catalog, userDisabled = []) {
 
 function writeJsonAtomic(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  // WS1028: giu ban tot truoc de quay lui khi file hu. Chi sao luu
+  // ban cu neu ban cu doc duoc, khong ghi de ban sao tot bang file hu.
+  try {
+    const old = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (isPlainObject(old)) fs.copyFileSync(file, `${file}.bak`);
+  } catch { /* chua co ban cu tot */ }
   const tmp = `${file}.${process.pid}.tmp`;
   const fd = fs.openSync(tmp, 'w', 0o600);
   try {
@@ -180,19 +211,45 @@ function writeJsonAtomic(file, data) {
   } finally { fs.closeSync(fd); }
   fs.renameSync(tmp, file);
 }
+// Doc JSON co phuc hoi: file hu thi cach ly ban hu (giu de cuu tay,
+// khong xoa/ghi de im lang), khoi phuc ban sao tot gan nhat neu co.
+const lastRecovery = new Map();
 function readJson(file) {
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
   try {
-    const v = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return isPlainObject(v) ? v : null;
-  } catch { return null; }
+    const v = JSON.parse(text);
+    if (isPlainObject(v)) return v;
+    throw new Error('not-object');
+  } catch {
+    let quarantined = null;
+    try {
+      quarantined = `${file}.corrupt-${Date.now()}`;
+      fs.renameSync(file, quarantined);
+    } catch { quarantined = null; }
+    let restored = null;
+    try {
+      const bak = JSON.parse(fs.readFileSync(`${file}.bak`, 'utf8'));
+      if (isPlainObject(bak)) {
+        fs.copyFileSync(`${file}.bak`, file);
+        restored = bak;
+      }
+    } catch { /* khong co ban sao tot */ }
+    lastRecovery.set(file, {
+      corruptQuarantined: Boolean(quarantined),
+      restoredFromBackup: Boolean(restored),
+      atMs: Date.now(),
+    });
+    return restored;
+  }
 }
 export function readServiceCatalogCache(dir) {
   return readJson(path.join(dir, CACHE_FILE));
 }
 export function readServiceCatalogUser(dir) {
   const u = readJson(path.join(dir, USER_FILE));
-  return { disabled: Array.isArray(u?.disabled)
-    ? u.disabled.filter((x) => typeof x === 'string') : [] };
+  const clean = (v) => Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  return { disabled: clean(u?.disabled), enabled: clean(u?.enabled) };
 }
 // Nguoi dung bat/tat 1 dich vu. Tat thi ghi ben va thang catalog;
 // bat lai chi go khoi danh sach tat (van phai qua cong cung/catalog).
@@ -201,10 +258,11 @@ export function setServiceUserDisabled(dir, id, disabled) {
     return { ok: false, reason: 'SERVICE_ID' };
   }
   const user = readServiceCatalogUser(dir);
-  const set = new Set(user.disabled);
-  if (disabled) set.add(id); else set.delete(id);
-  writeJsonAtomic(path.join(dir, USER_FILE), { disabled: [...set].sort() });
-  return { ok: true, disabled: [...set].sort() };
+  const set = new Set(user.disabled); const on = new Set(user.enabled);
+  if (disabled) { set.add(id); on.delete(id); } else { set.delete(id); on.add(id); }
+  writeJsonAtomic(path.join(dir, USER_FILE),
+    { disabled: [...set].sort(), enabled: [...on].sort() });
+  return { ok: true, disabled: [...set].sort(), enabled: [...on].sort() };
 }
 
 const plainTime = (ms) => {
@@ -218,22 +276,63 @@ export function serviceCatalogStatus(dir, { nowMs = Date.now() } = {}) {
   const cache = readServiceCatalogCache(dir);
   const user = readServiceCatalogUser(dir);
   const catalog = cache?.catalog ?? null;
-  const services = catalog
-    ? effectiveServiceStates(catalog, user.disabled) : [];
   const expired = catalog
     ? Date.parse(catalog.expires_at) <= nowMs : false;
+  const expiresMs = catalog ? Date.parse(catalog.expires_at) : NaN;
+  const expiringSoon = !expired && Number.isFinite(expiresMs)
+    && expiresMs - nowMs <= 3 * 24 * 3600 * 1000;
+  const catalogIds = new Set((catalog?.entries ?? []).map((e) => e.id));
+  const services = mergeAddonServices(
+    catalog ? effectiveServiceStates(catalog, user.disabled) : [],
+    user.enabled, nowMs)
+    .map((sv) => {
+      if (user.disabled.includes(sv.id)) {
+        return { ...sv, state: 'off-by-user', enabled: false };
+      }
+      // Catalog qua han: giu ban tot cuoi de xem, khong nhan muc moi,
+      // muc ngoai may tu catalog ha chi xem; muc tren may van dung.
+      if (expired && catalogIds.has(sv.id) && !sv.local
+          && sv.state === 'on') {
+        return { ...sv, state: 'listed-only', enabled: false,
+          health: 'catalog-expired',
+          reasonVi: 'Danh mục đã hết hạn, tạm chỉ xem tới khi '
+            + 'cập nhật bản mới.' };
+      }
+      return sv;
+    });
+  const recovery = [
+    lastRecovery.get(path.join(dir, CACHE_FILE)),
+    lastRecovery.get(path.join(dir, USER_FILE)),
+  ].filter(Boolean);
+  const droppedEntries = cache?.droppedEntries ?? [];
   let notice;
   if (!catalog) {
-    notice = 'Danh mục dịch vụ: chưa tải được lần nào, CAI vẫn dùng '
+    notice = 'Danh mục dịch vụ: chưa tải được bản mới, CAI vẫn dùng '
       + 'các dịch vụ có sẵn trong máy và sẽ thử lại sau.';
   } else if (expired) {
-    notice = 'Danh mục dịch vụ: bản đang giữ đã cũ, CAI không tự bật '
-      + 'thêm dịch vụ mới và sẽ thử cập nhật lại sau.';
+    notice = 'Danh mục dịch vụ: bản đang giữ đã hết hạn, CAI giữ để '
+      + 'xem, không nhận mục mới và sẽ thử cập nhật lại sau. '
+      + 'Cài đặt và dữ liệu của bạn không bị xóa.';
   } else {
     notice = `Danh mục dịch vụ: đã cập nhật lúc ${plainTime(cache.appliedAtMs)}.`;
+    if (expiringSoon) {
+      notice += ' Danh mục sắp hết hạn, CAI sẽ cập nhật bản mới sớm.';
+    }
+  }
+  if (droppedEntries.length) {
+    notice += ` Đã bỏ ${droppedEntries.length} mục dịch vụ bị hỏng, `
+      + 'các mục còn lại vẫn dùng bình thường.';
+  }
+  if (recovery.some((r) => r.restoredFromBackup)) {
+    notice += ' Một file cài đặt bị hỏng đã được khôi phục từ bản sao '
+      + 'tốt gần nhất; bản hỏng được giữ riêng để cứu tay.';
+  } else if (recovery.length) {
+    notice += ' Một file cài đặt bị hỏng đã được giữ riêng để cứu tay; '
+      + 'hãy kiểm tra lại lựa chọn bật/tắt dịch vụ.';
   }
   return {
-    ok: true, paidFallback: false, notice,
+    ok: true, paidFallback: false, notice, expiringSoon,
+    droppedEntries, recovery,
     updatedAt: cache?.appliedAtMs
       ? new Date(cache.appliedAtMs).toISOString() : null,
     version: catalog?.version ?? null, expired,
@@ -324,7 +423,9 @@ export async function refreshServiceCatalog({
       'Danh mục dịch vụ mới chưa qua kiểm tra an toàn nên CAI giữ nguyên bản tốt gần nhất.');
   }
   const next = {
-    catalog, etag, appliedAtMs: nowMs, checkedAtMs: nowMs,
+    catalog: { ...catalog, entries: verdict.entries },
+    droppedEntries: verdict.droppedEntries ?? [],
+    etag, appliedAtMs: nowMs, checkedAtMs: nowMs,
     highestSeenVersion: Math.max(highestSeen, catalog.version),
     lastResult: 'APPLIED',
   };

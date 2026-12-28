@@ -33,7 +33,19 @@ export const VETTED_ENABLED = [
   { id: 'pollinations-image', name: 'Pollinations image', kind: 'image', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: 'keyless, per IP' },
   { id: 'edge-tts', name: 'Edge TTS', kind: 'tts', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: 'per IP; blocked IP falls back to gTTS then local voice' },
   { id: 'gtts', name: 'gTTS', kind: 'tts', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: 'per IP' },
+  { id: 'frankfurter', name: 'Frankfurter', kind: 'fx', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public', limits: 'v2, reference rates only' },
+  { id: 'wikimedia', name: 'Wikipedia/Wikimedia', kind: 'lookup', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public', limits: 'public API, cache and identify client' },
+  { id: 'open-library', name: 'Open Library', kind: 'lookup', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public', limits: 'public metadata, rate limit' },
+  { id: 'nager-date', name: 'Nager Date', kind: 'data', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public', limits: 'public holidays by country/year' },
+  { id: 'npm-registry', name: 'npm registry', kind: 'dev', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public', limits: 'public metadata only, never auto-install' },
+  { id: 'pypi', name: 'PyPI', kind: 'dev', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public', limits: 'public metadata only, never auto-install' },
 ];
+export const VETTED_CANDIDATE = [
+  { id: 'usgs-earthquake', name: 'USGS động đất', kind: 'data', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public', limits: 'view only' },
+  { id: 'met-norway', name: 'MET Norway', kind: 'weather', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public', limits: 'weather fallback, identify client' },
+];
+// WS1028 reclassify: prompt may be logged/seen or endpoint unofficial.
+export const RECLASSIFIED_CANDIDATE = new Set(['ai-horde-anonymous','kilo-anonymous','ovh-anonymous','edge-tts','gtts','apertium']);
 
 // Known hard DENY: card/PAYG/paid or dead. Catalog must never revive these.
 export const HARD_DENY = new Map([
@@ -82,11 +94,13 @@ export function evaluate(sourcePayloads, now = new Date()) {
       seen.get(key).sources.add(id);
     }
   }
-  const vettedIds = new Set(VETTED_ENABLED.map((e) => e.id));
-  const entries = VETTED_ENABLED.map((e) => ({
-    ...e, status: 'enabled', source_count: seen.get(e.id)?.sources.size ?? 0,
+  const vettedIds = new Set([...VETTED_ENABLED, ...VETTED_CANDIDATE].map((e) => e.id));
+  const entries = [...VETTED_ENABLED, ...VETTED_CANDIDATE].map((e) => ({
+    ...e, verified_at: now.toISOString().slice(0, 10),
+    review_at: new Date(now.getTime() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10),
+    status: (RECLASSIFIED_CANDIDATE.has(e.id) || VETTED_CANDIDATE.some((c) => c.id === e.id)) ? 'candidate' : 'enabled', source_count: seen.get(e.id)?.sources.size ?? 0,
     sources: [...(seen.get(e.id)?.sources ?? [])], score: 100,
-    reason_vi: 'Đã kiểm chứng chính thức và chạy thật chi phí 0; dùng ngay không đăng ký.',
+    reason_vi: RECLASSIFIED_CANDIDATE.has(e.id) ? 'Chỉ xem/chỉ nội dung công khai; chưa tự bật.' : 'Đã kiểm chứng chính thức và chạy thật chi phí 0; dùng ngay không đăng ký.',
   }));
   for (const [key, { name, sources }] of seen) {
     if (vettedIds.has(key)) continue;
@@ -182,4 +196,37 @@ async function main() {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   main().catch((err) => { console.error(String(err.message || err)); process.exit(1); });
+}
+
+// WS1028: collector chi tao de xuat diff cho nguoi/cộng su xet duyet.
+// Tu dong chi duoc: suc khoe, giam gioi han, ha cap/tat muc hong, candidate moi chi xem.
+// Cam: candidate->enabled, bat mac dinh, noi du lieu/chi phi/the, doi endpoint, ky/phat hanh.
+export function proposalDiff(oldCatalog, newCatalog, now = new Date()) {
+  const oldMap = new Map((oldCatalog?.entries ?? []).map((e) => [e.id, e]));
+  const changes = [];
+  for (const e of newCatalog?.entries ?? []) {
+    // WS1028: muc hu bo rieng muc do; muc het han kiem chung ha chi xem.
+    if (!e?.id || !['enabled', 'candidate', 'deny'].includes(e.status)) {
+      changes.push({ id: e?.id ?? null, type: 'dropped-corrupt', needsReview: true });
+      continue;
+    }
+    const reviewMs = e.review_at ? Date.parse(e.review_at) : NaN;
+    if (Number.isFinite(reviewMs) && reviewMs <= now.getTime()
+        && e.status === 'enabled') {
+      changes.push({ id: e.id, type: 'downgrade', from: 'enabled',
+        to: 'candidate', reason: 'review-expired', needsReview: false });
+      continue;
+    }
+    const o = oldMap.get(e.id);
+    if (!o) { changes.push({ id: e.id, type: 'new-candidate-only', to: 'candidate', needsReview: true }); continue; }
+    if (o.status !== e.status) {
+      const downgrade = e.status !== 'enabled';
+      changes.push({ id: e.id, type: downgrade ? 'downgrade' : 'upgrade-blocked', from: o.status, to: downgrade ? e.status : o.status, needsReview: !downgrade });
+    }
+    if (o.limits !== e.limits) changes.push({ id: e.id, type: 'limits', needsReview: true });
+  }
+  for (const o of oldMap.values()) {
+    if (!(newCatalog?.entries ?? []).some((e) => e.id === o.id)) changes.push({ id: o.id, type: 'removed-disable', needsReview: false });
+  }
+  return { autoPublish: false, autoSign: false, changes };
 }
