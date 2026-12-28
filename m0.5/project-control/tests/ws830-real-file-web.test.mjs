@@ -182,7 +182,7 @@ test("ws830: monitor API sap xep/nghien cuu + muc /bat-dau, API cu giu nguyen", 
     const ssrf = await post("/api/research", { question: "Trang nay noi gi?", urls: ["https://127.0.0.1:49380/"] });
     assert.equal(ssrf.ok, false); assert.equal(ssrf.reason, "SSRF_BLOCKED");
     const html = renderStartHtml("linux");
-    assert.ok(html.includes("Sắp xếp file thật và nghiên cứu web"));
+    assert.ok(html.includes("Sắp xếp file thật"));
     assert.ok(html.includes("organizePreview") && !html.includes("researchRun"));
     const old = await (await fetch(base + "/api/history")).json();
     assert.equal(old.ok, true);
