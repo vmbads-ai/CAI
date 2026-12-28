@@ -45,6 +45,19 @@ export function monitorListenHost(env = process.env) {
   return ['127.0.0.1', '0.0.0.0', '::1', '::'].includes(h) ? h : '127.0.0.1';
 }
 
+// WS1054: monitor kiem thu cach ly (cong khac cong chinh 49380) tu tat
+// sau 10 phut khong ai goi, tranh mo coi an RAM (do that 28/12: 6 monitor
+// mo coi ~421MB). Monitor chinh khong bao gio tu tat. Dat rieng
+// CAI_MONITOR_IDLE_EXIT_MS (>=1000) de ghi de; 0 = tat co che nay.
+export function monitorIdleExitMs(env = process.env, port = 49380) {
+  const raw = env.CAI_MONITOR_IDLE_EXIT_MS;
+  if (raw !== undefined && raw !== '') {
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 1000 ? Math.floor(n) : 0;
+  }
+  return Number(port) === 49380 ? 0 : 600000;
+}
+
 function sendRaw(socket, status, contentType, body) {
   const buf = Buffer.from(body, 'utf8');
   socket.end('HTTP/1.1 ' + status + '\r\ncontent-type: ' + contentType
@@ -162,5 +175,17 @@ if ((process.argv[1] ?? '').endsWith('cai-monitor-boot.mjs')) {
     });
     server.listen(port, monitorListenHost(), () =>
       console.log('CAI Monitor: http://127.0.0.1:' + port + '/bat-dau'));
+    const idleExitMs = monitorIdleExitMs(process.env, port);
+    if (idleExitMs > 0) {
+      let lastSeen = Date.now();
+      server.on('connection', () => { lastSeen = Date.now(); });
+      const timer = setInterval(() => {
+        if (Date.now() - lastSeen >= idleExitMs) {
+          console.log('CAI Monitor kiem thu tu tat sau ' + Math.round(idleExitMs / 1000) + ' giay khong ai goi.');
+          process.exit(0);
+        }
+      }, Math.min(30000, Math.max(250, Math.floor(idleExitMs / 2))));
+      timer.unref?.();
+    }
   }
 }
