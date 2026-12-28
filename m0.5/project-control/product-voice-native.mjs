@@ -286,7 +286,12 @@ export async function transcribeSpeech(wavBuffer, { tools = discoverVoiceTools()
       if (conv.ok && fs.existsSync(pcm)) input = pcm;
     }
     const threads = String(Math.min(8, Math.max(1, os.cpus().length)));
-    const r = await runner(tools.whisper, ['-m', tools.whisperModel, '-l', 'vi', '-nt', '-np', '-t', threads, '-bs', '1', '-bo', '1', '--prompt', ASR_COMMAND_PROMPT, '-f', input], { env, timeoutMs: 120000 });
+    // WS1039: prompt lenh chi cho doan ngan; cau giao viec dai bi
+    // prompt lenh keo chu ve cau mau. -sns bo token khong phai
+    // tieng noi ([am nhac], [tieng cuoi]) khoi ban chep.
+    const promptArgs = (durationSec === null || durationSec <= 4)
+      ? ['--prompt', ASR_COMMAND_PROMPT] : [];
+    const r = await runner(tools.whisper, ['-m', tools.whisperModel, '-l', 'vi', '-nt', '-np', '-sns', '-t', threads, '-bs', '1', '-bo', '1', ...promptArgs, '-f', input], { env, timeoutMs: 120000 });
     return { ok: r.ok, transcript: r.stdout.replace(/\s+/g, ' ').trim() };
   }
   try {
@@ -670,7 +675,7 @@ export function wakeScoreFrames(utterance, template) {
   for (const scale of [0.8, 0.9, 1, 1.1, 1.25]) {
     const len = Math.round(template.length * scale);
     if (len < 8) continue;
-    for (let s = 0; s <= Math.min(30, utterance.length - len); s += 5) {
+    for (let s = 0; s <= utterance.length - len; s += 5) {
       const d = dtwDistance(normalizeSegment(utterance.slice(s, s + len)), tpl);
       if (d < best) best = d;
     }
@@ -709,20 +714,28 @@ export function detectWakeAudio(wavBuffer, { enabled = false, templates = [], th
   if (frames.length < 8) return { ...base, processed: true, reason: 'TOO_SHORT', indicator: 'Đã tắt micro', durationSec: parsed.durationSec };
   const score = Math.min(...templates.map((t) => wakeScoreFrames(frames, t)));
   const gate = score <= threshold;
-  const pure = parsed.durationSec <= WAKE_PURE_MAX_SEC;
+  // WS1039: giao dien gui cua so co dinh 2,5s (40000 mau) nhung
+  // cong cu chi mo khi ca doan <=1,45s nen cau goi khong bao gio
+  // mo duoc. mfccFrames da cat im lang hai dau (khung 10ms), nen
+  // xet do dai tieng noi that: cau goi tron <=1,2s mo ngay; dai
+  // hon (cau goi kem lenh) qua xac nhan ASR thay vi bo thang.
+  const speechSec = frames.length * 0.01;
+  const pure = speechSec <= WAKE_PURE_MAX_SEC;
   const extended = !pure && score <= WAKE_EXTENDED_MAX_SCORE
-    && parsed.durationSec <= WAKE_EXTENDED_MAX_SEC;
+    && speechSec <= WAKE_EXTENDED_MAX_SEC;
   const strongExtended = extended && score <= WAKE_STRONG_SCORE;
+  const needsAsrConfirm = gate && !pure && !strongExtended;
   return {
     ...base, processed: true, gate,
     listening: gate && (pure || strongExtended),
-    needsAsrConfirm: gate && extended && !strongExtended,
+    needsAsrConfirm,
     score: Math.round(score * 1000) / 1000,
     durationSec: Math.round(parsed.durationSec * 100) / 100,
+    speechSec: Math.round(speechSec * 100) / 100,
     frames: frames.length, templates: templates.length,
     elapsedMs: Date.now() - started,
     indicator: gate && (pure || strongExtended) ? 'Đang nghe…' : 'Đã tắt micro',
-    reason: !gate ? 'NO_WAKE_MATCH' : ((pure || strongExtended) ? 'WAKE_MATCH' : (extended ? 'WAKE_GATE_ASR_CONFIRM' : 'WAKE_SEGMENT_TOO_LONG')),
+    reason: !gate ? 'NO_WAKE_MATCH' : ((pure || strongExtended) ? 'WAKE_MATCH' : 'WAKE_GATE_ASR_CONFIRM'),
   };
 }
 
@@ -799,6 +812,127 @@ export function encodeWavPcm16(samples, sampleRate = 16000) {
   header.writeUInt16LE(16, 34); header.write('data', 36);
   header.writeUInt32LE(data.length, 40);
   return Buffer.concat([header, data]);
+}
+
+
+// WS1039 VAD thich nghi (nghien cuu Silero/LiveKit/Pipecat
+// 2026-12-28): khung 32ms, nguong theo nen on do that thay RMS co
+// dinh 0,02 (noi nho bi mat, phong on kich nham), tre hai nguong
+// bat/tat, tieng <128ms (tieng dong/ho) khong mo luot, im 512ms
+// moi chot cau (cu 768ms), dem truoc 608ms de khong mat dau cau.
+// Khi CAI dang noi: 160ms tieng lien tuc thi giam tieng (duck),
+// 416ms moi xac nhan ngat loi; ngat gia thi noi tiep sau 800ms yen.
+// Day la loi thuan de giao dien dung chung; khong luu/gui am thanh.
+export const VOICE_VAD_DEFAULTS = Object.freeze({
+  frameMs: 32, prerollMs: 608, minSpeechMs: 128,
+  endpointSilenceMs: 512, duckMs: 160, bargeConfirmMs: 416,
+  falseBargeResumeMs: 800,
+});
+
+export function createAdaptiveVad(options = {}) {
+  const cfg = { ...VOICE_VAD_DEFAULTS, ...options };
+  let noiseFloor = clampFloor(options.initialNoiseFloor, 0.004);
+  let echoFloor = 0.01;
+  let state = 'idle'; // idle|maybe|speech|ducked|barged
+  let runMs = 0; let silenceMs = 0; let speechMs = 0;
+  // 320ms dau mo micro chi do nen on (tru tieng rat to), tranh
+  // phong on kich nham truoc khi nen kip hoc. Moi lan CAI bat dau
+  // noi, 160ms dau do lai nen vong loa cung cach.
+  let calibLeft = 10; let prevTts = false;
+  function clampFloor(v, dflt) {
+    return Number.isFinite(v) && v > 0 ? Math.min(0.05, Math.max(0.0005, v)) : dflt;
+  }
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  function thresholds(ttsSpeaking) {
+    if (ttsSpeaking) {
+      const on = Math.max(0.028, echoFloor * 1.7);
+      return { on, off: Math.max(0.02, echoFloor * 1.25) };
+    }
+    return { on: Math.max(0.01, noiseFloor * 2.4), off: Math.max(0.007, noiseFloor * 1.6) };
+  }
+  function push(rms, { ttsSpeaking = false } = {}) {
+    const level = Number.isFinite(rms) ? Math.max(0, rms) : 0;
+    if (ttsSpeaking && !prevTts && state === 'idle') calibLeft = Math.max(calibLeft, 5);
+    prevTts = ttsSpeaking;
+    if (calibLeft > 0 && state === 'idle') {
+      calibLeft -= 1;
+      const loud = ttsSpeaking ? level > Math.max(0.09, echoFloor * 4)
+        : level > Math.max(0.06, noiseFloor * 6);
+      if (!loud) {
+        if (ttsSpeaking) echoFloor = clamp(echoFloor + 0.35 * (level - echoFloor), 0.002, 0.08);
+        else noiseFloor = clamp(noiseFloor + 0.35 * (level - noiseFloor), 0.0005, 0.05);
+        const th = thresholds(ttsSpeaking);
+        return {
+          state, event: null, active: false, calibrating: true,
+          noiseFloor: Math.round(noiseFloor * 1e5) / 1e5,
+          echoFloor: Math.round(echoFloor * 1e5) / 1e5,
+          onThreshold: Math.round(th.on * 1e5) / 1e5,
+          offThreshold: Math.round(th.off * 1e5) / 1e5,
+          speechMs, silenceMs, prerollMs: cfg.prerollMs,
+        };
+      }
+      calibLeft = 0;
+    }
+    const { on, off } = thresholds(ttsSpeaking);
+    let event = null;
+    const active = state === 'speech' || state === 'ducked' || state === 'barged'
+      ? level > off : level > on;
+    if (active) {
+      runMs += cfg.frameMs; silenceMs = 0;
+      if (state === 'idle') state = 'maybe';
+      if (state === 'maybe' && !ttsSpeaking && runMs >= cfg.minSpeechMs) {
+        state = 'speech'; speechMs = runMs; event = 'speech-start';
+      } else if (state === 'speech') speechMs += cfg.frameMs;
+      if (ttsSpeaking && (state === 'maybe' || state === 'ducked')) {
+        if (state === 'maybe' && runMs >= cfg.duckMs) { state = 'ducked'; event = 'duck'; }
+        else if (state === 'ducked' && runMs >= cfg.bargeConfirmMs) {
+          state = 'barged'; speechMs = runMs; event = 'barge-confirm';
+        }
+      }
+    } else {
+      silenceMs += cfg.frameMs;
+      if (state === 'maybe') { state = 'idle'; runMs = 0; }
+      else if (state === 'speech' && silenceMs >= cfg.endpointSilenceMs) {
+        event = 'speech-end'; state = 'idle'; runMs = 0; speechMs = 0;
+      } else if (state === 'ducked' && silenceMs >= cfg.falseBargeResumeMs) {
+        event = 'false-barge-resume'; state = 'idle'; runMs = 0;
+      } else if (state === 'barged' && silenceMs >= cfg.endpointSilenceMs) {
+        event = 'speech-end'; state = 'idle'; runMs = 0; speechMs = 0;
+      }
+      // Nen on chi hoc khi yen, khong hoc len tieng noi; nen vong
+      // loa chi hoc khi CAI dang noi ma chua bi ngat.
+      if (!ttsSpeaking && state === 'idle') {
+        const alpha = level < noiseFloor ? 0.2 : 0.03;
+        noiseFloor = clamp(noiseFloor + alpha * (level - noiseFloor), 0.0005, 0.05);
+      }
+      if (ttsSpeaking && state === 'idle') {
+        const alpha = level < echoFloor ? 0.2 : 0.05;
+        echoFloor = clamp(echoFloor + alpha * (level - echoFloor), 0.002, 0.08);
+      }
+    }
+    return {
+      state, event, active,
+      noiseFloor: Math.round(noiseFloor * 1e5) / 1e5,
+      echoFloor: Math.round(echoFloor * 1e5) / 1e5,
+      onThreshold: Math.round(on * 1e5) / 1e5,
+      offThreshold: Math.round(off * 1e5) / 1e5,
+      speechMs, silenceMs, prerollMs: cfg.prerollMs,
+    };
+  }
+  return { push, reset() { state = 'idle'; runMs = 0; silenceMs = 0; speechMs = 0; } };
+}
+
+// Cho chot cau theo chu nghe duoc mot phan: cuoi cau la tu noi/so
+// thi nguoi noi thuong noi tiep, cho lau hon; cau hoi/tron thi chot
+// nhanh hon. Khong co chu mot phan thi dung moc 512ms.
+export function endpointDelayForPartial(partialText) {
+  const t = String(partialText ?? '').trim().toLowerCase();
+  if (!t) return VOICE_VAD_DEFAULTS.endpointSilenceMs;
+  if (/[?？]\s*$/.test(t)) return 400;
+  const last = t.replace(/[.!?…]+$/, '').split(/\s+/).pop() ?? '';
+  const openEnded = new Set(['và', 'rồi', 'thì', 'là', 'của', 'cho', 'với', 'để', 'mà', 'nhưng', 'hay', 'hoặc', 'số', 'thứ', 'lúc', 'khi', 'nếu', 'vì', 'nên', 'ở', 'trong', 'trên', 'dưới']);
+  if (openEnded.has(last) || /\d$/.test(last)) return 900;
+  return VOICE_VAD_DEFAULTS.endpointSilenceMs;
 }
 
 function frameRmsList(samples, hop = 160) {
