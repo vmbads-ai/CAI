@@ -34,21 +34,73 @@ const NAME_AFTER_RE = /(?:^|[.!?…]\s*)([\p{Lu}][\p{L} ]{0,28}?)\s+(?:nói|đá
 // parseStoryCast: tra segments [{text,speaker,kind,voiceId,chapter,index}]
 // va characters [{name,voiceId,lines}]. voiceMap nguoi dung sua duoc;
 // nhan vat chua ro dung giong luan phien du phong, khong doan gioi tinh.
-export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, voices = VIENEU_VOICES, suggested = VIENEU_SUGGESTED, speakerEdits = {} } = {}) {
+// WS1046: tach thanh parser theo lat (createStoryCastParser) de mo
+// truyen lon theo tung file phan, chi giu cua so dang doc trong RAM;
+// nap ca cuon 13 trieu ky tu + segments tung lam monitor vuot tran
+// 128MB va bi giet khi mo chuong dau. parseStoryCast giu nguyen
+// ket qua cho truyen nho (gom het segment nhu cu).
+export function createStoryCastParser({ narratorVoiceId = null, voiceMap = {}, voices = VIENEU_VOICES, suggested = VIENEU_SUGGESTED, speakerEdits = {}, onSegment = null, collectSegments = false } = {}) {
   const validVoice = (id) => voices.some((v) => v.id === id);
   const narratorVoice = validVoice(narratorVoiceId) ? narratorVoiceId : (suggested.find(validVoice) ?? voices[0]?.id);
   const rawSegments = [];
   let chapter = 1;
   let lastSpeaker = null;
+  let segCount = 0;
+  let totalChars = 0;
+  let hasChapter = false;
+  // Hash noi dung theo lat, tuong duong storyHash(ca chuoi).
+  const hash = crypto.createHash('sha256');
+  let hashStarted = false;
+  let hashPendingSpace = false;
+  const feedHash = (chunk) => {
+    let t = String(chunk ?? '').replace(/\s+/g, ' ');
+    if (hashPendingSpace) {
+      if (t && !t.startsWith(' ')) t = ' ' + t;
+      hashPendingSpace = false;
+    }
+    if (!hashStarted) t = t.replace(/^ /, '');
+    if (t.endsWith(' ')) { hashPendingSpace = true; t = t.slice(0, -1); }
+    if (t) { hashStarted = true; hash.update(t); }
+  };
+  const characters = new Map();
+  let fallbackIdx = 0;
+  const voiceFor = (name) => {
+    if (name === NARRATOR) return narratorVoice;
+    if (!characters.has(name)) {
+      const mapped = voiceMap?.[name];
+      const pool = [...suggested, ...voices.map((v) => v.id)].filter((id, i, a) => validVoice(id) && id !== narratorVoice && a.indexOf(id) === i);
+      const voiceId = validVoice(mapped) ? mapped : pool[fallbackIdx++ % pool.length];
+      characters.set(name, { name, voiceId, lines: 0 });
+    }
+    return characters.get(name).voiceId;
+  };
+  const finalize = (seg, i) => {
+    let out = seg;
+    const edit = speakerEdits?.[i] ?? speakerEdits?.[String(i)];
+    if (edit?.speaker) {
+      out = { ...seg, speaker: String(edit.speaker).slice(0, 60),
+        speaker_source: 'manual', needs_review: false };
+    }
+    const voiceId = voiceFor(out.speaker);
+    if (out.speaker !== NARRATOR) characters.get(out.speaker).lines += 1;
+    return { ...out, voiceId, index: i };
+  };
+  const emit = (seg) => {
+    if (seg.kind === 'chapter') hasChapter = true;
+    totalChars += seg.text.length;
+    if (collectSegments) rawSegments.push(seg);
+    else if (onSegment) onSegment(finalize(seg, segCount));
+    segCount += 1;
+  };
   const push = (t, speaker, kind, needsReview = false) => {
     const clean = String(t ?? '').trim();
     if (!clean) return;
-    for (const s of splitSentences(clean)) rawSegments.push({ text: s, speaker, kind, chapter,
+    for (const s of splitSentences(clean)) emit({ text: s, speaker, kind, chapter,
       speaker_source: needsReview ? 'guess' : 'rule', needs_review: needsReview });
   };
-  for (const paraRaw of String(text ?? '').split(/\n+/)) {
+  const processPara = (paraRaw) => {
     let para = paraRaw.trim();
-    if (!para) continue;
+    if (!para) return;
     // WS1036 tu lap muc luc: Chuong/Chapter/Phan/Hoi/Quyen/Tap/Book/Part
     // + so, so La Ma, so chu Viet/Anh, kem ten chuong neu co.
     const ch = para.match(/^(?:chương|chapter|phần|part|hồi|quyển|tập|book|volume|vol\.?|mục)\s+(\d+|[IVXLCDM]+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười(?:\s+(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín))?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|first|second|third)\b\s*(?:[:.\-–—)]\s*)?(.*)$/i);
@@ -72,7 +124,7 @@ export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, vo
           push(rest.slice(dot + 2), NARRATOR, 'narration');
         } else push(para, NARRATOR, 'chapter');
       } else push(para, NARRATOR, 'chapter');
-      continue;
+      return;
     }
     // Gach dau dong thoai: — ... hoac - ...
     const dash = para.match(/^[—–-]\s+(.+)$/);
@@ -83,7 +135,7 @@ export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, vo
       if (after) { speaker = after[1].trim(); body = body.slice(0, after.index).trim(); }
       push(body, speaker ?? lastSpeaker ?? 'Nhân vật 1', 'dialogue', !speaker);
       if (speaker) lastSpeaker = speaker;
-      continue;
+      return;
     }
     // Ten noi: "..." hoac Ten noi: ...
     const named = para.match(NAME_RE);
@@ -94,7 +146,7 @@ export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, vo
       const quoted = rest.match(/^[“"«](.+?)[”"»]\s*(.*)$/s);
       if (quoted) { push(quoted[1], speaker, 'dialogue'); if (quoted[2]) push(quoted[2], NARRATOR, 'narration'); }
       else push(rest, speaker, 'dialogue');
-      continue;
+      return;
     }
     // Ngoac kep trong doan: dan + thoai + dan, ten gan thoai neu co.
     if (/[“"«]/.test(para)) {
@@ -109,54 +161,58 @@ export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, vo
           push(part, NARRATOR, 'narration');
         }
       }
-      continue;
+      return;
     }
     push(para, NARRATOR, 'narration');
-  }
-  // WS1036: truyen khong co tieu de chuong nao ma dai thi tu chia
-  // thanh cac Phan ~100 doan de co muc luc chon/nhay duoc.
-  let autoToc = false;
-  if (!rawSegments.some((s) => s.kind === 'chapter')
-      && (rawSegments.length > 120 || rawSegments.reduce((a, s) => a + s.text.length, 0) > 60000)) {
-    autoToc = true;
-    rawSegments.forEach((s, i) => { s.chapter = Math.floor(i / 100) + 1; });
-    for (let i = 0; i < rawSegments.length; i += 100) {
-      rawSegments.splice(i, 0, { text: `Phần ${Math.floor(i / 100) + 1}`, speaker: NARRATOR,
-        kind: 'chapter', chapter: Math.floor(i / 100) + 1, speaker_source: 'rule', needs_review: false });
-    }
-  }
-  // Gan giong: nguoi dan rieng, nhan vat theo voiceMap hoac luan phien.
-  const characters = new Map();
-  let fallbackIdx = 0;
-  const voiceFor = (name) => {
-    if (name === NARRATOR) return narratorVoice;
-    if (!characters.has(name)) {
-      const mapped = voiceMap?.[name];
-      const pool = [...suggested, ...voices.map((v) => v.id)].filter((id, i, a) => validVoice(id) && id !== narratorVoice && a.indexOf(id) === i);
-      const voiceId = validVoice(mapped) ? mapped : pool[fallbackIdx++ % pool.length];
-      characters.set(name, { name, voiceId, lines: 0 });
-    }
-    return characters.get(name).voiceId;
   };
-  const segments = rawSegments.map((s, i) => {
-    const edit = speakerEdits?.[i] ?? speakerEdits?.[String(i)];
-    if (edit?.speaker) { s = { ...s, speaker: String(edit.speaker).slice(0, 60),
-      speaker_source: 'manual', needs_review: false }; }
-    const voiceId = voiceFor(s.speaker);
-    if (s.speaker !== NARRATOR) characters.get(s.speaker).lines += 1;
-    return { ...s, voiceId, index: i };
-  });
-  return {
-    ok: segments.length > 0,
-    hash: storyHash(text),
-    narrator: { name: NARRATOR, voiceId: narratorVoice },
-    characters: [...characters.values()],
-    segments,
-    autoToc,
-    notice: segments.length
-      ? `Đã phân vai ${segments.length} đoạn, ${characters.size} nhân vật.${autoToc ? ' Truyện chưa có tiêu đề chương nên CAI đã tự lập mục lục theo phần.' : ''} Bạn sửa giọng từng nhân vật trước khi đọc.`
-      : 'Chưa có truyện để phân vai. Dán truyện hoặc mở file txt rồi bấm Phân vai.',
+  let carry = '';
+  const pushText = (chunk) => {
+    feedHash(chunk);
+    const paras = (carry + String(chunk ?? '')).split(/\n+/);
+    carry = paras.pop() ?? '';
+    for (const para of paras) processPara(para);
   };
+  const finish = () => {
+    if (carry) { const rest = carry; carry = ''; processPara(rest); }
+    const digest = hash.digest('hex');
+    if (!collectSegments) {
+      return { ok: segCount > 0, hash: digest,
+        narrator: { name: NARRATOR, voiceId: narratorVoice },
+        characters: [...characters.values()], totalSegments: segCount,
+        totalChars, hasChapter };
+    }
+    // WS1036: truyen khong co tieu de chuong nao ma dai thi tu chia
+    // thanh cac Phan ~100 doan de co muc luc chon/nhay duoc.
+    let autoToc = false;
+    if (!hasChapter
+        && (rawSegments.length > 120 || totalChars > 60000)) {
+      autoToc = true;
+      rawSegments.forEach((s, i) => { s.chapter = Math.floor(i / 100) + 1; });
+      for (let i = 0; i < rawSegments.length; i += 100) {
+        rawSegments.splice(i, 0, { text: `Phần ${Math.floor(i / 100) + 1}`, speaker: NARRATOR,
+          kind: 'chapter', chapter: Math.floor(i / 100) + 1, speaker_source: 'rule', needs_review: false });
+      }
+    }
+    const segments = rawSegments.map((seg, i) => finalize(seg, i));
+    return {
+      ok: segments.length > 0,
+      hash: digest,
+      narrator: { name: NARRATOR, voiceId: narratorVoice },
+      characters: [...characters.values()],
+      segments,
+      autoToc,
+      notice: segments.length
+        ? `Đã phân vai ${segments.length} đoạn, ${characters.size} nhân vật.${autoToc ? ' Truyện chưa có tiêu đề chương nên CAI đã tự lập mục lục theo phần.' : ''} Bạn sửa giọng từng nhân vật trước khi đọc.`
+        : 'Chưa có truyện để phân vai. Dán truyện hoặc mở file txt rồi bấm Phân vai.',
+    };
+  };
+  return { push: pushText, finish };
+}
+
+export function parseStoryCast(text, opts = {}) {
+  const parser = createStoryCastParser({ ...opts, collectSegments: true });
+  parser.push(String(text ?? ''));
+  return parser.finish();
 }
 
 // --- Ghi nho vi tri doc theo tung truyen, luu ben (atomic write). ---

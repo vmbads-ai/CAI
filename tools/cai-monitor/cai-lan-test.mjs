@@ -64,7 +64,12 @@ export function parseFirewalldAllowedPorts(xml) {
   return ports;
 }
 export function lanCookieHeader(token, maxAge, secure) {
-  return `cai_lan=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`
+  // WS1045: SameSite=Lax (khong phai Strict). Quet QR mo trinh duyet tu
+  // app khac = dieu huong top-level cross-site; cookie Strict vua dat bi
+  // giu lai tren chuoi redirect nen /bat-dau tra 401 du ma dung (log that
+  // dien thoai Ethan 2026-12-28: /__lan/vao 303 -> /bat-dau 401). Lax van
+  // chan cookie tren POST cross-site, chi cho top-level GET.
+  return `cai_lan=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`
     + (secure ? '; Secure' : '');
 }
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest();
@@ -74,17 +79,19 @@ const page = (title, body) => '<!doctype html><html lang="vi"><head><meta charse
   + '<meta name="viewport" content="width=device-width,initial-scale=1">'
   + `<title>${title}</title></head><body style="font-family:system-ui;margin:2rem;line-height:1.5">`
   + `<h1>${title}</h1>${body}</body></html>`;
-const ENTRY_FORM = page('CAI — Nhập mã test',
-  '<p>Đây là cổng test tạm thời trên mạng Wi-Fi nhà. Nhập mã một lần được cấp:</p>'
-  + '<form method="get" action="/__lan/vao"><label>Mã test '
-  + '<input name="ma" autocomplete="one-time-code" required style="font-size:1.2rem"></label> '
-  + '<button type="submit" style="font-size:1.2rem">Vào CAI</button></form>');
+// WS1045: khong o nhap ma — quet QR (URL da chua ma) la tu vao.
+const ENTRY_FORM = page('CAI — Quét mã QR để vào',
+  '<p>Đây là cổng test tạm thời trên mạng Wi-Fi nhà. '
+  + 'Quét mã QR được cấp trên máy tính là vào thẳng CAI, không cần nhập mã.</p>');
 
 export function createLanTestServer({
   code = null, codeHash = null, ttlMs = LAN_TEST_MAX_MINUTES * 60000,
   upstreamPort = 49380, now = () => Date.now(), onExpire = null,
-  tls = null, onRequest = null,
+  tls = null, onRequest = null, upstreamTimeoutMs = 120000,
 } = {}) {
+  // WS1046: giu ket noi toi monitor de gui nhieu phan truyen + hoi
+  // tien trinh khong phai mo ket noi moi lien tuc.
+  const upstreamAgent = new http.Agent({ keepAlive: true, maxSockets: 8 });
   const hash = codeHash ? Buffer.from(codeHash, 'hex') : (code ? sha256(code) : null);
   if (!hash || hash.length !== 32) throw new Error('LAN_TEST_CODE_REQUIRED');
   const startedAt = now();
@@ -92,7 +99,12 @@ export function createLanTestServer({
   let codeUsed = false;
   let fails = 0;
   let lockUntil = 0;
-  const sessions = new Set(); // sha256(cookie token) hex
+  // WS1045: phien 'cho' (da quet QR, cookie chua duoc trinh duyet gui lai)
+  // va phien 'da vao'. Ma mot lan CHI tieu khi co yeu cau dau tien mang
+  // cookie hop le (vao thanh cong); cookie bi mat thi quet lai QR van
+  // duoc, khong phai xin ma moi. Khi mot phien vao thanh cong, cac phien
+  // cho khac bi huy de ma khong mo duoc phien thu hai.
+  const sessions = new Map(); // sha256(cookie token) hex -> { confirmed }
   let expireTimer = null;
 
   const handler = (req, res) => {
@@ -139,12 +151,12 @@ export function createLanTestServer({
         fails += 1;
         if (fails >= 5) { lockUntil = now() + 5 * 60000; fails = 0; }
         return send(401, 'text/html; charset=utf-8', page('CAI — Mã không đúng',
-          '<p>Mã sai hoặc đã dùng rồi (mỗi mã chỉ dùng một lần). '
-          + '<a href="/__lan/">Nhập lại</a></p>'));
+          '<p>Mã sai hoặc đã vào thành công rồi (mỗi mã chỉ vào một lần). '
+          + 'Quét mã QR mới được cấp trên máy tính giúp CAI.</p>'));
       }
-      codeUsed = true;
+      // Chua tieu ma: chi tao phien cho, tieu khi vao thanh cong (duoi).
       const token = crypto.randomBytes(32).toString('hex');
-      sessions.add(sha256(token).toString('hex'));
+      sessions.set(sha256(token).toString('hex'), { confirmed: false });
       const maxAge = Math.max(1, Math.floor((expiresAt - now()) / 1000));
       return send(303, 'text/html; charset=utf-8', page('CAI — Đang vào…',
         '<p><a href="/bat-dau">Vào CAI</a></p>'), {
@@ -154,8 +166,15 @@ export function createLanTestServer({
     }
 
     const cookie = /(?:^|;\s*)cai_lan=([0-9a-f]{64})/.exec(req.headers.cookie ?? '')?.[1];
-    if (!cookie || !sessions.has(sha256(cookie).toString('hex'))) {
+    const session = cookie ? sessions.get(sha256(cookie).toString('hex')) : null;
+    if (!session) {
       return send(401, 'text/html; charset=utf-8', ENTRY_FORM);
+    }
+    if (!session.confirmed) {
+      // Vao thanh cong lan dau: gio moi tieu ma mot lan + huy phien cho khac.
+      session.confirmed = true;
+      codeUsed = true;
+      for (const [k, v] of sessions) if (!v.confirmed) sessions.delete(k);
     }
     if (!lanTestRouteAllowed(req.method, url.pathname)) {
       return json(403, { ok: false, reason: 'LAN_TEST_LIMITED',
@@ -186,16 +205,22 @@ export function createLanTestServer({
     if (headers.origin) headers.origin = `http://127.0.0.1:${upstreamPort}`;
     if (headers['sec-fetch-site']) headers['sec-fetch-site'] = 'same-origin';
     const up = http.request({ host: '127.0.0.1', port: upstreamPort,
-      method: req.method, path: req.url, headers }, (upRes) => {
+      method: req.method, path: req.url, headers, agent: upstreamAgent }, (upRes) => {
       const out = { ...upRes.headers };
       delete out['set-cookie']; delete out.connection;
       out['cache-control'] = 'no-store';
       res.writeHead(upRes.statusCode ?? 502, out);
       upRes.pipe(res);
     });
+    // WS1046: monitor treo/khoi dong lai giua chung thi tra 502 loi
+    // thuong sau han cho ro rang, dien thoai tu thu lai va gui tiep
+    // phan con thieu (khong treo vo han, khong bao mat ket noi chung).
+    up.setTimeout(upstreamTimeoutMs, () => {
+      up.destroy(new Error('CAI_UPSTREAM_TIMEOUT'));
+    });
     up.on('error', () => {
       if (!res.headersSent) json(502, { ok: false, reason: 'CAI_NOT_RUNNING',
-        notice: 'CAI trên máy tính chưa chạy. Mở CAI trên máy tính rồi thử lại.' });
+        notice: 'CAI trên máy tính chưa trả lời kịp (có thể đang khởi động lại). CAI sẽ tự thử lại, phần đã gửi vẫn giữ nguyên.' });
       else res.end();
     });
     if (bodyBuf) { delete headers['content-length']; up.end(bodyBuf); }
@@ -203,6 +228,11 @@ export function createLanTestServer({
     }
   };
   const server = tls ? https.createServer(tls, handler) : http.createServer(handler);
+  // Gui phan truyen 3MB qua Wi-Fi cham can hon han mac dinh cua Node
+  // o khau header; tong yeu cau van co tran de khong treo mai.
+  server.headersTimeout = 30000;
+  server.requestTimeout = 300000;
+  server.keepAliveTimeout = 65000;
   server.caiLanSecure = Boolean(tls);
   server.caiLanExpiresAt = expiresAt;
   server.caiLanArmExpiry = () => {
@@ -265,7 +295,8 @@ if ((process.argv[1] ?? '').endsWith('cai-lan-test.mjs')) {
           + `sudo firewall-cmd --add-port=${port}/tcp --timeout=${minutes * 60}`);
       }
     } catch { /* khong co firewalld/zone file thi bo qua */ }
-    const server = createLanTestServer({ code, codeHash, tls,
+    const upstreamPort = Number(arg("--upstream", "49380")) || 49380;
+    const server = createLanTestServer({ code, codeHash, tls, upstreamPort,
       ttlMs: minutes * 60000, onExpire: () => process.exit(0),
       onRequest: (r) => console.log(`[lan] ${r.at} ${r.remote} ${r.method} ${r.pathname} ${r.status}`) });
     server.on('error', (e) => { console.error('Chưa mở được cổng test: ' + e.message); process.exit(1); });
