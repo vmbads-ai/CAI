@@ -22,7 +22,7 @@ test('ws859: kiem ke 45 nut + 19 o tinh + form key dong, moi nut co handler, 0 i
   const html = renderStartHtml('linux');
   const buttons = [...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)];
   const inputs = [...html.matchAll(/<(?:input|select|textarea)\b[^>]*>/g)];
-  assert.equal(inputs.length, 74) // WS1029 -1 o van ban the Dich (dich trong Tro chuyen, giu 2 chon ngon ngu); WS1027 +1 o tick tai lieu cong khai OCR du phong; WS1024 +3 o Dich doan ngan (2 chon ngon ngu + 1 o van ban); WS1015: bo o Nghien cuu web rieng; // WS1014 -1 o nhap Tong quan; WS1007/1008 +4 o Tong quan/tim/thanh truot // WS1005 +6 o tim/lat trang/toc do // WS1002 +5 o quoc gia/mui gio/ngon ngu; WS994 +1 Jina; WS993 +1 Enter; WS991 -1 hop Cong cu khac
+  assert.equal(inputs.length, 77) // WS1029 -1 o van ban the Dich (dich trong Tro chuyen, giu 2 chon ngon ngu); WS1027 +1 o tick tai lieu cong khai OCR du phong; WS1024 +3 o Dich doan ngan (2 chon ngon ngu + 1 o van ban); WS1015: bo o Nghien cuu web rieng; // WS1014 -1 o nhap Tong quan; WS1007/1008 +4 o Tong quan/tim/thanh truot // WS1005 +6 o tim/lat trang/toc do // WS1002 +5 o quoc gia/mui gio/ngon ngu; WS994 +1 Jina; WS993 +1 Enter; WS991 -1 hop Cong cu khac
   assert.match(html, /id="keyInputs"/);
   assert.match(html, /input\.type="password"/);
   assert.match(html, /setAttribute\("aria-label","Dán key "/);
