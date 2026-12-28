@@ -138,7 +138,8 @@ export function saveStoryPosition(dir, pos) {
   fs.mkdirSync(dir, { recursive: true });
   const all = loadStoryPositions(dir);
   all[pos.hash] = {
-    hash: pos.hash, title: String(pos.title ?? '').slice(0, 120),
+    hash: pos.hash, libraryId: pos.libraryId ?? all[pos.hash]?.libraryId ?? null,
+    title: String(pos.title ?? '').slice(0, 120),
     chapter: pos.chapter ?? 1, segmentIndex: pos.segmentIndex ?? 0,
     segmentText: String(pos.segmentText ?? '').slice(0, 200),
     offsetSeconds: pos.offsetSeconds ?? 0, voiceMap: pos.voiceMap ?? {},
@@ -171,6 +172,13 @@ export function resolveResumePosition(segments, saved, currentHash) {
     const idx = segments.findIndex((s) => s.text.includes(needle.slice(0, 60)) || needle.includes(s.text.slice(0, 60)));
     if (idx >= 0) return { segmentIndex: idx, exact: false, chapter: segments[idx].chapter ?? 1,
       notice: `Truyện đã đổi nội dung, CAI tìm thấy đoạn gần nhất: chương ${segments[idx].chapter ?? 1} đoạn ${idx + 1}` };
+  }
+  // WS1026: cung so doan = cung cau truc sach, tin chi so da luu
+  // du hash lech (vd doi cach ghi tep), khong bat nghe lai tu dau.
+  if (saved.totalSegments === segments.length && Number.isFinite(saved.segmentIndex)) {
+    const idx = Math.min(Math.max(0, saved.segmentIndex), segments.length - 1);
+    if (idx > 0) return { segmentIndex: idx, exact: false, chapter: segments[idx].chapter ?? saved.chapter ?? 1,
+      notice: `Nghe tiếp từ chương ${segments[idx].chapter ?? saved.chapter ?? 1} đoạn ${idx + 1}` };
   }
   return { segmentIndex: 0, exact: false, notice: 'Truyện đã đổi nội dung và không tìm thấy đoạn cũ, CAI đọc lại từ đầu.' };
 }
