@@ -27,6 +27,7 @@ const ALLOW_POST = new Set([
   '/api/voice-native/speak', '/api/voice-native/speak-stream',
   '/api/voice-native/tts-online', '/api/voice-native/transcribe',
   '/api/voice-native/story-cast', '/api/voice-native/story-position',
+  '/api/voice-native/story-import', '/api/voice-native/story-library',
   '/api/voice-native/story-report',
 ]);
 
@@ -132,6 +133,24 @@ export function createLanTestServer({
         notice: 'Cổng test điện thoại không mở phần này (key/cài đặt/xóa/điều khiển máy). '
           + 'Phần đó làm trên máy tính giúp CAI.' });
     }
+    // WS1043: dien thoai duoc them/mo truyen, nhung xoa sach van chi tren
+    // may tinh. Doc body story-library (tran 13MB) de chan action delete.
+    if (req.method === 'POST' && url.pathname === '/api/voice-native/story-library') {
+      const chunks = []; let size = 0;
+      req.on('data', (c) => { size += c.length; if (size <= 13 * 1024 * 1024) chunks.push(c); });
+      req.on('end', () => {
+        let action = '';
+        try { action = String(JSON.parse(Buffer.concat(chunks).toString('utf8')).action ?? ''); } catch { /* monitor tu bao loi */ }
+        if (action === 'delete') {
+          return json(403, { ok: false, reason: 'LAN_TEST_LIMITED',
+            notice: 'Xóa truyện làm trên máy tính giúp CAI. Trên điện thoại bạn thêm và mở truyện được.' });
+        }
+        proxy(Buffer.concat(chunks));
+      });
+      return;
+    }
+    proxy(null);
+    function proxy(bodyBuf) {
     const headers = { ...req.headers };
     delete headers.cookie; delete headers.connection; delete headers.referer;
     headers.host = `127.0.0.1:${upstreamPort}`;
@@ -150,7 +169,9 @@ export function createLanTestServer({
         notice: 'CAI trên máy tính chưa chạy. Mở CAI trên máy tính rồi thử lại.' });
       else res.end();
     });
-    req.pipe(up);
+    if (bodyBuf) { delete headers['content-length']; up.end(bodyBuf); }
+    else req.pipe(up);
+    }
   });
   server.caiLanExpiresAt = expiresAt;
   server.caiLanArmExpiry = () => {
