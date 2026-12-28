@@ -49,11 +49,29 @@ export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, vo
   for (const paraRaw of String(text ?? '').split(/\n+/)) {
     let para = paraRaw.trim();
     if (!para) continue;
-    const ch = para.match(/^(?:chương|chapter|phần|hồi)\s+(\d+|[IVX]+)\b[:.\s-]*/i);
-    if (ch) {
-      const n = parseInt(ch[1], 10);
-      if (Number.isFinite(n)) chapter = n;
-      push(para, NARRATOR, 'chapter');
+    // WS1036 tu lap muc luc: Chuong/Chapter/Phan/Hoi/Quyen/Tap/Book/Part
+    // + so, so La Ma, so chu Viet/Anh, kem ten chuong neu co.
+    const ch = para.match(/^(?:chương|chapter|phần|part|hồi|quyển|tập|book|volume|vol\.?|mục)\s+(\d+|[IVXLCDM]+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười(?:\s+(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín))?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|first|second|third)\b\s*(?:[:.\-–—)]\s*)?(.*)$/i);
+    if (ch && (para.length <= 160 || /[:.\-–—)]/.test(para.slice(0, 40)))) {
+      const words = { 'một':1,'hai':2,'ba':3,'bốn':4,'năm':5,'sáu':6,'bảy':7,'tám':8,'chín':9,'mười':10,
+        one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,
+        first:1,second:2,third:3 };
+      const roman = (t) => { const v={I:1,V:5,X:10,L:50,C:100,D:500,M:1000}; let n=0;
+        for (let i=0;i<t.length;i++) n += (v[t[i]] < (v[t[i+1]]||0) ? -v[t[i]] : v[t[i]]); return n; };
+      const tok = ch[1].toLowerCase().trim();
+      let n = parseInt(tok, 10);
+      if (!Number.isFinite(n)) n = words[tok] ?? (/^mười\s+/.test(tok) ? 10 + (words[tok.split(/\s+/)[1]] || 0)
+        : (/^[ivxlcdm]+$/i.test(tok) ? roman(tok.toUpperCase()) : NaN));
+      if (Number.isFinite(n) && n > 0) chapter = n;
+      // Tieu de dai kem than bai: tach tieu de (toi dau cham dau) va than.
+      const rest = (ch[2] || '').trim();
+      if (para.length > 160 && rest) {
+        const dot = rest.indexOf('. ');
+        if (dot > 0 && dot <= 90) {
+          push(para.slice(0, para.length - rest.length) + rest.slice(0, dot + 1), NARRATOR, 'chapter');
+          push(rest.slice(dot + 2), NARRATOR, 'narration');
+        } else push(para, NARRATOR, 'chapter');
+      } else push(para, NARRATOR, 'chapter');
       continue;
     }
     // Gach dau dong thoai: — ... hoac - ...
@@ -95,6 +113,18 @@ export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, vo
     }
     push(para, NARRATOR, 'narration');
   }
+  // WS1036: truyen khong co tieu de chuong nao ma dai thi tu chia
+  // thanh cac Phan ~100 doan de co muc luc chon/nhay duoc.
+  let autoToc = false;
+  if (!rawSegments.some((s) => s.kind === 'chapter')
+      && (rawSegments.length > 120 || rawSegments.reduce((a, s) => a + s.text.length, 0) > 60000)) {
+    autoToc = true;
+    rawSegments.forEach((s, i) => { s.chapter = Math.floor(i / 100) + 1; });
+    for (let i = 0; i < rawSegments.length; i += 100) {
+      rawSegments.splice(i, 0, { text: `Phần ${Math.floor(i / 100) + 1}`, speaker: NARRATOR,
+        kind: 'chapter', chapter: Math.floor(i / 100) + 1, speaker_source: 'rule', needs_review: false });
+    }
+  }
   // Gan giong: nguoi dan rieng, nhan vat theo voiceMap hoac luan phien.
   const characters = new Map();
   let fallbackIdx = 0;
@@ -122,8 +152,9 @@ export function parseStoryCast(text, { narratorVoiceId = null, voiceMap = {}, vo
     narrator: { name: NARRATOR, voiceId: narratorVoice },
     characters: [...characters.values()],
     segments,
+    autoToc,
     notice: segments.length
-      ? `Đã phân vai ${segments.length} đoạn, ${characters.size} nhân vật. Bạn sửa giọng từng nhân vật trước khi đọc.`
+      ? `Đã phân vai ${segments.length} đoạn, ${characters.size} nhân vật.${autoToc ? ' Truyện chưa có tiêu đề chương nên CAI đã tự lập mục lục theo phần.' : ''} Bạn sửa giọng từng nhân vật trước khi đọc.`
       : 'Chưa có truyện để phân vai. Dán truyện hoặc mở file txt rồi bấm Phân vai.',
   };
 }
