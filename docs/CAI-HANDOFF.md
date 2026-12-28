@@ -12,38 +12,65 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-28 03:06 +07 (Asia/Ho_Chi_Minh)
-- Master: `32460816` (Merge pull request #9 from vmbads-ai/cai/ws1017-fix-16-test)
+- Ảnh chụp lúc: 2026-12-28 21:59 +07 (Asia/Ho_Chi_Minh)
+- Master: `210cca8` (Merge pull request #48 from vmbads-ai/cai/ws1055-monitor-nhe)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
-  - `cai/ws1017-fix-16-test abc71bcc`
-  - `cai/ws1016-ma-sat 2c40ed33`
-  - `cai/ws1015b-nghe-tiep-gon cd7e3bf0`
-  - `cai/ws1015-tu-cuon-truyen 796c5de3`
-  - `cai/ws1014-don-tong-quan ac09df34`
-  - `cai/ws1013-ma-sat 891eaa34`
-  - `cai/ws1012-ma-sat adf35e97`
-  - `cai/ws1011-ma-sat 28374a06`
-  - `cai/ws1010-design-system db6add72`
+  - `cai/ws1055-monitor-nhe d13fd4f`
+  - `cai/ws1054-monitor-tu-tat c2dc91c`
+  - `cai/ws1048-thu-gon-thu-vien 8fa2f57`
+  - `cai/ws1047-so-mau-giao-dien bf9c5d7`
+  - `cai/ws1053-tro-chuyen-day-du eb7a36d`
+  - `cai/ws1052-hoi-dap 01dae74`
+  - `cai/ws1049b-resource-log c761b98`
+  - `cai/ws1049-resource-log 60a699d`
+  - `cai/ws1046-truyen-lon-tu-thu-lai b588b73`
+  - `cai/ws1040-chu-nut-ro c1389d6`
+  - `cai/ws1044-lan-https-firewall 9972aa0`
+  - `cai/ws1042-ui-chuan 5195660`
 <!-- CAI-HANDOFF-DYNAMIC:END -->
+
+## Trạng thái hiện tại (2026-12-28 21:56 +07; đo lại trước khi tin)
+
+- Master công khai `210cca8` (PR #48, WS1055 monitor nhẹ khi rảnh);
+  đo 21:56 không PR mở; test WS1055 đã có trong danh sách `test:mvp`.
+- Từ WS1028 đến WS1055 đã gộp: dịch vụ miễn phí không đăng ký + dịch
+  ngắn trong Trò chuyện, OCR VLM tùy chọn, giao diện 6 tab (bỏ Tổng quan,
+  mở thẳng Trò chuyện), Nghe truyện (mục lục chương, thu gọn thư viện,
+  nhập HTML lớn tự thử lại/tự nhập tiếp sau khởi động lại), vào bằng
+  điện thoại cùng Wi-Fi/LAN qua QR HTTPS, hỏi đáp trả lời thật không lặp
+  chào, log tài nguyên theo mục/tác vụ, monitor kiểm thử cách ly tự tắt
+  khi rảnh, monitor chính nhẹ khi rảnh (cờ `--jitless` thống nhất mọi
+  đường mở, rảnh 5 phút dọn cache + GC).
+- Kiểm chứng gần nhất: kiểm thay thế trên máy Owner Node 22+26
+  1969 test/1850 đạt/0 lỗi/119 bỏ qua ở bản đầy đủ, quét secret sạch;
+  `test:mvp` công khai 1968/1829/0/139 chạy trước khi thêm WS1055 vào
+  danh sách. Node tối thiểu 22.
+- Gói beta sạch đóng từ master mới nhất, quét 0 secret/email/key, test
+  giải nén đạt; chưa mời/gửi ai, chưa release/tag stable.
+- Catalog free-provider ký Ed25519, hết hạn 2027-02-10, ký lại trước
+  2027-02-07; client tự cập nhật khi mở + mỗi 6 giờ.
+- Còn tồn thật: loa/micro/EPUB thật, người dùng beta thật, điện thoại
+  thật vào qua QR, PSS monitor rảnh <50 MB. Mục 7 bên dưới là lịch sử/
+  hàng đợi cũ, chỉ còn giá trị khi đối chiếu trạng thái đo thật ở đây.
+
 
 ## 1. CAI là gì, phạm vi bản hiện tại
 
 - CAI là hệ điều phối AI local/offline phi thương mại của Owner (Ethan),
-  Node.js, repo GitHub private `vmbads-ai/CAI`, workspace trên máy Owner là
+  Node.js, repo công khai `vmbads-ai/CAI` (bản sạch) + repo riêng tư
+  `vmbads-ai/CAI-private-archive` (lịch sử đầy đủ), workspace trên máy Owner là
   `linux-setup`. Mục tiêu: hệ tự vận hành, dùng được thật, không trả phí.
 - Bản hiện tại: **một máy, Linux trước**. Windows thật/macOS sạch, truyền dữ
   liệu giữa các máy (D2), phê duyệt WebAuthn, nhiều máy/nhiều người/hosted là
   bản sau — không tính vào bản này, không chặn Linux beta.
 - Giấy phép: PolyForm Noncommercial License 1.0.0 (free phi thương mại;
-  kinh doanh phải xin phép Owner bằng văn bản). Repo vẫn private, chưa
-  public/release/tag `stable` — các việc đó cần Owner quyết riêng.
+  kinh doanh phải xin phép Owner bằng văn bản). Repo công khai đã mở
+  (2026-12-27); chưa release/tag `stable` — cần Owner quyết riêng.
 - Phần trăm (giữ tách riêng, không tự nâng khi chưa có người thử thật):
   lõi đã làm 91–92%, lõi đã kiểm chứng 90–92%, lớp sản phẩm ~88% (85–90%).
-- Beta kín Linux 2 người: gói đóng băng trên master `7cd67104e` (PR #156)
-  đã gửi về phía hai cộng tác viên đầu tiên nhưng **chưa ai mở/cài, chưa bắt
-  đầu thử**; còn chờ biên nhận cuối của đúng gói. Mở rộng 5 người chỉ khi
-  0 lỗi P0. Đóng băng lại bằng `scripts/cai-beta-freeze.mjs` trên master mới
-  nhất trước khi mời đợt tiếp theo.
+- Beta kín Linux: gói sạch đóng từ master mới nhất (xem mục Trạng
+  thái hiện tại), chưa mời/gửi ai; đóng băng lại ở master mới nhất
+  trước khi mời, không mở rộng cho người lạ khi Owner chưa quyết.
 
 ## 2. Cách AI mới bắt đầu (đọc theo thứ tự)
 
@@ -81,8 +108,9 @@
   merge. Chỉ PR ngay khi lỗi lớn (P0/an toàn/dữ liệu/secret/chi phí, chặn
   việc khác, ảnh hưởng bản đang dùng) hoặc cập nhật lớn (mốc tính
   năng/beta/đóng băng gói).
-- Merge: cập nhật nhánh với master mới nhất, chờ CI `test-mvp (18)` +
-  `test-mvp (26)` xanh đúng head, quét secret sạch, rồi merge ghim head SHA
+- Merge: cập nhật nhánh với master mới nhất, chờ CI `test-mvp (22)` +
+  `test-mvp (26)` xanh đúng head (Actions hết hạn mức thì kiểm thay thế
+  trên máy Owner đúng head, ghi rõ), quét secret sạch, rồi merge ghim head SHA
   (`gh pr merge --merge --match-head-commit <HEAD_SHA>` bằng `gh` đã đăng
   nhập trên máy Owner). PR song song merge tuần tự, refresh master + CI lại.
   PR lỗi tự sửa, không escalate việc chấp nhận.
@@ -135,7 +163,7 @@
 - ChatGPT/Gemini/Claude không còn là bên vận hành CAI; giữ evidence lịch sử,
   không browser relay, không chờ packet của chúng.
 
-## 7. Hàng đợi việc còn mở (tại ảnh chụp)
+## 7. Lịch sử và hàng đợi cũ (đối chiếu mục Trạng thái hiện tại)
 
 WS966 (2026-12-27, mục (1) thứ tự Ethan chốt xử lý đánh giá ngoài):
 5 lỗ P0 đã khóa — chưa Đồng ý vẫn ghi/gửi ở tầng máy chủ, symlink
@@ -194,9 +222,9 @@ Chặn phát hành/limit đã biết trong gói gom:
 - Docker WS964 đã vào bản chính nhưng CHƯA build thật (muse-cai không
   quyền docker): Ethan chạy một lệnh `bash scripts/cai-docker-test.sh`.
 - Catalog: collector vào repo tools/cai-catalog-collector/, timer
-  cảnh báo hạn hằng ngày (còn <=3 ngày), ký lại trước 2027-01-07
-  (hạn 2027-01-10); timer thu thập/ký/đẩy chỉ bật trên VPS có khóa
-  ký + deploy key riêng, chưa bật.
+  cảnh báo hạn hằng ngày (còn <=3 ngày). Đã ký lại: hạn 2027-02-10,
+  ký lại trước 2027-02-07; timer thu thập/ký/đẩy chỉ bật trên VPS có
+  khóa ký + deploy key riêng, chưa bật.
 - Đọc truyện: PDF ảnh/scan cần OCR **chưa hỗ trợ** (báo rõ cho người
   dùng, không đoán chữ); DOC cũ cần công cụ ngoài (antiword/catdoc)
   chưa có trên máy Owner thì báo lưu lại docx/txt; PRC KF8 phức tạp có
