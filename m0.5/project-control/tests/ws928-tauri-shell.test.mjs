@@ -144,7 +144,7 @@ test('WS928 chay viec tung muc: danh sach buoc loi thuong, chi hien khi chay', (
     assert.ok(monitor.includes(step), `thieu buoc ${step}`);
   }
   assert.match(monitor, /box\.hidden=false;draw\(2,false\)/);
-  assert.match(monitor, /draw\(r\.ok===false\?2:5,r\.ok===false\)/);
+  assert.match(monitor, /draw\(r\.status===\\\"done_verified\\\"\?5:2,r\.status!==\\\"done_verified\\\"\)/);
   assert.match(monitor, /runClock/);
 });
 
