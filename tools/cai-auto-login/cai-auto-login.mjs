@@ -15,6 +15,15 @@
 //   mailbox-ledger [n]          so lay ma/link (chi ma bam, khong noi dung thu)
 //   mailbox-fetch <trang>       lay ma/link tu hop thu rieng (mac dinh chi
 //                               bao co/khong; --for-adapter moi tra ma/link)
+//   login <url> [--account <email>] [--headless]
+//                               WS1065: King giao viec dang nhap, CAI tu
+//                               dien tu kho khoa he dieu hanh trong trinh
+//                               duyet rieng; chi in ket qua, khong mat khau.
+//                               Exit 0 da dang nhap, 2 cho chu may, 1 loi.
+//   browser-status              trang thai trinh duyet CAI/kho khoa (khong bi mat)
+//   browser-open [url]          mo trinh duyet CAI de chu may dang nhap Google 1 lan
+//   set-default-account <email> email dang ky mac dinh (khong phai mat khau)
+//   google-ready on|off         chu may da dang nhap Google trong trinh duyet CAI
 //   extract-code <trang>        doc thu JSON tu stdin, in trang thai boc ma
 //                               (ma chi tra cho tien trinh goi qua stdout noi bo
 //                               khi co --for-adapter; mac dinh chi bao co/khong)
@@ -29,6 +38,9 @@ import {
   saveMailboxConfig, storeMailboxPassword, mailboxStatus,
   fetchSignupCode, readSignupMailLedger,
 } from '../../m0.5/project-control/product-signup-mailbox.mjs';
+import {
+  runBrowserLogin, browserLoginStatus, openCaiBrowser, saveLoginSettings,
+} from '../../m0.5/project-control/product-browser-login.mjs';
 
 const [command, arg] = process.argv.slice(2);
 const print = (obj) => process.stdout.write(`${JSON.stringify(obj, null, 2)}\n`);
@@ -102,7 +114,37 @@ if (command === 'status') {
   if (process.argv.includes('--for-adapter')) print(result);
   else print({ ok: result.ok, kind: result.kind, reason: result.reason });
   if (!result.ok) process.exit(1);
+} else if (command === 'login') {
+  const args = process.argv.slice(3);
+  const accountIdx = args.indexOf('--account');
+  const result = await runBrowserLogin({
+    url: arg,
+    account: accountIdx >= 0 ? args[accountIdx + 1] : undefined,
+    headless: args.includes('--headless') ? true : null,
+  });
+  print(result);
+  process.exit(result.ok ? 0 : result.status === 'waiting-owner' ? 2 : 1);
+} else if (command === 'browser-status') {
+  print({
+    browserLogin: browserLoginStatus({}),
+    keyStore: keyStoreStatus({}),
+    walletAllowlist: readWalletAllowlist({}),
+    recentLedger: readLoginLedger({ limit: 10 }),
+  });
+} else if (command === 'browser-open') {
+  const result = openCaiBrowser({ url: arg ?? undefined });
+  print(result);
+  if (!result.ok) process.exit(1);
+} else if (command === 'set-default-account') {
+  const result = saveLoginSettings({ patch: { defaultAccount: arg ?? null } });
+  print(result.ok ? { ok: true, browserLogin: browserLoginStatus({}) } : result);
+  if (!result.ok) process.exit(1);
+} else if (command === 'google-ready') {
+  if (!['on', 'off'].includes(arg)) { print({ ok: false, reason: 'invalid' }); process.exit(64); }
+  const result = saveLoginSettings({ patch: { googleReady: arg === 'on' } });
+  print(result.ok ? { ok: true, browserLogin: browserLoginStatus({}) } : result);
+  if (!result.ok) process.exit(1);
 } else {
-  process.stderr.write('Dung: cai-auto-login.mjs status|ledger|allow-wallet <trang>|deny-wallet <trang>|create-password <trang>|plan <url>|sign-siwe <url>|extract-code <trang>|mailbox-status|mailbox-configure <host> <user> [port]|mailbox-ledger|mailbox-fetch <trang>\n');
+  process.stderr.write('Dung: cai-auto-login.mjs status|ledger|allow-wallet <trang>|deny-wallet <trang>|create-password <trang>|plan <url>|sign-siwe <url>|extract-code <trang>|mailbox-status|mailbox-configure <host> <user> [port]|mailbox-ledger|mailbox-fetch <trang>|login <url> [--account <email>] [--headless]|browser-status|browser-open [url]|set-default-account <email>|google-ready on|off\n');
   process.exit(64);
 }

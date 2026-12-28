@@ -56,7 +56,7 @@ test.skip('WS743 manifest exactness (§A.2-3, as reconciled by WS743A): 43 paths
   assert.equal(new Set([...REG3, ...deliverables]).size, 43);
   for (const p of all) assert.ok(fs.existsSync(path.join(ROOT, p)), `manifest file missing: ${p}`);
   // SHA256 anchors recorded in COMMIT-REVIEW (drift guards for review).
-  assert.ok(sha(path.join(ROOT, 'package.json')).startsWith('c65f1fa5da38774277ff7e28ccb4571f8a779ab87669222feb97eafc0c755603'));
+  assert.ok(sha(path.join(ROOT, 'package.json')).startsWith('fd43bf8a638c507cd43885587129fe2b6fdeae68259d53812c522c0ed712629c'));
   // WS748: ws600 anchor moved (post-baseline deletions added; new sha 4fb30376c003).
   assert.ok(sha(path.join(PC, 'tests/ws600-owner-initial-commit-decision.test.mjs')).startsWith('a727e6081219093fb4c6e2286ded398bbd8b74e129ba8c9b9fcb8bbe25559db6'));
   assert.ok(sha(path.join(ROOT, 'reports/CAI-WORK-742-FINAL-REPORT.md')).startsWith('4ed01e796ccb'));
