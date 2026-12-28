@@ -248,7 +248,7 @@ test('WS938d tro chuyen nhe mac dinh, nhiem vu theo hang khi chon', () => {
   assert.match(monitor, /Làm việc/);
   assert.match(monitor, /let sendMode="chat"/);
   assert.match(monitor, /if\(sendMode!=="chat"&&sendMode!=="hands"\)\{/);
-  assert.match(monitor, /persPost\(\{action:"chat",text\}\)/);
+  assert.match(monitor, /persPost\(\{action:"chat",text,history:/);
 });
 
 test('WS938e linh vat hoat hinh va ca nhan hoa giao dien', () => {

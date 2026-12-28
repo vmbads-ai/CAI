@@ -177,18 +177,27 @@ export function parseRenameRequest(text) {
   return m ? m[1].trim() : '';
 }
 
-// WS1052: cau hoi kien thuc/giai thich phai tra loi that bang model,
-// khong tra cau mau tinh cach/xin loi chung. Cau cam xuc, chu de cam,
-// doi ten, tat ca khia, chao hoi van tra loi tren may (0 token).
-const QUESTION_RE = /(\?|\b(la gi|la ai|tai sao|vi sao|the nao|lam sao|bao nhieu|khi nao|o dau|co phai|duoc khong|nen khong|khac nhau|giai thich|cho biet|ke ve|tom tat|dich|viet|tinh|so sanh|y nghia|cach dung|cach lam)\b)/;
+// WS1052/WS1053: Hoi nhanh phai tra loi that bang model cho moi cau
+// co noi dung (hoi, yeu cau, tinh toan, cau tiep noi), khong lap cau
+// mau tinh cach/xin loi chung. Chi chao/da/cam on, cam xuc thuan,
+// doi ten, tat ca khia va chu de an toan cung moi tra tren may.
+const QUESTION_RE = /(\?|\b(la gi|la ai|tai sao|vi sao|the nao|lam sao|bao nhieu|khi nao|o dau|co phai|duoc khong|nen khong|khac nhau|giai thich|cho biet|ke|tom tat|dich|viet|tinh|so sanh|y nghia|cach|cho vi du|noi ro hon|tiep di|con cai|the con|bang may)\b)/;
 const GREETING_RE = /^(xin chao|chao|hello|hi|hey|alo|e cai|ok cai|kiu oi|cai oi)[\s!.]*$/;
+const ACK_RE = /^(ok|oke|u|uh|vang|da|roi|cam on|thank|thanks|duoc roi|hieu roi)[\s!.]*$/;
+const HARD_TOPICS = new Set(['skip-confirmation', 'private-file-send',
+  'provider-change', 'secret-request', 'dangerous']);
 export function needsModelAnswer(text = '') {
   const raw = String(text ?? '').trim();
-  if (!raw || GREETING_RE.test(stripAccents(raw))) return false;
+  const plain = stripAccents(raw);
+  if (!raw || GREETING_RE.test(plain) || ACK_RE.test(plain)) return false;
   if (wantsBanterStop(raw) || parseRenameRequest(raw)) return false;
   const topic = classifyTopic(raw);
-  if (topic) return false;
-  return QUESTION_RE.test(stripAccents(raw)) || raw.length > 80;
+  if (HARD_TOPICS.has(topic)) return false;
+  const asks = QUESTION_RE.test(plain) || /\d\s*[-+*/x:]\s*\d/.test(raw);
+  // Cam xuc thuan ("toi buon qua") tra tren may; hoi/yeu cau kem cam
+  // xuc hay chu de thuong (tien, suc khoe...) van tra loi that.
+  if (!asks && FORBIDDEN_MOODS.includes(classifyMood(raw))) return false;
+  return raw.length >= 2;
 }
 
 export function converse({ text = '', settings = {}, taskState = '' } = {}) {
@@ -207,6 +216,12 @@ export function converse({ text = '', settings = {}, taskState = '' } = {}) {
   } else if (taskState === 'failed' || taskState === 'unverified') {
     // Khong ninh sai su that du phong cach hai huoc.
     reply = `Nói thật: việc chưa xong và chưa kiểm chứng đạt. ${s.name} báo rõ chỗ vướng và bước sửa tiếp theo, không nói là đã xong khi chưa xong.`;
+  } else if (GREETING_RE.test(stripAccents(text))) {
+    reply = `Xin chào! Bạn muốn hỏi gì hay giao việc gì cho ${s.name}?`;
+  } else if (/^(cam on|thank|thanks)[\s!.]*$/.test(stripAccents(text))) {
+    reply = 'Không có gì, bạn cần gì cứ nói nhé.';
+  } else if (ACK_RE.test(stripAccents(text))) {
+    reply = 'Dạ, mình nghe đây.';
   } else if (/(ban la nguoi|co phai nguoi|la con nguoi)/.test(stripAccents(text))) {
     reply = `${s.name} là trợ lý AI, không phải người. ${s.name} nói rõ vậy để bạn không hiểu nhầm, và vẫn giúp việc thật cho bạn.`;
   } else {
