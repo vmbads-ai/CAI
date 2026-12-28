@@ -98,11 +98,15 @@ test('ws1024 apertium cap and unsupported pair', async () => {
   assert.equal(r.reason, 'APERTIUM_PAIR_UNSUPPORTED');
 });
 
-test('ws1024 monitor wires card and api', () => {
+test('ws1024 monitor wires chat translate and api (WS1029 bo the rieng)', () => {
   const src = fs.readFileSync(new URL(
     '../../../tools/cai-monitor/cai-monitor.mjs', import.meta.url), 'utf8');
   assert.ok(src.includes("'/api/translate': ['POST']"));
-  assert.ok(src.includes('id="dich-doan-ngan"'));
+  assert.ok(!src.includes('dich-doan-ngan'));
+  assert.ok(!src.includes('Dịch đoạn ngắn'));
+  assert.ok(src.includes('id="trBar"'));
+  assert.ok(src.includes('id="trGo"'));
+  assert.ok(src.includes('caiAddChat("cai",r.ok?r.translated_text'));
   assert.ok(src.includes('translateShortText'));
   assert.ok(src.includes('không gửi email'));
 });
