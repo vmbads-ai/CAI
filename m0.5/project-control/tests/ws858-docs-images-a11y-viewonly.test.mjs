@@ -100,7 +100,7 @@ test('ws858: khong hua muc Cai dat/Nang cao, wake/ghi mau kiem quyen truoc micro
   const html = renderStartHtml('linux');
   assert.ok(!html.includes('Thu hồi trong Cài đặt'), 'con hua Cai dat');
   assert.ok(!html.includes('bật mức Nâng cao trong Cài đặt'), 'con hua Nang cao');
-  assert.match(html, /chưa có nút bật mức Nâng cao/);
+  assert.match(html, /Mức Nâng cao nằm trong Cài đặt/); // WS1031 lop Nang cao trong Cai dat
   assert.match(consentScreen('simple').revocableIn, /Bỏ quyền đã cho/);
   // wake that noi may chu, kiem Chi xem truoc khi mo micro
   assert.ok(html.includes('/api/voice-native/wake'), 'wake chua noi may chu');

@@ -57,7 +57,7 @@ test('WS1015 Kiem tra may moi loi vao khong trang trong, co Thu lai', () => {
   assert.match(html, /data-go="nang-cao-may">Kiểm tra máy tính/);
   assert.doesNotMatch(html, /data-go="nang-cao">Kiểm tra/);
   assert.match(html, /id="machineRetry"[^>]*hidden>Thử lại/);
-  assert.match(html, /sec\.hidden=false;var bd=sec\.querySelector\("\.advBody"\)/);
+  assert.match(html, /caiLoadMachine\(\);var sec=\$\("may-cua-toi"\);if\(sec\)\{sec\.hidden=false/); // WS1031
 });
 test('WS1015 Chon thu muc co nut that, doi/xoa/huy, khong go duong dan', () => {
   assert.match(html, /id="organizePick">Chọn thư mục</);

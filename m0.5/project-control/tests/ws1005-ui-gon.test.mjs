@@ -84,7 +84,7 @@ test('WS1005 bang cai dat doc Aa: xem truoc, nho lua chon, dat lai', () => {
 test('WS1005 May tinh vao Nang cao, menu chinh khong con, duong dan cu mo dung', () => {
   assert.doesNotMatch(monitor, /\["may-cua-toi","Máy tính của tôi"/);
   assert.match(monitor, /id=\\"may-cua-toi\\"|id="may-cua-toi"/);
-  assert.match(monitor, /if\(id==="may-cua-toi"\)\{id="nang-cao"/);
+  assert.match(monitor, /id==="may-cua-toi"\|\|id==="nang-cao-may"\)\{window\.caiShowScreen\("cong-cu"\)/); // WS1031
   assert.match(monitor, /machineSummary/);
   assert.match(monitor, /Việc nên làm/);
   assert.match(monitor, /Máy đang ổn theo số đo hiện tại/);
