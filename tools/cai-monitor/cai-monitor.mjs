@@ -44,6 +44,7 @@ const loadLessons = lazyModule('../../m0.5/project-control/product-lessons-vault
 const loadServiceCatalog = lazyModule('../../m0.5/project-control/product-service-catalog.mjs');
 const loadUserPaid = lazyModule('../../m0.5/project-control/product-user-paid-api.mjs');
 const loadResources = lazyModule('./cai-resources.mjs');
+const loadResourceLog = lazyModule('./cai-resource-log.mjs');
 const loadRsi = lazyModule('../../m0.5/project-control/product-rsi-learning.mjs');
 const loadBugReport = lazyModule('../../m0.5/project-control/product-bug-report.mjs');
 const loadSentry = lazyModule('../../m0.5/project-control/product-sentry.mjs');
@@ -495,6 +496,9 @@ const RESOURCE_CLIENT_JS = '(function(){var msg=document.getElementById("resMsg"
   + 'det.appendChild(list(r.cai_processes.rows.map(function(p){return p.label+" · máy bận "+pct(p.cpu_percent)+" · bộ nhớ "+gb(p.rss_bytes)})))}'
   + 'if(u.by_model_stage.length){det.appendChild(el("p","Lượt dùng theo bộ não AI"));'
   + 'det.appendChild(list(u.by_model_stage.map(function(g){return (g.model||"không rõ bộ não AI")+" · "+(g.stage||"")+" · "+g.attempts+" lượt · xong "+g.completed+" · chưa xong "+g.failed+" · thử lại "+g.retries+" · lượng chữ vào "+(g.tokens_in==null?"không đo được":g.tokens_in)+" · ra "+(g.tokens_out==null?"không đo được":g.tokens_out)+" · trung bình "+(g.duration_ms_avg==null?"không đo được":Math.round(g.duration_ms_avg/1000)+" giây/lượt")})))}'
+  + 'if(r.resource_log&&r.resource_log.by_item.length){det.appendChild(el("p","Mục tốn nhất (số đo thật đã ghi, "+r.resource_log.total_runs+" lượt)"));'
+  + 'det.appendChild(list(r.resource_log.by_item.map(function(g){return g.label+" · "+g.runs+" lượt · trung bình "+(g.duration_ms_avg==null?"không đo được":Math.round(g.duration_ms_avg/100)/10+" giây")+" · CPU "+(g.cpu_percent_avg==null?"không đo được":g.cpu_percent_avg+"%")+" · bộ nhớ đỉnh "+gb(g.rss_peak_bytes)+" · lỗi "+g.errors+" · thử lại "+g.retries+(g.tokens_in==null?"":" · lượng chữ vào "+g.tokens_in+" ra "+g.tokens_out)})));'
+  + 'if(r.resource_log.suggestions.length){det.appendChild(el("p","Gợi ý tối ưu từ số liệu thật"));det.appendChild(list(r.resource_log.suggestions))}}'
   + 'body.appendChild(det);'
   + 'body.appendChild(spark(r.history,[{key:"cpu_percent",color:"#0a7a5c",name:"CPU"}],"Máy bận (CPU) gần đây",pct,100));'
   + 'body.appendChild(spark(r.history,[{key:"ram_percent",color:"#b7791f",name:"RAM"}],"Bộ nhớ (RAM) gần đây",pct,100));'
@@ -2133,6 +2137,12 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       }
       const resources = await collectResources(root, {
         home: deskHome, historyDir: await getHistDir(), telemetryReport });
+      // WS1049: tong hop log tai nguyen theo muc (chi so, khong noi dung rieng).
+      try {
+        const rl = await loadResourceLog();
+        resources.resource_log = rl.summarizeResourceLog(
+          rl.readResourceEntries(rl.resourceLogPath(deskHome)));
+      } catch { resources.resource_log = null; }
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(resources)); return;
     }
@@ -3663,7 +3673,33 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
   };
   // WS849: loi nap module lazy / handler khong duoc lam treo request hay
   // sap monitor; tra 500 binh dan, monitor van song cho route khac.
+  // WS1049: ghi log tai nguyen nhe theo muc/tac vu (chi so + nhan muc
+  // co dinh, xoay vong 1MiB x3). Loi ghi log khong lam hong tac vu.
+  const RESOURCE_ROUTE_ITEMS = {
+    '/api/free-task': 'viec-mien-phi', '/api/research': 'nghien-cuu',
+    '/api/translate': 'dich', '/api/personality': 'tro-chuyen',
+    '/api/voice-native/story-import': 'them-truyen',
+    '/api/voice-native/story-cast': 'nghe-truyen',
+    '/api/voice-native/story-report': 'nghe-truyen',
+    '/api/voice-native/speak': 'giong-noi',
+    '/api/voice-native/speak-stream': 'giong-noi',
+    '/api/voice-native/transcribe': 'giong-noi',
+    '/api/ocr': 'doc-chu-anh',
+  };
+  let resourceLogMod = null;
+  loadResourceLog().then((m) => { resourceLogMod = m; }).catch(() => {});
   const server = http.createServer((req, res) => {
+    const item = req.method === 'POST'
+      ? RESOURCE_ROUTE_ITEMS[String(req.url ?? '').split('?')[0]] : null;
+    if (item && resourceLogMod) {
+      const rl = resourceLogMod;
+      const measure = rl.startResourceMeasure(item);
+      res.once('finish', () => {
+        const failed = res.statusCode >= 400;
+        rl.appendResourceEntry(rl.resourceLogPath(deskHome),
+          measure.finish({ outcome: failed ? 'error' : 'ok', errors: failed ? 1 : 0, steps: 1, quota_calls: 1 }));
+      });
+    }
     handle(req, res).catch(() => {
       if (!res.headersSent) { res.writeHead(500, { 'content-type': 'application/json' }); }
       if (!res.writableEnded) res.end(JSON.stringify({ ok: false, reason: 'MONITOR_ROUTE_FAILED', notice: 'CAI chưa làm được việc này, máy vẫn nguyên. Bạn bấm Cần giúp đỡ giúp CAI.' }));
