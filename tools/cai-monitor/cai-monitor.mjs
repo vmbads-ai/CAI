@@ -31,7 +31,7 @@ const loadVieneu = lazyModule('../../m0.5/project-control/product-vieneu-tts.mjs
 const loadTts = lazyModule('../../m0.5/project-control/product-tts-engines.mjs');
 const loadStory = lazyModule('../../m0.5/project-control/product-story-cast.mjs');
 const loadReader = lazyModule('../../m0.5/project-control/product-story-reader.mjs');
-const storyImportJobs = new Map(); // WS1009 job nhap sach lon theo phan
+export const storyImportJobs = new Map(); // WS1009 job nhap sach lon theo phan; WS1058 export de test don job xong
 const storyParsedCache = new Map(); // WS1036 cache phan vai truyen lon (toi da 2 cuon)
 const loadVisuals = lazyModule('../../m0.5/project-control/product-story-visuals.mjs');
 const loadDispatch = lazyModule('../../m0.5/project-control/local-task-dispatch.mjs');
@@ -2071,9 +2071,17 @@ const staticPageCache = new Map();
 // --expose-gc, de RAM ranh tro ve gan muc moi mo. Khong dung job nhap
 // sach dang chay, khong doi noi dung tra loi.
 export function trimMonitorMemory(gcImpl = globalThis.gc) {
+  // WS1058: job nhap truyen da xong/loi/huy van giu result (chu sach toi
+  // 1,5 trieu ky tu + anh bia) trong RAM mai mai; meta tren dia da luu
+  // ket qua va status tu doc meta khi khong con job trong RAM, nen ranh
+  // thi bo job da ket thuc, giu nguyen job dang chay.
+  let storyJobsPruned = 0;
+  for (const [id, job] of storyImportJobs) {
+    if (job && job.state !== 'running') { storyImportJobs.delete(id); storyJobsPruned += 1; }
+  }
   const cleared = { staticPages: staticPageCache.size,
     storyParsed: storyParsedCache.size, wakeTemplates: wakeTemplateCache.size,
-    statusProbes: statusProbeCache.size };
+    statusProbes: statusProbeCache.size, storyJobsPruned };
   staticPageCache.clear(); storyParsedCache.clear(); wakeTemplateCache.clear();
   statusProbeCache.clear(); // WS1057: ket qua do may cu, do lai khi can
   let gcRan = false;
@@ -2266,7 +2274,9 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
   const trimMs = idleTrimMs ?? (prewarm ? monitorIdleTrimMs() : 0);
   if (trimMs > 0) {
     const ivTrim = setInterval(() => {
-      if (!idleTrimmed && Date.now() - lastRequestAt >= trimMs) {
+      // WS1058: don lap lai trong luc ranh (khong chi mot lan) de GC tra
+      // dan trang nho ve he dieu hanh; cache da trong thi don rat re.
+      if (Date.now() - lastRequestAt >= trimMs) {
         idleTrimmed = true; cache = null; betaCache = null; trimMonitorMemory(gcImpl); // WS1057
       }
     }, Math.min(60000, trimMs));
