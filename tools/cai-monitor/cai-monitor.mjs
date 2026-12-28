@@ -2963,16 +2963,16 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
         } else if (input.action === 'chat') {
           // WS1052: cau hoi don gian tra loi that bang model mien phi,
           // khong cau mau tinh cach/xin loi chung. Loi kem nguyen nhan.
-          const chatText = String(input.text ?? '').slice(0, 2000);
+          const hoiText = String(input.text ?? '').slice(0, 2000);
           const { needsModelAnswer } = await loadPersonality();
-          if (needsModelAnswer(chatText) && !input.taskState) {
+          if (needsModelAnswer(hoiText) && !input.taskState) {
             if (await isViewOnly()) { r = { ok: false, reason: 'VIEW_ONLY', notice: VIEW_ONLY_NOTICE, text: VIEW_ONLY_NOTICE, settings: current }; }
             else if (freeBusy) { r = { ok: false, status: 'busy', text: 'CAI đang làm một việc khác, bạn chờ ít giây rồi hỏi lại giúp CAI.', notice: 'CAI đang bận một việc khác.', settings: current }; }
             else {
               freeBusy = true;
               try {
                 const { runChatAnswer } = await loadFreeTask();
-                const a = await runChatAnswer({ text: chatText,
+                const a = await runChatAnswer({ text: hoiText,
                   ...(freeTaskRunner ? { runner: freeTaskRunner } : {}) });
                 r = a.ok
                   ? { ok: true, text: a.text, status: a.status, settings: current, tokenCost: 0 }
@@ -2981,7 +2981,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
             }
             res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r)); return;
           }
-          const reply = converse({ text: chatText.slice(0, 500), settings: current, taskState: String(input.taskState ?? '') });
+          const reply = converse({ text: hoiText.slice(0, 500), settings: current, taskState: String(input.taskState ?? '') });
           const chatViewOnly = await isViewOnly();
           if (reply.settingsChanged && !chatViewOnly) saveSettings(persDir, reply.settings, { repoRoot: root });
           // WS967d: chi xem thi khong luu doi ten/cai dat; noi ro chua
