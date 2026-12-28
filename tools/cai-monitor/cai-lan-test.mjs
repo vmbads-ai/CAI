@@ -9,6 +9,8 @@
 // - quyen test gioi han: xem giao dien + chat/giong/vi tri truyen; chan
 //   key/paid/sentry/cai dat nhay cam/xoa lich su/dieu khien may/cai dat them.
 import http from 'node:http';
+import https from 'node:https';
+import fs from 'node:fs';
 import crypto from 'node:crypto';
 
 export const LAN_TEST_MAX_MINUTES = 60;
@@ -49,6 +51,22 @@ export function lanTestRouteAllowed(method, pathname) {
   if (method === 'GET' || method === 'HEAD') return true;
   return ALLOW_POST.has(p);
 }
+// WS1044: firewalld (zone public) chi mo ssh + mot so cong; cong khac bi
+// REJECT 'No route to host' du dang nghe — dien thoai khong vao duoc ma
+// curl tren may van 200. Doc zone file de canh bao truoc khi cap QR.
+export function parseFirewalldAllowedPorts(xml) {
+  const ports = new Set();
+  for (const m of String(xml ?? '').matchAll(/<port\s+port="(\d+)"\s+protocol="tcp"/g))
+    ports.add(Number(m[1]));
+  if (/<service\s+name="ssh"/.test(String(xml ?? ''))) ports.add(22);
+  if (/<service\s+name="https"/.test(String(xml ?? ''))) ports.add(443);
+  if (/<service\s+name="http"/.test(String(xml ?? ''))) ports.add(80);
+  return ports;
+}
+export function lanCookieHeader(token, maxAge, secure) {
+  return `cai_lan=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`
+    + (secure ? '; Secure' : '');
+}
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest();
 function safeEq(a, b) { return a.length === b.length && crypto.timingSafeEqual(a, b); }
 
@@ -65,6 +83,7 @@ const ENTRY_FORM = page('CAI — Nhập mã test',
 export function createLanTestServer({
   code = null, codeHash = null, ttlMs = LAN_TEST_MAX_MINUTES * 60000,
   upstreamPort = 49380, now = () => Date.now(), onExpire = null,
+  tls = null, onRequest = null,
 } = {}) {
   const hash = codeHash ? Buffer.from(codeHash, 'hex') : (code ? sha256(code) : null);
   if (!hash || hash.length !== 32) throw new Error('LAN_TEST_CODE_REQUIRED');
@@ -76,7 +95,17 @@ export function createLanTestServer({
   const sessions = new Set(); // sha256(cookie token) hex
   let expireTimer = null;
 
-  const server = http.createServer((req, res) => {
+  const handler = (req, res) => {
+    // WS1044: log an toan de biet dien thoai co goi toi khong — chi
+    // thoi gian/IP/duong dan (KHONG query chua ma, khong cookie).
+    res.on('finish', () => {
+      try {
+        const pathname = new URL(req.url ?? '/', 'http://lan').pathname;
+        onRequest?.({ at: new Date(now()).toISOString(),
+          remote: req.socket.remoteAddress ?? '', method: req.method,
+          pathname, status: res.statusCode });
+      } catch { /* log khong duoc lam hong cong */ }
+    });
     const send = (status, type, body, extra = {}) => {
       res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store',
         'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...extra });
@@ -120,7 +149,7 @@ export function createLanTestServer({
       return send(303, 'text/html; charset=utf-8', page('CAI — Đang vào…',
         '<p><a href="/bat-dau">Vào CAI</a></p>'), {
         location: '/bat-dau',
-        'set-cookie': `cai_lan=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`,
+        'set-cookie': lanCookieHeader(token, maxAge, Boolean(tls)),
       });
     }
 
@@ -172,7 +201,9 @@ export function createLanTestServer({
     if (bodyBuf) { delete headers['content-length']; up.end(bodyBuf); }
     else req.pipe(up);
     }
-  });
+  };
+  const server = tls ? https.createServer(tls, handler) : http.createServer(handler);
+  server.caiLanSecure = Boolean(tls);
   server.caiLanExpiresAt = expiresAt;
   server.caiLanArmExpiry = () => {
     expireTimer = setTimeout(() => { server.close(); onExpire?.(); },
@@ -194,7 +225,8 @@ if ((process.argv[1] ?? '').endsWith('cai-lan-test.mjs')) {
   };
   if (process.argv.includes('--help') || process.argv.includes('-h')) {
     console.log('CAI test điện thoại cùng Wi-Fi (tạm thời, tự tắt):\n'
-      + '  node tools/cai-monitor/cai-lan-test.mjs --host <IP-LAN> [--port 49381] [--phut 60]\n'
+      + '  node tools/cai-monitor/cai-lan-test.mjs --host <IP-LAN> [--port 49381] [--phut 60] [--https-cert f --https-key f]\n'
+      + '  Luu y: cong phai duoc tuong lua mo (firewalld), khong thi dien thoai bi chan.\n'
       + 'In địa chỉ + mã một lần ra màn hình này. Tắt ngay: Ctrl+C.');
   } else {
     const host = arg('--host', '');
@@ -209,14 +241,39 @@ if ((process.argv[1] ?? '').endsWith('cai-lan-test.mjs')) {
     // Che do hash: ma khong nam trong tien trinh/log (launcher giu ma).
     const codeHash = process.env.CAI_LAN_TEST_CODE_HASH || null;
     const code = codeHash ? null : generateLanTestCode();
-    const server = createLanTestServer({ code, codeHash,
-      ttlMs: minutes * 60000, onExpire: () => process.exit(0) });
+    // WS1044 HTTPS (chung chi tu ky local): trinh duyet dien thoai coi la
+    // secure context sau khi nguoi dung chap nhan canh bao -> micro co co
+    // hoi hoat dong (HTTP LAN thuong bi chan micro).
+    const certPath = arg('--https-cert', process.env.CAI_LAN_TEST_TLS_CERT || '');
+    const keyPath = arg('--https-key', process.env.CAI_LAN_TEST_TLS_KEY || '');
+    let tls = null;
+    if (certPath || keyPath) {
+      if (!certPath || !keyPath) {
+        console.error('HTTPS can ca --https-cert va --https-key.'); process.exit(2);
+      }
+      tls = { cert: fs.readFileSync(certPath), key: fs.readFileSync(keyPath) };
+    }
+    const scheme = tls ? 'https' : 'http';
+    // Canh bao firewalld: cong khong nam trong zone se bi chan tu dien thoai.
+    try {
+      const zoneXml = fs.readFileSync('/etc/firewalld/zones/public.xml', 'utf8');
+      const allowed = parseFirewalldAllowedPorts(zoneXml);
+      if (allowed.size && !allowed.has(port)) {
+        console.error(`CANH BAO: tuong lua (firewalld zone public) chua mo cong ${port}; `
+          + `dien thoai se bi chan (No route to host). Cong dang mo: ${[...allowed].join(', ')}. `
+          + `Dung --port <cong dang mo, neu trong> hoac mo tam: `
+          + `sudo firewall-cmd --add-port=${port}/tcp --timeout=${minutes * 60}`);
+      }
+    } catch { /* khong co firewalld/zone file thi bo qua */ }
+    const server = createLanTestServer({ code, codeHash, tls,
+      ttlMs: minutes * 60000, onExpire: () => process.exit(0),
+      onRequest: (r) => console.log(`[lan] ${r.at} ${r.remote} ${r.method} ${r.pathname} ${r.status}`) });
     server.on('error', (e) => { console.error('Chưa mở được cổng test: ' + e.message); process.exit(1); });
     server.listen(port, host, () => {
       server.caiLanArmExpiry();
       const until = new Date(server.caiLanExpiresAt).toLocaleTimeString('vi-VN');
-      console.log(`CAI test điện thoại: http://${host}:${port}/__lan/ (tự tắt lúc ${until})`);
-      if (code) console.log(`Mã một lần: ${code}  —  http://${host}:${port}/__lan/vao?ma=${code}`);
+      console.log(`CAI test điện thoại: ${scheme}://${host}:${port}/__lan/ (tự tắt lúc ${until})`);
+      if (code) console.log(`Mã một lần: ${code}  —  ${scheme}://${host}:${port}/__lan/vao?ma=${code}`);
       console.log('Tắt ngay: Ctrl+C (hoặc systemctl --user stop cai-lan-test).');
     });
   }

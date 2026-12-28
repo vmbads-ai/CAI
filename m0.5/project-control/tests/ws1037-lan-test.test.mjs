@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { createLanTestServer, isPrivateLanIp, lanTestRouteAllowed }
+import { createLanTestServer, isPrivateLanIp, lanTestRouteAllowed,
+  parseFirewalldAllowedPorts, lanCookieHeader }
   from '../../../tools/cai-monitor/cai-lan-test.mjs';
 
 function listen(server) {
@@ -84,4 +85,23 @@ test('het han thi 410 va dong cong', async (t) => {
   const cookie = good.headers.get('set-cookie');
   clock += 61000;
   assert.equal((await fetch(base + '/bat-dau', { headers: { cookie } })).status, 410);
+});
+
+test('WS1044 firewalld: doc cong dang mo, cookie Secure khi HTTPS, log khong lo ma', async (t) => {
+  const xml = '<zone><service name="ssh"/><service name="dhcpv6-client"/>'
+    + '<port port="4096" protocol="tcp"/></zone>';
+  const allowed = parseFirewalldAllowedPorts(xml);
+  assert.equal(allowed.has(22), true);
+  assert.equal(allowed.has(4096), true);
+  assert.equal(allowed.has(49381), false, 'cong 49381 khong mo -> dien thoai bi chan');
+  assert.match(lanCookieHeader('a'.repeat(64), 60, true), /; Secure$/);
+  assert.doesNotMatch(lanCookieHeader('a'.repeat(64), 60, false), /Secure/);
+  const logs = [];
+  const { base } = await setup(t, { onRequest: (r) => logs.push(r) });
+  await fetch(base + '/__lan/vao?ma=MA-TEST-1234', { redirect: 'manual' });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].pathname, '/__lan/vao');
+  assert.equal(logs[0].status, 303);
+  assert.doesNotMatch(JSON.stringify(logs), /MA-TEST/, 'log khong chua ma');
 });
