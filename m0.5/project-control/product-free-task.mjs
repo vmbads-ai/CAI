@@ -269,21 +269,37 @@ export async function runFreeTask({
 // WS1052: Hoi nhanh tra loi that bang model mien phi, khong cau mau
 // tinh cach, khong dang Tóm tắt/Kiểm chứng nang ne, khong luu lich su
 // viec. Loi thi tra nguyen nhan phan loai + cach thu lai, khong xin loi chung.
-export function buildChatPrompt(userText) {
-  return 'Bạn là trợ lý CAI. Trả lời câu hỏi dưới đây bằng tiếng Việt bình dân, '
-    + 'ngắn gọn, đúng trọng tâm, thường 1-4 câu. Không biết chắc thì nói rõ chưa chắc, '
-    + 'không đoán bừa. Không thêm lời mở đầu kiểu "Tóm tắt:" hay "Kiểm chứng:".\n'
-    + '--- Câu hỏi ---\n' + String(userText).trim();
+// WS1053: giu ngu canh toi da 6 luot gan nhat de cau tiep noi
+// ("noi ro hon", "the con cai kia") hieu dung; bo luot chua secret.
+export function cleanChatHistory(history) {
+  if (!Array.isArray(history)) return [];
+  return history.slice(-6).map((m) => ({
+    role: m?.role === 'cai' ? 'cai' : 'me',
+    text: String(m?.text ?? '').trim().slice(0, 600),
+  })).filter((m) => m.text && !containsSecretPattern(m.text));
+}
+export function buildChatPrompt(userText, history = []) {
+  const past = cleanChatHistory(history)
+    .map((m) => (m.role === 'me' ? 'Bạn: ' : 'CAI: ') + m.text).join('\n');
+  return 'Bạn là trợ lý CAI. Trả lời bằng tiếng Việt bình dân, ngắn gọn, '
+    + 'đúng trọng tâm, thường 1-4 câu. Câu mới có thể là câu tiếp nối, hãy '
+    + 'hiểu theo hội thoại trước. Bám đúng ý câu mới, nêu kết luận trước; '
+    + 'mơ hồ hoặc thiếu dữ kiện thì hỏi lại một câu ngắn thay vì trả chung chung. '
+    + 'Không lặp lời chào hay xin lỗi chung. '
+    + 'Không biết chắc thì nói rõ chưa chắc, không đoán bừa. Không thêm '
+    + 'lời mở đầu kiểu "Tóm tắt:" hay "Kiểm chứng:".\n'
+    + (past ? '--- Hội thoại trước ---\n' + past + '\n' : '')
+    + '--- Câu mới ---\n' + String(userText).trim();
 }
 export async function runChatAnswer({
-  text = '', runner = opencodeSampleRunner, model = DEFAULT_FREE_MODEL,
+  text = '', history = [], runner = opencodeSampleRunner, model = DEFAULT_FREE_MODEL,
 } = {}) {
   const validation = validateFreeTaskPrompt(text);
   if (!validation.ok) return { ok: false, status: 'blocked', reason: validation.reason, notice: validation.notice };
   if (!isDefaultFreeModel(model)) return { ok: false, status: 'blocked', reason: 'MODEL_NOT_FREE_DEFAULT',
     notice: 'CAI chỉ dùng model miễn phí mặc định cho hỏi đáp, không dùng model trả tiền hay chìa khóa riêng.' };
   let r;
-  try { r = await runner({ model, prompt: buildChatPrompt(validation.prompt) }); }
+  try { r = await runner({ model, prompt: buildChatPrompt(validation.prompt, history) }); }
   catch (e) { r = { ok: false, error: String(e?.code || '') + ' ' + String(e?.message || e) }; }
   if (!r.ok) {
     const c = classifySampleFailure(r.error);
@@ -291,7 +307,16 @@ export async function runChatAnswer({
       notice: c.notice.replaceAll('việc mẫu', 'câu hỏi này').replaceAll('Việc mẫu', 'Câu hỏi này')
         + ' Bạn bấm Gửi lại sau ít giây giúp CAI.' };
   }
-  const clean = redactDiagnostics(String(r.text ?? '').replace(/\x1b\[[0-9;]*m/g, '').trim());
+  let clean = redactDiagnostics(String(r.text ?? '').replace(/\x1b\[[0-9;]*m/g, '').trim());
+  // WS1053: model doi khi mo dau bang chao/xin loi mau moi luot; bo
+  // phan mo dau do neu phia sau con noi dung that.
+  for (let i = 0; i < 3; i++) {
+    const before = clean;
+    clean = clean.replace(/^(xin chào|chào bạn|chào|hello|hi)[!.,\s]+(?=\S)/i, '')
+      .replace(/^[^.!?\n]*(nghe rõ|cứ giao việc|xin lỗi vì việc chưa trôi)[^.!?\n]*[.!?]\s*/i, '')
+      .trim();
+    if (clean === before) break;
+  }
   if (!clean || containsSecretPattern(clean)) {
     return { ok: false, status: 'failed',
       notice: 'Model miễn phí chưa trả lời được câu này (trả về trống hoặc nội dung không an toàn). Bạn hỏi lại ngắn hơn giúp CAI.' };
