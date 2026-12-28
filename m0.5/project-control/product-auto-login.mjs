@@ -738,12 +738,24 @@ export async function runAutoLoginAbsent({
       result = await adapter.google();
     } else if (plan.method === 'email-code') {
       const mail = await emailReader({ site: plan.site, pageUrl });
-      const extracted = extractEmailCode({ ...mail, site: plan.site, now });
-      if (!extracted.ok) {
-        ledger('stopped', extracted.reason);
-        return { ok: false, action: 'stop', site: plan.site, method: plan.method, reason: extracted.reason, notice: 'Chưa lấy được mã xác minh trong email — dừng chờ bạn.' };
+      // WS1064: hop thu rieng boc san {code}/{link} (body khong qua lai);
+      // adapter cu tra thu tho thi boc ma nhu truoc.
+      if (mail?.code) {
+        result = await adapter.emailCode(mail.code);
+      } else if (mail?.link) {
+        if (typeof adapter.activationLink !== 'function') {
+          ledger('stopped', 'activation-link-no-adapter');
+          return { ok: false, action: 'stop', site: plan.site, method: plan.method, reason: 'activation-link-no-adapter', notice: 'Trang gửi link kích hoạt qua email — cần bạn tự bấm, CAI dừng tại đây.' };
+        }
+        result = await adapter.activationLink(mail.link);
+      } else {
+        const extracted = extractEmailCode({ ...mail, site: plan.site, now });
+        if (!extracted.ok) {
+          ledger('stopped', extracted.reason ?? mail?.reason ?? 'no-code-found');
+          return { ok: false, action: 'stop', site: plan.site, method: plan.method, reason: extracted.reason ?? mail?.reason ?? 'no-code-found', notice: 'Chưa lấy được mã xác minh trong email — dừng chờ bạn.' };
+        }
+        result = await adapter.emailCode(extracted.code);
       }
-      result = await adapter.emailCode(extracted.code);
     } else if (plan.method === 'saved-password') {
       result = await adapter.savedPassword(saved.value);
     } else {
