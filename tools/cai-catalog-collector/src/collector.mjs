@@ -24,6 +24,7 @@ export const DEFAULT_SOURCES = [
 export const VETTED_ENABLED = [
   { id: 'open-meteo', name: 'Open-Meteo', kind: 'weather', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public', limits: '10000/day, internal cap 8000/day, attribution CC BY 4.0, noncommercial' },
   { id: 'mymemory', name: 'MyMemory', kind: 'translate', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: '5000 chars/day/IP anonymous, internal cap 4000' },
+  { id: 'apertium', name: 'Apertium', kind: 'translate', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: 'public APy no key, limited language pairs, internal cap 20000 chars/day' },
   { id: 'kilo-anonymous', name: 'Kilo anonymous', kind: 'llm', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: '200 req/hour/IP, only when observed cost is exactly 0' },
   { id: 'ovh-anonymous', name: 'OVHcloud anonymous', kind: 'llm', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: 'allowlist Qwen3.8-27B only, prompt <=950 chars, 2 req/min' },
   { id: 'ai-horde-anonymous', name: 'AI Horde anonymous', kind: 'llm', signup: 'none', card: false, cost_class: 'FREE', data_class: 'public-filtered', limits: 'anonymous key, low priority queue' },
