@@ -88,10 +88,10 @@ test('ws853: route trang giu nguyen, /bat-dau co query van dung trang', async ()
     const startQ = await (await fetch(`${base}/bat-dau?tu=tro-giup`)).text();
     assert.match(startQ, /id="freePrompt"/);
     const unknownPage = await fetch(`${base}/trang-khong-co`);
-    assert.equal(unknownPage.status, 200);
-    assert.match(await unknownPage.text(), /CAI Monitor/);
+    assert.equal(unknownPage.status, 404); // WS1060 duong la 404
+    assert.match(await unknownPage.text(), /không có trang này/);
     const apiary = await fetch(`${base}/apiary`);
-    assert.equal(apiary.status, 200, '/apiary khong phai /api/');
+    assert.equal(apiary.status, 404, '/apiary khong phai /api/');
   });
 });
 
