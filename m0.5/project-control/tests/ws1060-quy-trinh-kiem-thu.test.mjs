@@ -27,6 +27,7 @@ test('WS1060 mo sach lon gon phan hoi', () => {
   const src = read('tools/cai-monitor/cai-monitor.mjs');
   assert.ok(src.includes('winSpeakers'));
   assert.ok(src.includes('toc: _tocTrung'));
+  assert.ok(src.includes('stoppedEarly'));
 });
 
 test('WS1060 duong la/traversal 404, trang that 200', async () => {

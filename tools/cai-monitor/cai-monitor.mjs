@@ -3534,18 +3534,35 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
                   if (windowChars > 400000 && seg.index > want) windowDone = true;
                 },
               });
+              // WS1062 (loi that may Ethan): mo cua so sach 12,6 trieu
+              // ky tu quet lai ca cuon (143k doan) duoi CPUQuota 10%
+              // mat >60s. Da co muc luc luu + tong doan da biet thi dung
+              // ngay khi du cua so, khong quet phan con lai.
+              const tocSaved = Array.isArray(libItem.toc) && libItem.toc.length
+                ? libItem.toc : null;
+              const canStopEarly = action !== 'search' && tocSaved
+                && (!saved || saved.totalSegments > 0);
+              let stoppedEarly = false;
               for (let i = 0; i < partFiles.length; i++) {
                 parser.push(readFileSync(partFiles[i], 'utf8')
                   + (i < partFiles.length - 1 ? '\n\n' : ''));
+                if (canStopEarly && windowDone && i < partFiles.length - 1) {
+                  stoppedEarly = true; break;
+                }
                 // Nhuong event loop giua cac phan de monitor van tra loi.
                 await new Promise((r) => setImmediate(r));
               }
               const meta2 = parser.finish();
+              const hashOut = stoppedEarly
+                ? (saved?.hash || meta2.hash) : meta2.hash;
               if (action === 'search') {
                 res.end(JSON.stringify({ ok: true, hits })); return;
               }
-              let total = meta2.totalSegments;
-              let outToc = toc;
+              let total = stoppedEarly
+                ? (saved?.totalSegments
+                  || tocSaved[tocSaved.length - 1].segmentIndex + 1)
+                : meta2.totalSegments;
+              let outToc = stoppedEarly ? tocSaved : toc;
               let outSegs = windowSegs;
               let start = windowStart ?? 0;
               const autoToc = !meta2.hasChapter
@@ -3582,7 +3599,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
               const end = outSegs.length
                 ? outSegs[outSegs.length - 1].index + 1 : start;
               let resume = { segmentIndex: 0, exact: false, notice: null };
-              if (saved && saved.hash === meta2.hash) {
+              if (saved && saved.hash === hashOut) {
                 const idx = Math.min(Math.max(0, saved.segmentIndex ?? 0), total - 1);
                 const ch = [...outToc].reverse()
                   .find((t) => t.segmentIndex <= idx)?.chapter ?? saved.chapter ?? 1;
@@ -3612,15 +3629,15 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
               const characters = await Promise.all(meta2.characters
                 .filter((c) => winSpeakers.has(c.name))
                 .map(async (c) => ({ ...c,
-                avatarSvg: (await vs4.characterAvatar({ storyHash: meta2.hash, name: c.name, cacheDir: persDir })).svg })));
-              const narratorAvatar = (await vs4.characterAvatar({ storyHash: meta2.hash,
+                avatarSvg: (await vs4.characterAvatar({ storyHash: hashOut, name: c.name, cacheDir: persDir })).svg })));
+              const narratorAvatar = (await vs4.characterAvatar({ storyHash: hashOut,
                 name: meta2.narrator.name, cacheDir: persDir })).svg;
               const { toc: _tocTrung, ...itemMeta } = libItem;
               res.end(JSON.stringify({ ok: true, large: true, item: itemMeta,
                 toc: outToc, totalSegments: total,
                 totalChars: libItem.chars || meta2.totalChars,
                 windowStart: start, windowEnd: end, segments: outSegs,
-                characters, narratorAvatar, hash: meta2.hash,
+                characters, narratorAvatar, hash: hashOut,
                 savedPosition: saved, resume, autoToc,
                 notice: 'Truyện lớn: CAI mở theo từng chương để máy nhẹ.' })); return;
             }
