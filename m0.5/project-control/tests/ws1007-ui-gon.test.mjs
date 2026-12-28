@@ -45,13 +45,13 @@ test('WS1007 audio-first: man nghe, nut phat lon, hai cach xem, cham doan phat',
   assert.match(monitor, /Đang nói: /);
 });
 
-test('WS1007 tim dung doan + thanh truot toan sach + quay lai cho cu', () => {
+test('WS1007 tim dung doan + thanh truot trong chuong (WS1048) + quay lai cho cu', () => {
   assert.match(monitor, /normalize/);
   assert.match(monitor, /tên nhân vật/);
   assert.match(monitor, /storySeek/);
   assert.match(monitor, /storySeekTicks/);
   assert.match(monitor, /Quay lại chỗ cũ/);
-  assert.match(monitor, /Kéo để tới gần đoạn muốn nghe/);
+  assert.match(monitor, /Kéo tới đoạn trong chương/);
   assert.match(monitor, /bỏ dấu, rút ngắn từ khóa/);
 });
 
