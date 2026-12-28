@@ -24,7 +24,7 @@ VOLUME ["/home/cai/.config/cai", "/home/cai/.local/share/cai", "/home/cai/worksp
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:49380/bat-dau').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["node", "tools/cai-monitor/cai-monitor-boot.mjs"]
+CMD ["node", "--jitless", "tools/cai-monitor/cai-monitor-boot.mjs"]
 
 # Ban kem OpenCode chinh thuc (nang hon ban gon). Ghim phien ban khi build:
 #   docker build --target cai-opencode --build-arg OPENCODE_VERSION=<ban> .

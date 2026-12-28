@@ -1390,8 +1390,18 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
     // listen, tranh quota CPU voi boot). Status truoc, diagnose may sau
     // (cache ben /api/machine tra ngay trong luc cho, WS849); diagnose
     // prewarm lam moi nen de lan bam sau co so tuoi.
-    const t1 = setTimeout(() => {
-      refreshStatus();
+    const t1 = setTimeout(() => { refreshStatus(); }, prewarmDelayMs);
+    t1.unref?.();
+  }
+  // WS1023: viec nen nang (diagnose may, quet vong doi file, cap nhat
+  // danh muc) chi bat khi co yeu cau that dau tien qua cong loopback,
+  // khong nap module nang luc monitor chi nam cho (ranh). Mo CAI la
+  // bat nhu cu (danh muc khi mo + moi 6 gio), chi mot lan.
+  let backgroundStarted = false;
+  const startBackgroundJobs = () => {
+    if (!prewarm || backgroundStarted) return;
+    backgroundStarted = true;
+    {
       // WS890: config API free khong dang ky shipped + theo doi danh
       // muc 6 gio o nen; ton trong quyen mang/cap nhat + chi xem,
       // loi giu ban tot cuoi, khong chan boot/status.
@@ -1440,9 +1450,8 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
         loadMachine().then((m) => m.diagnoseMachine({ home: deskHome })).catch(() => {});
       }, machinePrewarmDelayMs);
       t2.unref?.();
-    }, prewarmDelayMs);
-    t1.unref?.();
-  }
+    }
+  };
   // WS854: doc body mot cho cho moi route POST. Truoc day handler trong
   // req.on('end', async...) nem loi (vd runner ENOSPC khi dia day) thi
   // request treo vinh vien + unhandled rejection sap ca monitor, body
@@ -1488,6 +1497,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
         notice: monitorGateNotice(req) }));
       return;
     }
+    startBackgroundJobs(); // WS1023
     // WS855 header an toan mot cho (writeHead sau van giu cac header nay).
     res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('referrer-policy', 'no-referrer');
