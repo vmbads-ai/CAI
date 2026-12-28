@@ -50,9 +50,9 @@ test('khong ma/sai ma bi chan, ma dung 1 lan vao duoc, dung lai bi chan', async 
   assert.equal(good.status, 303);
   const cookie = good.headers.get('set-cookie');
   assert.match(cookie, /HttpOnly/);
-  assert.equal((await fetch(base + '/__lan/vao?ma=MA-TEST-1234',
-    { redirect: 'manual' })).status, 401, 'ma dung lai phai bi chan');
   const page = await fetch(base + '/bat-dau', { headers: { cookie } });
+  assert.equal((await fetch(base + '/__lan/vao?ma=MA-TEST-1234',
+    { redirect: 'manual' })).status, 401, 'da vao thanh cong thi ma dung lai phai bi chan');
   assert.equal(page.status, 200);
   const body = await page.json();
   assert.match(body.host, /^127\.0\.0\.1:/, 'proxy viet lai Host loopback');
@@ -104,4 +104,32 @@ test('WS1044 firewalld: doc cong dang mo, cookie Secure khi HTTPS, log khong lo 
   assert.equal(logs[0].pathname, '/__lan/vao');
   assert.equal(logs[0].status, 303);
   assert.doesNotMatch(JSON.stringify(logs), /MA-TEST/, 'log khong chua ma');
+});
+
+test('WS1045 quet QR tu vao: khong o nhap ma, cookie Lax, ma chi tieu khi vao thanh cong', async (t) => {
+  const { base } = await setup(t);
+  // Trang cho + trang chua dang nhap: khong form/input nhap ma.
+  for (const path of ['/__lan/', '/bat-dau']) {
+    const html = await (await fetch(base + path)).text();
+    assert.doesNotMatch(html, /<form|<input/, path + ' khong duoc co o nhap ma');
+    assert.match(html, /Quét mã QR/, path + ' huong dan quet QR');
+  }
+  // Quet lan 1: cookie bi mat (trinh duyet khong gui lai) -> chua vao.
+  const scan1 = await fetch(base + '/__lan/vao?ma=MA-TEST-1234', { redirect: 'manual' });
+  assert.equal(scan1.status, 303);
+  const cookie1 = scan1.headers.get('set-cookie');
+  assert.match(cookie1, /SameSite=Lax/, 'Strict bi giu cookie khi mo tu app quet QR');
+  assert.doesNotMatch(cookie1, /SameSite=Strict/);
+  // Quet lai cung QR van duoc (ma chua tieu vi chua vao thanh cong).
+  const scan2 = await fetch(base + '/__lan/vao?ma=MA-TEST-1234', { redirect: 'manual' });
+  assert.equal(scan2.status, 303, 'quet lai khi chua vao thanh cong phai duoc');
+  const cookie2 = scan2.headers.get('set-cookie');
+  // Vao thanh cong bang phien 2 -> ma tieu, phien cho 1 bi huy.
+  assert.equal((await fetch(base + '/bat-dau', { headers: { cookie: cookie2 } })).status, 200);
+  assert.equal((await fetch(base + '/bat-dau', { headers: { cookie: cookie1 } })).status, 401,
+    'phien cho khac bi huy sau khi mot phien vao thanh cong');
+  assert.equal((await fetch(base + '/__lan/vao?ma=MA-TEST-1234',
+    { redirect: 'manual' })).status, 401, 'ma da tieu sau khi vao thanh cong');
+  // Phien da vao van dung tiep duoc.
+  assert.equal((await fetch(base + '/bat-dau', { headers: { cookie: cookie2 } })).status, 200);
 });

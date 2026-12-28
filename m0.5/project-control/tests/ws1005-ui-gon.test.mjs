@@ -168,7 +168,7 @@ test('WS1005 cuon lat trang + toc do nac san', () => {
 });
 
 test('WS1005 epub 50MB khong qua cong tran tro chuyen', () => {
-  assert.match(monitor, /story-import'\) \? 120 \* 1024 \* 1024/);
+  assert.match(monitor, /story-import'\) \? 16 \* 1024 \* 1024/); // WS1046: sach lon gui tung phan 1MB, tran 1 lan gui ha de nhe RAM
   const reader = readFileSync(new URL('../product-story-reader.mjs', import.meta.url), 'utf8');
   assert.match(reader, /MAX_BYTES = 80 \* 1024 \* 1024/);
   assert.match(reader, /MAX_TOTAL_OUT = 128 \* 1024 \* 1024/);

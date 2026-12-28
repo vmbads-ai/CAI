@@ -176,7 +176,7 @@ test('WS1009 thu vien mot cuon nhieu phan: mo, tim cuoi sach, xoa sach phan', as
 test('WS1009 monitor chunk + job tien trinh huy thu lai', () => {
   assert.match(monitor, /action === 'chunk'/);
   assert.match(monitor, /action === 'finish'/);
-  assert.match(monitor, /Đang nhập phần /);
+  assert.match(monitor, /Đang tách chương và lưu vào thư viện: phần /); // WS1046 tien trinh ro hon
   assert.match(monitor, /extractStoryFileParts/);
   assert.match(monitor, /addToLibraryParts/);
 });

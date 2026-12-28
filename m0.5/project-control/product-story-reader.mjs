@@ -18,6 +18,7 @@ import https from 'node:https';
 import net from 'node:net';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { StringDecoder } from 'node:string_decoder';
 import { normalizeIsbn, extractIsbn } from './product-story-visuals.mjs';
 import { ocrFile, ocrFileSmart } from './product-ocr.mjs';
 
@@ -36,14 +37,14 @@ export const READER_COMPONENTS = {
 const MAX_BYTES = 80 * 1024 * 1024;
 const MAX_TEXT = 4_000_000;
 
-const cleanText = (t) => String(t ?? '')
-  .replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT);
+const cleanText = (t, max = MAX_TEXT) => String(t ?? '')
+  .replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
 const decodeEntities = (s) => String(s)
   .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
   .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
   .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
   .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&apos;/gi, "'");
-export function htmlToText(html) {
+export function htmlToText(html, { maxChars = MAX_TEXT } = {}) {
   let s = String(html ?? '');
   const main = s.match(/<article[\s\S]*?<\/article>/i) || s.match(/<main[\s\S]*?<\/main>/i);
   if (main) s = main[0];
@@ -52,7 +53,88 @@ export function htmlToText(html) {
     .replace(/<header[\s\S]*?<\/header>/gi, ' ')
     .replace(/<\/(p|div|h[1-6]|li|br|tr)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, ' ');
-  return cleanText(decodeEntities(s).split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n'));
+  return cleanText(decodeEntities(s).split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n'), maxChars);
+}
+
+// WS1046: HTML lon (truyen vai chuc MB) xu ly theo lat nho, khong nap
+// ca file thanh chuoi roi replace nhieu lan nhu htmlToText — ban cu
+// ngam ~378MB RAM cho file 17,6MB, vuot tran 128MB cua monitor nen
+// tien trinh bi giet giua chung (dien thoai bao mat ket noi) va chu
+// bi cat cut o 4 trieu ky tu. Streamer nay giu trang thai qua cac
+// lat: the mo/dong, script/style/nav/header/footer keo dai qua lat,
+// thuc the &...; va dong chua het deu duoc giu lai cho lat sau.
+const HTML_SKIP_TAGS = new Set(['script', 'style', 'nav', 'header', 'footer']);
+const HTML_BREAK_TAGS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'tr']);
+export function createHtmlTextStreamer() {
+  let pending = '';
+  let skip = null;
+  let lineCarry = '';
+  const cleanLines = (text, final) => {
+    const lines = (lineCarry + text).split('\n');
+    lineCarry = final ? '' : lines.pop();
+    // Chi giai ma/gom khoang trang khi dong that su can (truyen dai
+    // co chuc nghin dong, regex moi dong rat ton CPU duoi quota 10%).
+    return lines.map((l) => {
+      let t = l.includes('&') ? decodeEntities(l) : l;
+      if (t.includes('  ') || t.includes('\t')) t = t.replace(/\s+/g, ' ');
+      return t.trim();
+    }).filter(Boolean).join('\n');
+  };
+  return {
+    push(chunk, final = false) {
+      // Con tro pos thay vi slice lien tuc (slice moi the la O(n^2)
+      // sao chep trong lat 1MB, cham va ton RAM duoi CPUQuota 10%).
+      const s = pending + String(chunk ?? '');
+      pending = '';
+      const out = [];
+      let pos = 0;
+      while (pos < s.length) {
+        if (skip) {
+          const re = new RegExp('</' + skip + '\\s*>', 'gi');
+          re.lastIndex = pos;
+          const close = re.exec(s);
+          if (!close) {
+            // Giu duoi co the la nua the dong o lat sau, bo phan con lai.
+            pending = final ? '' : s.slice(-(skip.length + 4));
+            pos = s.length;
+            break;
+          }
+          pos = close.index + close[0].length;
+          skip = null;
+          continue;
+        }
+        const lt = s.indexOf('<', pos);
+        if (lt < 0) {
+          let end = s.length;
+          if (!final) {
+            const amp = s.lastIndexOf('&');
+            if (amp >= pos && s.indexOf(';', amp) < 0 && s.length - amp <= 12) {
+              pending = s.slice(amp);
+              end = amp;
+            }
+          }
+          out.push(s.slice(pos, end));
+          pos = s.length;
+          break;
+        }
+        if (lt > pos) { out.push(s.slice(pos, lt)); pos = lt; continue; }
+        const gt = s.indexOf('>', pos);
+        if (gt < 0) { pending = final ? '' : s.slice(pos); pos = s.length; break; }
+        const tag = s.slice(pos, gt + 1);
+        pos = gt + 1;
+        const m = /^<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9]*)/.exec(tag);
+        if (!m) continue;
+        const name = m[2].toLowerCase();
+        if (!m[1] && HTML_SKIP_TAGS.has(name) && !/\/>$/.test(tag)) {
+          skip = name;
+          continue;
+        }
+        if (name === 'br' || (m[1] && HTML_BREAK_TAGS.has(name))) out.push('\n');
+      }
+      const cleaned = cleanLines(out.join(''), final);
+      return cleaned ? cleaned + '\n' : '';
+    },
+  };
 }
 export function htmlTitle(html) {
   const m = String(html ?? '').match(/<title[^>]*>([^<]+)<\/title>/i);
@@ -767,16 +849,56 @@ const zipBombCheck = (idx, bufLen) => idx.entries.length > 5000
 // signal.aborted -> dung sach, tra cancelled. Phan loi -> failedParts,
 // van tiep cac phan con lai.
 export async function extractStoryFileParts(name, buf, {
-  onPart = null, onTotal = null, signal = null, maxPartChars = PART_MAX_CHARS, tmpDir = null, onlyParts = null, allowOnlineOcrPublic = false, onlineOcrImpl = null, ocrImpl = null, home = undefined,
+  onPart = null, onTotal = null, signal = null, maxPartChars = PART_MAX_CHARS, tmpDir = null, onlyParts = null, allowOnlineOcrPublic = false, onlineOcrImpl = null, ocrImpl = null, home = undefined, filePath = null,
 } = {}) {
-  if (!Buffer.isBuffer(buf) || !buf.length) {
+  // WS1046: file tren dia (filePath) doc theo lat cho txt/html, khong
+  // nap ca file vao RAM cua monitor (tran 128MB). Dinh dang khac can
+  // truy cap ngau nhien (zip...) moi doc ca buffer nhu cu.
+  let size = Buffer.isBuffer(buf) ? buf.length : 0;
+  if (!size && filePath) {
+    try { size = fs.statSync(filePath).size; } catch { size = 0; }
+  }
+  if (!size) {
     return { ok: false, reason: 'FILE_RONG', notice: 'File rỗng, chưa đọc được.' };
   }
-  if (buf.length > MAX_IMPORT_BYTES) {
+  if (size > MAX_IMPORT_BYTES) {
     return { ok: false, reason: 'FILE_QUA_LON_AN_TOAN',
       notice: 'File lớn hơn mức an toàn 512 MB nên CAI chưa nhập được. Bạn kiểm tra lại file, có thể file bị hỏng hoặc chứa dữ liệu thừa.' };
   }
-  const format = detectFormat(name, buf);
+  const readHead = () => {
+    if (Buffer.isBuffer(buf)) return buf.subarray(0, 65536);
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      const b = Buffer.alloc(Math.min(65536, size));
+      const n = fs.readSync(fd, b, 0, b.length, 0);
+      return b.subarray(0, n);
+    } finally { fs.closeSync(fd); }
+  };
+  const format = detectFormat(name, readHead());
+  if (!Buffer.isBuffer(buf) && !['txt', 'md', 'html', 'htm'].includes(format)) {
+    buf = fs.readFileSync(filePath);
+  }
+  // Doc file theo lat byte; fn tra false de dung som (huy).
+  const eachSlice = async (step, fn) => {
+    if (Buffer.isBuffer(buf)) {
+      for (let at = 0; at < buf.length; at += step) {
+        if (await fn(buf.subarray(at, Math.min(buf.length, at + step)),
+          at + step >= buf.length) === false) return;
+      }
+      return;
+    }
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      let at = 0;
+      while (at < size) {
+        const b = Buffer.alloc(Math.min(step, size - at));
+        const n = fs.readSync(fd, b, 0, b.length, at);
+        if (!n) break;
+        at += n;
+        if (await fn(b.subarray(0, n), at >= size) === false) return;
+      }
+    } finally { fs.closeSync(fd); }
+  };
   const failedParts = [];
   let partIndex = 0;
   let chars = 0;
@@ -791,30 +913,51 @@ export async function extractStoryFileParts(name, buf, {
       if (onlyParts && !onlyParts.includes(idx)) continue;
       chars += piece.length;
       if (onPart) await onPart(piece, { index: idx, label });
+      // WS1046: nhuong event loop giua cac phan de monitor van tra
+      // loi dien thoai (hoi tien trinh) trong luc nhap sach lon.
+      await new Promise((r) => setImmediate(r));
     }
     return !signal?.aborted;
   };
   try {
     if (format === 'txt' || format === 'md') {
-      const enc = buf[0] === 0xff && buf[1] === 0xfe ? 'utf16le' : 'utf8';
-      // Giai ma theo lat 8MB tai ranh gioi dong de khong nap chuoi khong lo.
-      if (onTotal) onTotal(Math.max(1, Math.ceil(buf.length / maxPartChars)));
+      const head = readHead();
+      const enc = head[0] === 0xff && head[1] === 0xfe ? 'utf16le' : 'utf8';
+      // WS1046: giai ma theo lat 2MB tai ranh gioi doan, StringDecoder
+      // giu ky tu bi cat giua lat; khong nap chuoi khong lo.
+      if (onTotal) onTotal(Math.max(1, Math.ceil(size / maxPartChars)));
       let carry = '';
-      const STEP = 8 * 1024 * 1024;
-      for (let at = 0; at < buf.length; at += STEP) {
-        if (signal?.aborted) break;
-        let chunk = carry + buf.subarray(at, Math.min(buf.length, at + STEP)).toString(enc);
+      const decoder = new StringDecoder(enc);
+      await eachSlice(1024 * 1024, async (slice, isLast) => {
+        if (signal?.aborted) return false;
+        let chunk = carry + decoder.write(slice);
         carry = '';
-        if (at + STEP < buf.length) {
+        if (!isLast) {
           const cut = chunk.lastIndexOf('\n\n');
           if (cut > 0) { carry = chunk.slice(cut + 2); chunk = chunk.slice(0, cut); }
         }
-        if (!(await emit(chunk.replace(/^﻿/, ''), 'Nội dung'))) break;
-      }
+        return emit(chunk.replace(/^\uFEFF/, ''), 'Nội dung');
+      });
       if (carry && !signal?.aborted) await emit(carry, 'Nội dung');
     } else if (format === 'html' || format === 'htm') {
-      title = htmlTitle(buf.subarray(0, 65536).toString('utf8'));
-      await emit(htmlToText(buf.toString('utf8')), 'Nội dung');
+      title = htmlTitle(readHead().toString('utf8'));
+      if (onTotal) onTotal(Math.max(1, Math.ceil(size / maxPartChars)));
+      // WS1046: lat 1MB qua streamer, gom ~1 phan roi moi emit; RAM
+      // chi giu vai MB du file lon den dau, chu khong bi cat 4 trieu.
+      const streamer = createHtmlTextStreamer();
+      const decoder = new StringDecoder('utf8');
+      let batch = '';
+      await eachSlice(1024 * 1024, async (slice, isLast) => {
+        if (signal?.aborted) return false;
+        batch += streamer.push(decoder.write(slice), isLast);
+        if (isLast) batch += streamer.push(decoder.end(), true);
+        if (batch.length >= Math.min(maxPartChars, 250000) || isLast) {
+          const ready = batch;
+          batch = '';
+          if (ready) return emit(ready, 'Nội dung');
+        }
+        return true;
+      });
     } else if (format === 'epub' || format === 'docx') {
       const idx = zipIndex(buf);
       if (zipBombCheck(idx, buf.length)) {
@@ -873,8 +1016,23 @@ export async function extractStoryFileParts(name, buf, {
           const entry = byName.get(entryName);
           if (!entry) { failedParts.push({ label: entryName, reason: 'THIEU_PHAN' }); continue; }
           try {
-            const text = htmlToText(inflateEntry(buf, entry).toString('utf8'));
-            if (text) await emit(text, entryName);
+            const raw = inflateEntry(buf, entry).toString('utf8');
+            if (raw.length > 2 * 1024 * 1024) {
+              // WS1046: chuong XHTML khong lo cung di theo lat.
+              const streamer = createHtmlTextStreamer();
+              let batch = '';
+              for (let at = 0; at < raw.length; at += 1024 * 1024) {
+                const last = at + 1024 * 1024 >= raw.length;
+                batch += streamer.push(raw.slice(at, at + 1024 * 1024), last);
+                if (batch.length >= maxPartChars || last) {
+                  if (batch) await emit(batch, entryName);
+                  batch = '';
+                }
+              }
+            } else {
+              const text = htmlToText(raw, { maxChars: Infinity });
+              if (text) await emit(text, entryName);
+            }
           } catch {
             failedParts.push({ label: entryName, reason: 'PHAN_HONG' });
           }
