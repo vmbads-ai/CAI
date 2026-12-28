@@ -12,7 +12,7 @@ test('WS1014 khong con dinh nghia man Tong quan trong nguon trang', () => {
 test('WS1014 hash/bookmark cu #tong-quan chuyen Tro chuyen, mac dinh Tro chuyen', () => {
   assert.match(html, /id==='tong-quan'\|\|!id\)id='giao-viec'/);
   assert.match(html, /startHash==='tong-quan'\)window\.caiShowScreen\('giao-viec'\)/);
-  assert.match(html, /allIds\.indexOf\(start\)>=0\?start:"giao-viec"/);
+  assert.match(html, /allIds\.indexOf\(start\)>=0\|\|start==="nang-cao"/); // WS1031
 });
 test('WS1014 viec dang do van o dau Tro chuyen, nav khong nut Tong quan', () => {
   assert.match(html, /homeRecent\.id="homeRecent"/);
