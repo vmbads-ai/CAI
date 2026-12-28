@@ -266,6 +266,40 @@ export async function runFreeTask({
     notice: 'Model miễn phí đã trả lời nhưng kiểm chứng chưa đạt nên CAI không nhận kết quả này. Bạn viết rõ hơn rồi giao lại, hoặc bấm Cần giúp đỡ.' });
 }
 
+// WS1052: Hoi nhanh tra loi that bang model mien phi, khong cau mau
+// tinh cach, khong dang Tóm tắt/Kiểm chứng nang ne, khong luu lich su
+// viec. Loi thi tra nguyen nhan phan loai + cach thu lai, khong xin loi chung.
+export function buildChatPrompt(userText) {
+  return 'Bạn là trợ lý CAI. Trả lời câu hỏi dưới đây bằng tiếng Việt bình dân, '
+    + 'ngắn gọn, đúng trọng tâm, thường 1-4 câu. Không biết chắc thì nói rõ chưa chắc, '
+    + 'không đoán bừa. Không thêm lời mở đầu kiểu "Tóm tắt:" hay "Kiểm chứng:".\n'
+    + '--- Câu hỏi ---\n' + String(userText).trim();
+}
+export async function runChatAnswer({
+  text = '', runner = opencodeSampleRunner, model = DEFAULT_FREE_MODEL,
+} = {}) {
+  const validation = validateFreeTaskPrompt(text);
+  if (!validation.ok) return { ok: false, status: 'blocked', reason: validation.reason, notice: validation.notice };
+  if (!isDefaultFreeModel(model)) return { ok: false, status: 'blocked', reason: 'MODEL_NOT_FREE_DEFAULT',
+    notice: 'CAI chỉ dùng model miễn phí mặc định cho hỏi đáp, không dùng model trả tiền hay chìa khóa riêng.' };
+  let r;
+  try { r = await runner({ model, prompt: buildChatPrompt(validation.prompt) }); }
+  catch (e) { r = { ok: false, error: String(e?.code || '') + ' ' + String(e?.message || e) }; }
+  if (!r.ok) {
+    const c = classifySampleFailure(r.error);
+    return { ok: false, status: c.status,
+      notice: c.notice.replaceAll('việc mẫu', 'câu hỏi này').replaceAll('Việc mẫu', 'Câu hỏi này')
+        + ' Bạn bấm Gửi lại sau ít giây giúp CAI.' };
+  }
+  const clean = redactDiagnostics(String(r.text ?? '').replace(/\x1b\[[0-9;]*m/g, '').trim());
+  if (!clean || containsSecretPattern(clean)) {
+    return { ok: false, status: 'failed',
+      notice: 'Model miễn phí chưa trả lời được câu này (trả về trống hoặc nội dung không an toàn). Bạn hỏi lại ngắn hơn giúp CAI.' };
+  }
+  return { ok: true, status: 'answered', text: clean.slice(0, 4000), model,
+    keyUsed: false, paidFallback: false };
+}
+
 if (process.argv[1] && process.argv[1].endsWith('product-free-task.mjs')) {
   const args = process.argv.slice(2);
   const dirFlag = args.indexOf('--history-dir');

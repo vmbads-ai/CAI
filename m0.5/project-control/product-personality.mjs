@@ -177,6 +177,20 @@ export function parseRenameRequest(text) {
   return m ? m[1].trim() : '';
 }
 
+// WS1052: cau hoi kien thuc/giai thich phai tra loi that bang model,
+// khong tra cau mau tinh cach/xin loi chung. Cau cam xuc, chu de cam,
+// doi ten, tat ca khia, chao hoi van tra loi tren may (0 token).
+const QUESTION_RE = /(\?|\b(la gi|la ai|tai sao|vi sao|the nao|lam sao|bao nhieu|khi nao|o dau|co phai|duoc khong|nen khong|khac nhau|giai thich|cho biet|ke ve|tom tat|dich|viet|tinh|so sanh|y nghia|cach dung|cach lam)\b)/;
+const GREETING_RE = /^(xin chao|chao|hello|hi|hey|alo|e cai|ok cai|kiu oi|cai oi)[\s!.]*$/;
+export function needsModelAnswer(text = '') {
+  const raw = String(text ?? '').trim();
+  if (!raw || GREETING_RE.test(stripAccents(raw))) return false;
+  if (wantsBanterStop(raw) || parseRenameRequest(raw)) return false;
+  const topic = classifyTopic(raw);
+  if (topic) return false;
+  return QUESTION_RE.test(stripAccents(raw)) || raw.length > 80;
+}
+
 export function converse({ text = '', settings = {}, taskState = '' } = {}) {
   const s = normalizeSettings(settings);
   const mood = classifyMood(text);
