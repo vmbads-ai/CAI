@@ -12,46 +12,72 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-28 21:59 +07 (Asia/Ho_Chi_Minh)
-- Master: `210cca8` (Merge pull request #48 from vmbads-ai/cai/ws1055-monitor-nhe)
+- Ảnh chụp lúc: 2026-12-29 04:58 +07 (Asia/Ho_Chi_Minh)
+- Master: `033e1e567` (Merge pull request #289 from vmbads-ai/cai/ws1062-mo-sach-nhanh)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
-  - `cai/ws1055-monitor-nhe d13fd4f`
-  - `cai/ws1054-monitor-tu-tat c2dc91c`
-  - `cai/ws1048-thu-gon-thu-vien 8fa2f57`
-  - `cai/ws1047-so-mau-giao-dien bf9c5d7`
-  - `cai/ws1053-tro-chuyen-day-du eb7a36d`
-  - `cai/ws1052-hoi-dap 01dae74`
-  - `cai/ws1049b-resource-log c761b98`
-  - `cai/ws1049-resource-log 60a699d`
-  - `cai/ws1046-truyen-lon-tu-thu-lai b588b73`
-  - `cai/ws1040-chu-nut-ro c1389d6`
-  - `cai/ws1044-lan-https-firewall 9972aa0`
-  - `cai/ws1042-ui-chuan 5195660`
+  - `cai/ws1061-auto-login 6a738df16`
+  - `cai/ws1058-monitor-don-job 8c8a97b2a`
+  - `cai/ws1056-handoff-cap-nhat 464c89fb5`
+  - `cai/ws1055-test-mvp 26988b203`
+  - `cai/ws1055-monitor-nhe eb07e8e43`
+  - `cai/ws1054-monitor-tu-tat 825bb6471`
+  - `cai/ws1048-thu-gon-thu-vien 52d66bf5f`
+  - `cai/ws1047-so-mau-giao-dien 88ea1f16b`
+  - `cai/ws1053-tro-chuyen-day-du 221d9d7c2`
+  - `cai/ws1052-hoi-dap f5d75939f`
+  - `cai/ws1049b-resource-log 1fe35b5e3`
+  - `cai/ws1049-resource-log e3cc90141`
 <!-- CAI-HANDOFF-DYNAMIC:END -->
 
-## Trạng thái hiện tại (2026-12-28 21:56 +07; đo lại trước khi tin)
+## Trạng thái hiện tại (2026-12-29 04:56 +07; đo lại trước khi tin)
 
-- Master công khai `210cca8` (PR #48, WS1055 monitor nhẹ khi rảnh);
-  đo 21:56 không PR mở; test WS1055 đã có trong danh sách `test:mvp`.
-- Từ WS1028 đến WS1055 đã gộp: dịch vụ miễn phí không đăng ký + dịch
-  ngắn trong Trò chuyện, OCR VLM tùy chọn, giao diện 6 tab (bỏ Tổng quan,
-  mở thẳng Trò chuyện), Nghe truyện (mục lục chương, thu gọn thư viện,
-  nhập HTML lớn tự thử lại/tự nhập tiếp sau khởi động lại), vào bằng
-  điện thoại cùng Wi-Fi/LAN qua QR HTTPS, hỏi đáp trả lời thật không lặp
-  chào, log tài nguyên theo mục/tác vụ, monitor kiểm thử cách ly tự tắt
-  khi rảnh, monitor chính nhẹ khi rảnh (cờ `--jitless` thống nhất mọi
-  đường mở, rảnh 5 phút dọn cache + GC).
-- Kiểm chứng gần nhất: kiểm thay thế trên máy Owner Node 22+26
-  1969 test/1850 đạt/0 lỗi/119 bỏ qua ở bản đầy đủ, quét secret sạch;
-  `test:mvp` công khai 1968/1829/0/139 chạy trước khi thêm WS1055 vào
-  danh sách. Node tối thiểu 22.
-- Gói beta sạch đóng từ master mới nhất, quét 0 secret/email/key, test
-  giải nén đạt; chưa mời/gửi ai, chưa release/tag stable.
+- Master riêng tư `033e1e567` (PR #289, WS1060+WS1062); master công khai
+  `2cac9d79` (PR #54). Đo 04:56: monitor chính cổng 49380 `/bat-dau` 200,
+  không phần việc CAI nào đang chạy. GitHub Actions hết hạn mức nên kiểm
+  thay thế trên máy Owner đúng head, không tuyên bố CI xanh.
+- WS1056–WS1062 đã gộp: bản bàn giao này (WS1056); monitor nhẹ hơn khi
+  rảnh — giới hạn vùng nhớ thừa + dọn cache đo máy/trạng thái/beta
+  (WS1057), dọn job nhập truyện đã xong khỏi RAM (WS1058), soát RAM còn
+  lại chưa sửa thêm (WS1059); tự đăng nhập khi Owner vắng mặt (WS1061):
+  Google → email+mã (thư ≤15 phút, đúng miền) → mật khẩu đã lưu (24 ký tự
+  riêng từng trang, kho khóa hệ điều hành) → ví SIWE chỉ trang Owner cho
+  phép (mặc định trống), chặn chuyển tiền/duyệt/permit/gas/eth_sign, dừng
+  chờ Owner khi giấy tờ/thẻ/mã điện thoại/ký văn bản/CAPTCHA/việc lạ,
+  sổ đăng nhập quyền 600 lọc bí mật, monitor `/api/auto-login` + CLI
+  `tools/cai-auto-login`; quy trình kiểm thử trên máy thật
+  `docs/CAI-TEST-PROCESS.md` + `scripts/cai-real-test.mjs` (WS1060/1062):
+  mã mới/yêu cầu kiểm thử tự chọn chức năng bị ảnh hưởng + hồi quy, chạy
+  nhẹ, hỏng chặn gộp; sửa mở sách rất lớn từng sập hết bộ nhớ/>60 giây
+  nay ~604ms, đường lạ trả 404 lời thường.
+- Kiểm chứng gần nhất: WS1061 đầy đủ riêng 1986 test/0 lỗi Node 22+26,
+  công khai 1985/0; WS1062 kiểm cách ly 41/41, dùng thật monitor chính
+  20/20, nhưng Node 22 đầy đủ vượt trần kiểm nhẹ 600s (1 lỗi thời gian
+  ws1055 đã cách ly) — không tuyên bố xanh tuyệt đối. Node tối thiểu 22;
+  workflow file còn ghi [18,26] chờ Owner cấp quyền `workflow` cho `gh`.
+- Gói beta sạch hiện tại đóng từ master `033e1e567` tại
+  `~/cai-beta-20261229-033e1e567` trên máy Owner (5.946.228 byte, SHA256
+  `16ae4c64bea5d56f3cf5b1b88cce9590fb103523f7d3d1b4d5a5f046b824b71b`,
+  loại 9 file riêng tư, quét sạch, kiểm giải nén HOME sạch 13/13,
+  monitor tạm `/bat-dau` + `/api/auto-login` 200, Sentry tắt mặc định).
+  Chưa mời/gửi ai, chưa release; gói cũ đánh dấu KHÔNG-GỬI. Beta chỉ gồm
+  Muse + CAI trên máy người dùng; đóng lại khi gom thêm thay đổi hoặc
+  trước khi gửi.
+- PSS monitor rảnh mục tiêu <50 MB chưa đạt trên máy thật (~55–57 MB,
+  heap 64 MB từ WS1060); ứng viên: monitor tự khởi động lại khi rảnh lâu
+  chỉ nơi có bộ giám sát (systemd/Docker), mặc định tắt nơi không giám
+  sát — cần duyệt an toàn riêng trước khi làm.
 - Catalog free-provider ký Ed25519, hết hạn 2027-02-10, ký lại trước
   2027-02-07; client tự cập nhật khi mở + mỗi 6 giờ.
-- Còn tồn thật: loa/micro/EPUB thật, người dùng beta thật, điện thoại
-  thật vào qua QR, PSS monitor rảnh <50 MB. Mục 7 bên dưới là lịch sử/
-  hàng đợi cũ, chỉ còn giá trị khi đối chiếu trạng thái đo thật ở đây.
+- Owner chốt 2026-12-29: bỏ dùng CAI bằng điện thoại khỏi phạm vi bản
+  này (không tối ưu/kiểm thử điện thoại/LAN/QR), tập trung máy tính
+  Linux. Bản Rust viết lại toàn bộ chỉ là ứng viên song song khi còn
+  token, chỉ thay Node khi đủ chức năng/an toàn/nhẹ hơn có số đo/quay
+  lui được.
+- Còn tồn thật: loa/micro/EPUB thật của Owner, người dùng beta thật,
+  quyền `workflow` của `gh`, PSS monitor rảnh <50 MB, nối adapter trình
+  duyệt/hộp thư thật + màn Cài đặt cho tự đăng nhập WS1061, phiên đồ họa
+  thật chưa đo từ user hẹp, chưa có ví thật trong kho. Mục 7 là lịch
+  sử/hàng đợi cũ, đối chiếu với mục này trước khi tin.
 
 
 ## 1. CAI là gì, phạm vi bản hiện tại
@@ -222,9 +248,22 @@ Chặn phát hành/limit đã biết trong gói gom:
 - Docker WS964 đã vào bản chính nhưng CHƯA build thật (muse-cai không
   quyền docker): Ethan chạy một lệnh `bash scripts/cai-docker-test.sh`.
 - Catalog: collector vào repo tools/cai-catalog-collector/, timer
-  cảnh báo hạn hằng ngày (còn <=3 ngày). Đã ký lại: hạn 2027-02-10,
-  ký lại trước 2027-02-07; timer thu thập/ký/đẩy chỉ bật trên VPS có
-  khóa ký + deploy key riêng, chưa bật.
+  cảnh báo hạn hằng ngày (còn <=3 ngày). WS1021 (2026-12-28) đã ký
+  lại 45 ngày: version 1798408762, hạn 2027-02-10, entries giữ
+  nguyên 9 enabled/26 candidate/4 deny (cai-catalog 4b4133b34);
+  ký lại trước 2027-02-07. Timer thu thập/ký/đẩy chỉ bật trên VPS
+  có khóa ký + deploy key riêng, chưa bật. Alibaba WS1021: gỡ
+  qwen3.7-plus/qwen3.7-max khỏi allowlist chuẩn bị (quota free đã
+  bị gỡ từ 2026-12-23), còn qwen3.8-flash/qwen3.8-max cổng thật;
+  chưa có key/không DONE_VERIFIED/không routing.
+- WS1022 (2026-12-28): gói beta sạch hiện tại ~/cai-beta-ws1022 từ
+  master 74732ac8f (5.802.514 byte, SHA256 f5422d3d…, 1095 file,
+  quét 0 riêng tư/email/secret, Sentry beta tắt mặc định ở HOME
+  sạch, test giải nén 13/13; ws1020/ws1001 cũ KHONG-GUI, chưa mời).
+  Monitor rảnh 70s: CPU 0,014% đạt <0,5%; RSS 78,1 MB chưa đạt
+  <50 MB (PSS 46,0 MB, cgroup 26,5 MB). Giết cứng monitor:
+  Restart=on-failure/10s sẵn có, PID mới 10,5s, /bat-dau 200 sau
+  12,6s. Evidence docs/WS1022-EVIDENCE.md.
 - Đọc truyện: PDF ảnh/scan cần OCR **chưa hỗ trợ** (báo rõ cho người
   dùng, không đoán chữ); DOC cũ cần công cụ ngoài (antiword/catdoc)
   chưa có trên máy Owner thì báo lưu lại docx/txt; PRC KF8 phức tạp có
