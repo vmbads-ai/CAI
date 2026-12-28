@@ -237,7 +237,7 @@ test('WS594 tier runtime files use no post-Node-18 APIs (static compat audit)', 
     for (const pattern of banned) assert.doesNotMatch(src, pattern, `${rel} matches ${pattern}`);
   }
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.engines?.node, '>=20');
+  assert.equal(pkg.engines?.node, '>=22');
   const major = Number(String(process.versions.node || '').split('.')[0]);
   assert.ok(Number.isInteger(major) && major >= 18, `runtime node ${process.version} (Node 18 itself: NOT_TESTED, no binary present)`);
 });

@@ -84,10 +84,10 @@ test('WS595 converted test files derive paths via fileURLToPath and still syntax
 
 test('WS595 runtime/engines metadata and guards are consistent with Node >=18', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.engines?.node, '>=20');
+  assert.equal(pkg.engines?.node, '>=22');
   const major = Number(String(process.versions.node || '').split('.')[0]);
   assert.ok(Number.isInteger(major) && major >= 18, `running node ${process.version} (Node 18 itself NOT_TESTED)`);
   assert.match(pkg.scripts['test:mvp'], /ws595-node18-test-compat\.test\.mjs/);
   const handoff = fs.readFileSync(path.join(ROOT, 'docs/LOCAL-MVP-HANDOFF.md'), 'utf8');
-  assert.match(handoff, /Node 18 chưa được kiểm chứng/);
+  assert.match(handoff, /Node 20 trở xuống đã hết hỗ trợ bảo mật/);
 });

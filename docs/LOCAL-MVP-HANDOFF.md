@@ -4,7 +4,7 @@ Phạm vi: MVP local offline đã được xác minh ở WS571, dùng fake OpenC
 
 ## Yêu cầu
 
-- Node.js >= 20 LTS (WS966: Node 18 đã hết hỗ trợ từ 2025, không còn khuyến nghị; CI chạy Node 20 và 26). Node 18 chưa được kiểm chứng và không còn trong phạm vi hỗ trợ.
+- Node.js >= 22 LTS (WS1032: Node 20 trở xuống đã hết hỗ trợ bảo mật; CI chạy Node 22 và 26; mốc an toàn tháng 12/2026 là 22.24.0 / 24.24.0 / 26.15.1 trở lên theo từng dòng).
 - `bwrap` có trong `PATH` cho smoke/E2E vì sandbox là bắt buộc. Đặt checkout ngoài `/tmp` (ví dụ dưới home): sandbox smoke mount tmpfs lên `/tmp` nên source nằm dưới `/tmp` sẽ bị che và smoke lỗi ENOENT (đã ghi nhận ở WS581; các lệnh intake/submit/board/check/export/import/workflow không bị ảnh hưởng này).
 - Smoke và `test:mvp` chỉ dùng Node built-ins và module local của repo; không cần API key/provider thật và không cần `npm install` cho riêng MVP path. Dependency `playwright` ở root `package.json` thuộc các phần khác của repo, không được MVP path import.
 

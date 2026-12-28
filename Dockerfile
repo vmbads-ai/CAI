@@ -3,7 +3,7 @@
 # Ban gon mac dinh khong OpenCode; ban kem OpenCode: --target cai-opencode.
 # Khong nuong key/secret vao image: key nguoi dung tu gan trong Nang cao,
 # luu o volume cau hinh tren may cua ho.
-FROM node:26-slim AS cai
+FROM node:26.15.1-slim AS cai
 ENV NODE_ENV=production \
     CAI_ROOT=/opt/cai \
     CAI_MONITOR_HOST=0.0.0.0 \

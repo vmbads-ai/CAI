@@ -79,5 +79,5 @@ test('WS582 test:mvp includes this test and package scripts stay wired', () => {
   assert.match(pkg.scripts['test:mvp'], /ws582-integrated-test-portability\.test\.mjs/);
   assert.match(pkg.scripts['test:mvp'], /ws571-local-mvp-e2e\.test\.mjs/);
   assert.match(pkg.scripts['test:mvp'], /ws581-release-readiness\.test\.mjs/);
-  assert.equal(pkg.engines?.node, '>=20');
+  assert.equal(pkg.engines?.node, '>=22');
 });

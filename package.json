@@ -2,7 +2,7 @@
   "name": "cai",
   "version": "0.1.0-beta.1",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "description": "CAI — lop dieu phoi AI tren mot may Linux cho nguoi khong chuyen: tiep nhan viec, kiem quyen, chon dich vu mien phi hop le, kiem chung doc lap, het luot dung an toan.",
   "scripts": {

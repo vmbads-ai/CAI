@@ -46,10 +46,10 @@ test.skip('WS597 D6 is closed by WS596 and D5 remains NOT_TESTED (no Node 18 bin
   // Node 26 keeps the strict canonical check; Node 18 must show the repo's
   // declared >=18 support. Any other major fails in both worlds.
   const major = Number(String(process.versions.node || '').split('.')[0]);
-  assert.ok(major === 18 || major === 26, `unsupported Node major ${major}: this test is anchored to canonical Node 26 or CI Node 18`);
-  if (major === 18) {
+  assert.ok(major === 22 || major === 26, `unsupported Node major ${major}: this test is anchored to canonical Node 26 or CI Node 22`);
+  if (major === 22) {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-    assert.equal(pkg.engines?.node, '>=20', 'Node 18 CI job requires declared engines.node >=18');
+    assert.equal(pkg.engines?.node, '>=22', 'Node 22 CI job requires declared engines.node >=22');
   }
 });
 
@@ -58,7 +58,7 @@ test('WS597 handoff, README and package scripts are mutually consistent', () => 
   for (const name of ['mvp:workflow', 'mvp:intake', 'mvp:submit', 'mvp:board', 'mvp:check', 'mvp:export', 'mvp:import', 'mvp:pack', 'mvp:smoke', 'test:mvp']) {
     assert.equal(typeof pkg.scripts?.[name], 'string', name);
   }
-  assert.equal(pkg.engines?.node, '>=20');
+  assert.equal(pkg.engines?.node, '>=22');
   const handoff = fs.readFileSync(path.join(ROOT, 'docs/LOCAL-MVP-HANDOFF.md'), 'utf8');
   for (const script of ['mvp:workflow', 'mvp:intake', 'mvp:submit', 'mvp:board', 'mvp:check', 'mvp:export', 'mvp:import', 'mvp:pack', 'mvp:smoke', 'test:mvp']) {
     assert.ok(handoff.includes(script), script);
