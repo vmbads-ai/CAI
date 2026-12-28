@@ -175,7 +175,7 @@ export function summarizeResourceLog(entries = []) {
     if (r.runs >= 3 && r.errors / r.runs >= 0.34) {
       suggestions.push(`${r.label}: lỗi ${r.errors}/${r.runs} lượt — ưu tiên sửa lỗi này trước khi tối ưu tốc độ.`);
     }
-    if (r.runs >= 3 && r.cpu_percent_avg != null && r.cpu_percent_avg >= 80) {
+    if (r.runs >= 3 && r.cpu_percent_avg != null && r.cpu_percent_avg >= 80 && (r.duration_ms_avg ?? 0) >= 500) { // tac vu vai ms: CPU tien trinh dung chung lam % vuot 100, khong goi y sai
       suggestions.push(`${r.label}: CPU trung bình ${r.cpu_percent_avg}% thời gian chạy — cân nhắc giảm việc lặp hoặc chạy nền nhẹ hơn.`);
     }
     if (r.runs >= 3 && r.duration_ms_avg != null && r.duration_ms_avg >= 60000) {

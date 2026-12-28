@@ -58,6 +58,9 @@ test('ws1049 tong hop: muc ton nhat dung dau, goi y chi khi du mau/vuot nguong',
   assert.ok(s.suggestions.some((x) => /bộ nhớ đỉnh 300 MB/.test(x)), s.suggestions.join('|'));
   assert.ok(s.suggestions.some((x) => /thử lại 6 lần/.test(x)));
   assert.ok(!s.suggestions.some((x) => x.startsWith('Dịch')));
+  // Tac vu vai ms CPU% vuot 100 do dung chung tien trinh: khong goi y sai.
+  const tiny = summarizeResourceLog(Array.from({ length: 5 }, () => mk('tro-chuyen', { duration_ms: 3, cpu_ms: 5 })));
+  assert.ok(!tiny.suggestions.some((x) => /CPU/.test(x)), tiny.suggestions.join('|'));
   assert.equal(summarizeResourceLog([]).source, 'unknown');
 });
 
