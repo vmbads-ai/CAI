@@ -88,7 +88,7 @@
   (chi tiết `docs/WS1073-EVIDENCE.md`).
 - Kiểm chứng gần nhất: WS1073 kiểm đích 5/5 + WS1071 7/7, cụm
   WS1071/WS1072 (ws1020/ws888/ws995) qua cai-light-test, quét secret
-  sạch, census riêng 1177/công khai 1167 (số cuối trong evidence
+  sạch, census riêng 1179/công khai 1169 (số cuối trong evidence
   WS1073). Kiểm thay thế toàn bộ gần nhất WS1068:
   riêng 2020 test/1901 đạt/0 lỗi/119 bỏ qua Node 22+26; công khai
   `test:mvp` 2019/1880 đạt/0 lỗi/139 bỏ qua Node 22+26.
