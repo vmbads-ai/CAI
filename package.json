@@ -40,7 +40,8 @@
     "cai:catalog-resign": "node scripts/cai-catalog-resign.mjs",
     "cai:test-real": "node scripts/cai-real-test.mjs",
     "cai:psl-check": "node scripts/cai-update-public-suffix.mjs --check",
-    "cai:catalog-check": "node scripts/cai-catalog-expiry-check.mjs"
+    "cai:catalog-check": "node scripts/cai-catalog-expiry-check.mjs",
+    "cai:expiry-check": "node scripts/cai-expiry-check.mjs"
   },
   "keywords": [],
   "type": "commonjs",
