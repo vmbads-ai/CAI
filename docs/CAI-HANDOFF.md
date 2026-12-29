@@ -12,73 +12,82 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-29 06:38 +07 (Asia/Ho_Chi_Minh)
-- Master: `9fd0942c3` (Merge pull request #290 from vmbads-ai/cai/ws1064-hop-thu-dang-ky)
+- Ảnh chụp lúc: 2026-12-29 09:58 +07 (Asia/Ho_Chi_Minh)
+- Master: `4b383825` (Merge pull request #58 from vmbads-ai/cai/ws1066b-defer-prewarm)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
-  - `cai/ws1062-mo-sach-nhanh d228f4740`
-  - `cai/ws1060-quy-trinh-kiem-thu c8938f800`
-  - `cai/ws1061-auto-login 6a738df16`
-  - `cai/ws1058-monitor-don-job 8c8a97b2a`
-  - `cai/ws1057-monitor-nhe 32fd0b326`
-  - `cai/ws1056-handoff-cap-nhat 464c89fb5`
-  - `cai/ws1055-test-mvp 26988b203`
-  - `cai/ws1055-monitor-nhe eb07e8e43`
-  - `cai/ws1054-monitor-tu-tat 825bb6471`
-  - `cai/ws1048-thu-gon-thu-vien 52d66bf5f`
-  - `cai/ws1047-so-mau-giao-dien 88ea1f16b`
-  - `cai/ws1053-tro-chuyen-day-du 221d9d7c2`
+  - `cai/ws1065-trinh-duyet-dang-nhap 3394cdad`
+  - `cai/ws1062-mo-sach-nhanh 3fc073c5`
+  - `cai/ws1060-quy-trinh-kiem-thu b2a11e0b`
+  - `cai/ws1061-auto-login 72b3740f`
+  - `cai/ws1058-monitor-don-job 838d80fa`
+  - `cai/ws1057-monitor-nhe 1936990a`
+  - `cai/ws1056-handoff-cap-nhat dcd3faf0`
+  - `cai/ws1055-monitor-nhe d13fd4fc`
+  - `cai/ws1054-monitor-tu-tat c2dc91c9`
+  - `cai/ws1048-thu-gon-thu-vien 8fa2f57f`
+  - `cai/ws1047-so-mau-giao-dien bf9c5d7f`
+  - `cai/ws1053-tro-chuyen-day-du eb7a36df`
 <!-- CAI-HANDOFF-DYNAMIC:END -->
 
-## Trạng thái hiện tại (2026-12-29 04:56 +07; đo lại trước khi tin)
+## Trạng thái hiện tại (2026-12-29 09:56 +07; đo lại trước khi tin)
 
-- Master riêng tư `033e1e567` (PR #289, WS1060+WS1062); master công khai
-  `2cac9d79` (PR #54). Đo 04:56: monitor chính cổng 49380 `/bat-dau` 200,
-  không phần việc CAI nào đang chạy. GitHub Actions hết hạn mức nên kiểm
-  thay thế trên máy Owner đúng head, không tuyên bố CI xanh.
-- WS1056–WS1062 đã gộp: bản bàn giao này (WS1056); monitor nhẹ hơn khi
-  rảnh — giới hạn vùng nhớ thừa + dọn cache đo máy/trạng thái/beta
-  (WS1057), dọn job nhập truyện đã xong khỏi RAM (WS1058), soát RAM còn
-  lại chưa sửa thêm (WS1059); tự đăng nhập khi Owner vắng mặt (WS1061):
+- Master riêng tư `8f44c1051` (PR #293, WS1066b); master công khai
+  `4b3838258` (PR #58). Đo 09:56: 0 PR mở cả hai kho, monitor chính cổng
+  49380 `/bat-dau` 200, cây đang chạy sạch đúng master riêng tư, không
+  phần việc CAI nào đang chạy. GitHub Actions hết hạn mức nên kiểm thay
+  thế trên máy Owner đúng head, không tuyên bố CI GitHub xanh.
+- WS1061–WS1066b đã gộp: tự đăng nhập khi Owner vắng mặt (WS1061):
   Google → email+mã (thư ≤15 phút, đúng miền) → mật khẩu đã lưu (24 ký tự
   riêng từng trang, kho khóa hệ điều hành) → ví SIWE chỉ trang Owner cho
   phép (mặc định trống), chặn chuyển tiền/duyệt/permit/gas/eth_sign, dừng
-  chờ Owner khi giấy tờ/thẻ/mã điện thoại/ký văn bản/CAPTCHA/việc lạ,
-  sổ đăng nhập quyền 600 lọc bí mật, monitor `/api/auto-login` + CLI
-  `tools/cai-auto-login`; quy trình kiểm thử trên máy thật
-  `docs/CAI-TEST-PROCESS.md` + `scripts/cai-real-test.mjs` (WS1060/1062):
-  mã mới/yêu cầu kiểm thử tự chọn chức năng bị ảnh hưởng + hồi quy, chạy
-  nhẹ, hỏng chặn gộp; sửa mở sách rất lớn từng sập hết bộ nhớ/>60 giây
-  nay ~604ms, đường lạ trả 404 lời thường.
-- Kiểm chứng gần nhất: WS1061 đầy đủ riêng 1986 test/0 lỗi Node 22+26,
-  công khai 1985/0; WS1062 kiểm cách ly 41/41, dùng thật monitor chính
-  20/20, nhưng Node 22 đầy đủ vượt trần kiểm nhẹ 600s (1 lỗi thời gian
-  ws1055 đã cách ly) — không tuyên bố xanh tuyệt đối. Node tối thiểu 22;
-  workflow file còn ghi [18,26] chờ Owner cấp quyền `workflow` cho `gh`.
-- Gói beta sạch hiện tại đóng từ master `033e1e567` tại
-  `~/cai-beta-20261229-033e1e567` trên máy Owner (5.946.228 byte, SHA256
-  `16ae4c64bea5d56f3cf5b1b88cce9590fb103523f7d3d1b4d5a5f046b824b71b`,
-  loại 9 file riêng tư, quét sạch, kiểm giải nén HOME sạch 13/13,
-  monitor tạm `/bat-dau` + `/api/auto-login` 200, Sentry tắt mặc định).
-  Chưa mời/gửi ai, chưa release; gói cũ đánh dấu KHÔNG-GỬI. Beta chỉ gồm
-  Muse + CAI trên máy người dùng; đóng lại khi gom thêm thay đổi hoặc
-  trước khi gửi.
-- PSS monitor rảnh mục tiêu <50 MB chưa đạt trên máy thật (~55–57 MB,
-  heap 64 MB từ WS1060); ứng viên: monitor tự khởi động lại khi rảnh lâu
-  chỉ nơi có bộ giám sát (systemd/Docker), mặc định tắt nơi không giám
-  sát — cần duyệt an toàn riêng trước khi làm.
+  chờ Owner khi giấy tờ/thẻ/mã điện thoại/ký văn bản/CAPTCHA/việc lạ;
+  quy trình kiểm thử trên máy thật `docs/CAI-TEST-PROCESS.md` +
+  `scripts/cai-real-test.mjs` và sửa mở sách rất lớn (WS1060/1062); bản
+  bàn giao này (WS1063, gộp cùng WS1064); hộp thư riêng cho đăng ký
+  (WS1064): IMAP chỉ đọc, mật khẩu chỉ nằm kho khóa hệ điều hành
+  (fail-closed, không file/log), chỉ lấy mã/link kích hoạt thư ≤15 phút
+  đúng miền gửi, hiện `configured=false` chờ Owner cấu hình; adapter
+  trình duyệt đăng nhập (WS1065): CDP qua pipe không mở cổng TCP, hồ sơ
+  trình duyệt riêng của CAI (không đọc hồ sơ/kho mật khẩu cá nhân), mật
+  khẩu chỉ từ kho khóa hệ điều hành và kiểm miền ngay trước khi điền,
+  Google chỉ chọn tài khoản đã đăng nhập sẵn trong hồ sơ CAI, email+mã
+  qua WS1064, ví SIWE trang cho phép, màn Nâng cao có tab Tự đăng nhập
+  (không ô mật khẩu trong monitor); monitor tự khởi động lại khi rảnh
+  (WS1066/1066b): chỉ nơi có bộ giám sát (systemd/Docker) mới bật, rảnh
+  2 giờ tự thoát mã 75 để bộ giám sát dựng lại, chặn khi đang có yêu
+  cầu/job nhập truyện/việc đang chạy, hoãn nạp sẵn (prewarm) tới yêu
+  cầu đầu tiên.
+- Kiểm chứng gần nhất: WS1066 kiểm thay thế `cai-ci-local` ALL GREEN
+  riêng 2011 test/1892 đạt/0 lỗi/119 bỏ qua Node 22+26, quét secret
+  sạch; công khai `test:mvp` 2010/1860 đạt/0 lỗi/150 bỏ qua Node 22+26.
+  Node tối thiểu 22; workflow file còn ghi [18,26] chờ Owner cấp quyền
+  `workflow` cho `gh` (`gh auth refresh -s workflow`).
+- Gói beta sạch hiện tại đóng từ master `8f44c1051` tại
+  `~/cai-beta-20261229-8f44c1051` trên máy Owner (5.977.653 byte, SHA256
+  `a1da06958ecec1ea6402fb94b148242a702a1e869571100bc97a2f24f138ed7d`,
+  tracked 1159 loại 9 file riêng tư, quét sạch, kiểm giải nén HOME sạch
+  13/13, monitor tạm `/bat-dau` 200, `/api/auto-login` có
+  `browserLogin` + `signupMailbox configured=false`, Sentry tắt mặc
+  định). Chưa mời/gửi ai, chưa release; gói cũ đánh dấu KHÔNG-GỬI. Beta
+  chỉ gồm Muse + CAI trên máy người dùng; đóng lại khi gom thêm thay
+  đổi hoặc trước khi gửi.
+- PSS monitor: rảnh chưa ai gọi 49.906 kB (đạt mục tiêu <50 MB), sau khi
+  dùng ~57.858 kB; rảnh đủ 2 giờ monitor tự khởi động lại về mức nhẹ
+  (WS1066/1066b). Sau dùng vẫn >50 MB là tồn đã biết, không tuyên bố đạt
+  mọi lúc.
 - Catalog free-provider ký Ed25519, hết hạn 2027-02-10, ký lại trước
   2027-02-07; client tự cập nhật khi mở + mỗi 6 giờ.
 - Owner chốt 2026-12-29: bỏ dùng CAI bằng điện thoại khỏi phạm vi bản
   này (không tối ưu/kiểm thử điện thoại/LAN/QR), tập trung máy tính
   Linux. Bản Rust viết lại toàn bộ chỉ là ứng viên song song khi còn
   token, chỉ thay Node khi đủ chức năng/an toàn/nhẹ hơn có số đo/quay
-  lui được.
-- Còn tồn thật: loa/micro/EPUB thật của Owner, người dùng beta thật,
-  quyền `workflow` của `gh`, PSS monitor rảnh <50 MB, nối adapter trình
-  duyệt/hộp thư thật + màn Cài đặt cho tự đăng nhập WS1061, phiên đồ họa
-  thật chưa đo từ user hẹp, chưa có ví thật trong kho. Mục 7 là lịch
-  sử/hàng đợi cũ, đối chiếu với mục này trước khi tin.
-
+  lui được. TinyASR mới chỉ thử cô lập, giấy phép GPL-3, chưa gắn vào
+  CAI — không gắn khi chưa xét giấy phép/đóng gói riêng.
+- Còn tồn thật: Owner tạo hộp thư đăng ký riêng + nhập mật khẩu vào kho
+  khóa 1 lần (WS1064), mở trình duyệt CAI đăng nhập Google 1 lần nếu
+  dùng Google (WS1065), loa/micro/EPUB thật của Owner, người dùng beta
+  thật, ký lại catalog trước 2027-02-07, quyền `workflow` của `gh`.
+  Mục 7 là lịch sử/hàng đợi cũ, đối chiếu với mục này trước khi tin.
 
 ## 1. CAI là gì, phạm vi bản hiện tại
 
