@@ -27,3 +27,11 @@
   Da dung unit tam, cong 49461 trong, monitor chinh van 200.
 - Beta sach 31142ae28 thieu WS1066; khong dong lai trong luot nay,
   gom luot sau/truoc khi gui.
+- WS1066b: do that may Ethan sau restart PSS 54.929kB truoc khi ai
+  goi (prewarm status nap lai module nang), sau goi dau 57.986kB:
+  restart mot minh chua dat <50MB. Khi bat idle-restart, hoan
+  prewarm status toi yeu cau that dau tien de ban moi dung lai nam
+  nhe trong luc ranh; khong bat thi prewarm nhu cu.
+- Do lai cong cach ly 49461 HOME that ban WS1066b: chua ai goi PSS
+  37.347kB (<50MB), /bat-dau 200 0,04 giay, /api/status 200 0,07
+  giay, sau goi PSS 43.264kB. Da dung unit tam, monitor chinh 200.
