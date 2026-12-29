@@ -314,6 +314,12 @@ export async function fetchSignupCode({
     const seqs = (search.text.match(/\* SEARCH([^\r\n]*)/)?.[1] ?? '')
       .trim().split(/\s+/).filter(Boolean).map(Number).filter(Number.isInteger);
     let foreignLink = false;
+    // WS1068: ma/link mot lan da tra cho noi goi thi khong tra
+    // lai (so chi co ma bam de doi chieu, khong luu ma that).
+    const usedHashes = new Set(readSignupMailLedger({ dir, env, limit: 200 })
+      .filter((e) => e.site === siteHost && e.outcome === 'found' && e.hash)
+      .map((e) => `${e.kind}:${e.hash}`));
+    let alreadyUsed = null;
     // Thu moi nhat truoc, toi da 20 thu gan nhat.
     for (const seq of seqs.slice(-20).reverse()) {
       const fetched = await imapCommand(socket, state, `f${seq}`,
@@ -328,18 +334,30 @@ export async function fetchSignupCode({
       const body = decodeBody(mail.body, mail.header);
       const code = extractEmailCode({ subject, body, from, site: siteHost, receivedAt, now, maxAgeMs });
       if (code.ok) {
-        ledger('code', 'found', hashOf(code.code));
-        return { ok: true, kind: 'code', code: code.code, reason: null };
+        if (usedHashes.has(`code:${hashOf(code.code)}`)
+          || alreadyUsed === 'code-already-used') {
+          // Ma moi nhat da dung thi ma cu hon da bi thay the,
+          // khong gui ma cu len trang.
+          alreadyUsed = 'code-already-used';
+        } else {
+          ledger('code', 'found', hashOf(code.code));
+          return { ok: true, kind: 'code', code: code.code, reason: null };
+        }
       }
       if (code.reason === 'sender-mismatch') continue;
       const link = extractActivationLink({ body, site: siteHost });
       if (link.ok) {
+        if (usedHashes.has(`link:${hashOf(link.link)}`)) {
+          alreadyUsed = alreadyUsed ?? 'link-already-used';
+          continue;
+        }
         ledger('link', 'found', hashOf(link.link));
         return { ok: true, kind: 'link', link: link.link, reason: null };
       }
       if (link.reason === 'foreign-link-blocked') foreignLink = true;
     }
-    const reason = foreignLink ? 'foreign-link-blocked' : 'no-matching-mail';
+    const reason = alreadyUsed
+      ?? (foreignLink ? 'foreign-link-blocked' : 'no-matching-mail');
     ledger('none', reason);
     return { ok: false, kind: null, reason };
   } catch {

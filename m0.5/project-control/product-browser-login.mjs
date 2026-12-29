@@ -41,6 +41,15 @@ export function sameSiteHost(a, b) {
   return bare(a) !== '' && bare(a) === bare(b);
 }
 
+// WS1068: mien con cua dung trang (login.example.com cua
+// example.com) la cung trang cho link kich hoat/trang da vao;
+// dien mat khau van chi dung mien chinh xac (guardDomain).
+export function hostWithinSite(host, site) {
+  const bare = (h) => String(h ?? '').toLowerCase().replace(/^www\./, '');
+  const h = bare(host); const s = bare(site);
+  return h !== '' && s !== '' && (h === s || h.endsWith(`.${s}`));
+}
+
 export function validateLoginRequest({ url, account } = {}) {
   let parsed;
   try { parsed = new URL(String(url ?? '')); } catch {
@@ -212,7 +221,10 @@ function looksLoggedIn(probe, site, startUrl = null) {
   if (!probe?.url) return false;
   let host; let pathname;
   try { ({ hostname: host, pathname } = new URL(probe.url)); } catch { return false; }
-  if (!sameSiteHost(host, site)) return false;
+  if (!hostWithinSite(host, site)) return false;
+  // WS1068: trang bao sai mat khau/ma khong bao gio la da vao,
+  // ke ca khi dia chi da doi sang /login-failed.
+  if (looksRejected(probe)) return false;
   const { hasPassword, hasCode } = classifyProbe(probe);
   if (hasPassword || hasCode) return false;
   const text = normalizeText(probe.text ?? '');
@@ -423,8 +435,8 @@ async function waitOutcome(page, site, timeoutMs = 12000, startUrl = null) {
     const { signals } = classifyProbe(last);
     const stop = classifyStopSignal(signals);
     if (stop) return { ok: false, reason: stop, signals };
-    if (looksLoggedIn(last, site, startUrl)) return { ok: true, probe: last };
     if (looksRejected(last)) return { ok: false, reason: 'login-rejected', probe: last };
+    if (looksLoggedIn(last, site, startUrl)) return { ok: true, probe: last };
   }
   return { ok: false, reason: 'unconfirmed', probe: last };
 }
@@ -434,6 +446,12 @@ const WAITING_REASONS = new Set([
   'captcha', 'unknown', 'wallet-not-allowed', 'wallet-request-denied',
   'domain-mismatch', 'google-needs-owner', 'activation-link-no-adapter',
   'no-code-found', 'no-matching-mail', 'not-configured',
+  // WS1068: loi hop thu/kho khoa can chu may sua roi thu lai.
+  'invalid-config', 'password-in-file', 'login-failed',
+  'mailbox-unavailable', 'imap-error', 'foreign-link-blocked',
+  'code-already-used', 'link-already-used', 'stale-email',
+  'sender-mismatch', 'vault-corrupt', 'no-os-keyring', 'not-found',
+  'login-rejected',
 ]);
 
 // ------------------------------------------------------------ luot dang nhap
@@ -503,12 +521,16 @@ export async function runBrowserLogin({
     let probe = await page.probe();
     let currentHost = null;
     try { currentHost = new URL(probe.url).hostname; } catch { /* giu null */ }
-    if (!sameSiteHost(currentHost, site)) {
-      // Redirect sang mien la truoc khi dien bat cu thu gi: dung, khong dien.
+    if (!sameSiteHost(currentHost, site)
+      && !(hostWithinSite(currentHost, site) && looksLoggedIn(probe, site))) {
+      // Redirect sang mien la (hoac mien con chua dang nhap) truoc
+      // khi dien bat cu thu gi: dung, khong dien mat khau.
       appendLoginLedger({ dir, env, entry: { site, method: null, outcome: 'stopped', reason: 'domain-mismatch', absent: true, via: 'browser' } });
       return {
         ok: false, status: 'waiting-owner', site, method: null, reason: 'domain-mismatch',
-        notice: `Trang tự chuyển sang miền lạ (${currentHost ?? 'không rõ'}) nên CAI dừng, không điền gì. Cần bạn xem giúp.`,
+        notice: hostWithinSite(currentHost, site)
+          ? `Trang chuyển sang miền con ${currentHost} chưa đăng nhập nên CAI dừng, không điền mật khẩu. Giao đúng địa chỉ ${currentHost} rồi thử lại.`
+          : `Trang tự chuyển sang miền lạ (${currentHost ?? 'không rõ'}) nên CAI dừng, không điền gì. Cần bạn xem giúp.`,
       };
     }
     if (looksLoggedIn(probe, site)) {
@@ -595,9 +617,13 @@ export async function runBrowserLogin({
         return outcome.ok ? { ok: true } : { ok: false, reason: outcome.reason, signals: outcome.signals };
       },
       activationLink: async (link) => {
-        let host = null;
-        try { host = new URL(link).hostname; } catch { /* null */ }
-        if (!sameSiteHost(host, site)) return { ok: false, reason: 'domain-mismatch' };
+        let host = null; let protocol = null;
+        try { ({ hostname: host, protocol } = new URL(link)); } catch { /* null */ }
+        const okProtocol = protocol === 'https:'
+          || (LOOPBACK.has(String(host)) && protocol === 'http:');
+        if (!hostWithinSite(host, site) || !okProtocol) {
+          return { ok: false, reason: 'domain-mismatch' };
+        }
         await page.navigate(link);
         const outcome = await waitOutcome(page, site, 12000, check.url);
         return outcome.ok ? { ok: true } : { ok: false, reason: outcome.reason, signals: outcome.signals };

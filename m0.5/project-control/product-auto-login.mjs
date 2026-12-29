@@ -66,6 +66,27 @@ export function classifyStopSignal(signals = {}) {
   return null;
 }
 
+// WS1068: loi hop thu dang ky noi loi thuong + duong phuc hoi,
+// khong de reason ky thuat lam nguoi moi tu doan.
+export const EMAIL_NOTICE = {
+  'not-configured': 'Chưa có hộp thư riêng cho đăng ký nên CAI chưa lấy được mã. Cấu hình hộp thư riêng một lần trong Cài đặt nâng cao, rồi thử lại.',
+  'invalid-config': 'Cấu hình hộp thư đăng ký chưa đúng nên CAI dừng. Kiểm tra lại máy chủ thư/tên hộp thư trong Cài đặt nâng cao, rồi thử lại.',
+  'password-in-file': 'File cấu hình hộp thư chứa mật khẩu nên CAI từ chối đọc. Xóa mật khẩu khỏi file, nhập lại vào kho khóa hệ điều hành, rồi thử lại.',
+  'login-failed': 'Hộp thư đăng ký từ chối đăng nhập (mật khẩu hộp thư có thể đã đổi). Nhập lại mật khẩu hộp thư vào kho khóa, rồi thử lại.',
+  'mailbox-unavailable': 'Hộp thư đăng ký chưa mở được thư mục thư. Kiểm tra tên thư mục hộp thư, rồi thử lại.',
+  'imap-error': 'CAI chưa nối được tới hộp thư đăng ký. Kiểm tra mạng rồi thử lại; mã cũ có thể đã hết hạn, hãy xin mã mới trên trang.',
+  'no-matching-mail': 'Chưa thấy thư mã mới khớp trang trong hộp thư đăng ký. Chờ một lúc hoặc xin gửi lại mã trên trang, rồi thử lại.',
+  'foreign-link-blocked': 'Thư gửi link sang miền lạ nên CAI chặn, không bấm. Cần bạn tự xem thư đó.',
+  'code-already-used': 'Mã trong thư đã được dùng một lần nên CAI không dùng lại. Xin mã mới trên trang, rồi thử lại.',
+  'link-already-used': 'Link kích hoạt trong thư đã được dùng một lần nên CAI không dùng lại. Xin link mới trên trang, rồi thử lại.',
+  'stale-email': 'Mã trong thư đã cũ/hết hạn nên CAI không dùng. Xin mã mới trên trang, rồi thử lại.',
+  'sender-mismatch': 'Thư mã không phải từ miền của trang nên CAI chặn. Cần bạn tự xem thư đó.',
+  'no-code-found': 'Chưa lấy được mã xác minh trong email — dừng chờ bạn.',
+  'vault-corrupt': 'Kho mật khẩu trên máy đang hỏng nên CAI dừng, không ghi đè. Cần bạn phục hồi file kho hoặc nhập lại mật khẩu.',
+  'no-os-keyring': 'Kho khóa hệ điều hành chưa dùng được nên CAI dừng. Mở kho khóa đăng nhập của máy, rồi thử lại.',
+  'not-found': 'Chưa có mật khẩu đã lưu cho trang này trong kho khóa. Lưu mật khẩu của trang vào kho khóa, rồi thử lại.',
+};
+
 export const STOP_NOTICE = {
   'identity-document': 'Trang đòi giấy tờ tùy thân — cần bạn tự làm, CAI dừng tại đây.',
   'payment-card': 'Trang đòi thẻ/thanh toán — cần bạn tự làm, CAI dừng tại đây.',
@@ -166,17 +187,32 @@ export function loginVaultDir({ dir, env = process.env } = {}) {
 
 function fallbackFile(dir) { return path.join(dir, 'login-vault.json'); }
 
+// WS1068: file kho hong (JSON rach/sai dang) phai fail-closed:
+// khong doc nhu rong roi ghi de lam mat moi mat khau cu. Thieu
+// file thi rong binh thuong; hong thi bao vault-corrupt va giu
+// nguyen file de chu may phuc hoi.
 function readFallback(dir) {
+  let raw;
+  try { raw = fs.readFileSync(fallbackFile(dir), 'utf8'); }
+  catch (err) {
+    return err?.code === 'ENOENT'
+      ? { ok: true, data: {} } : { ok: false, data: null };
+  }
   try {
-    const data = JSON.parse(fs.readFileSync(fallbackFile(dir), 'utf8'));
-    return data && typeof data === 'object' ? data : {};
-  } catch { return {}; }
+    const data = JSON.parse(raw);
+    return data && typeof data === 'object' && !Array.isArray(data)
+      ? { ok: true, data } : { ok: false, data: null };
+  } catch { return { ok: false, data: null }; }
 }
 
 function writeFallback(dir, data) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = fallbackFile(dir);
-  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
+  // Ghi tam roi doi ten: mat dien giua chung khong rach file kho.
+  const tmpFile = `${file}.tmp-${process.pid}`;
+  fs.writeFileSync(tmpFile, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
+  fs.chmodSync(tmpFile, 0o600);
+  fs.renameSync(tmpFile, file);
   fs.chmodSync(file, 0o600);
 }
 
@@ -204,9 +240,10 @@ export function storeLoginSecret({ site, kind = 'password', value, dir, env = pr
     return { ok: false, backend: null, reason: probe.reason ?? 'no-os-keyring' };
   }
   const vaultDir = loginVaultDir({ dir, env });
-  const data = readFallback(vaultDir);
-  data[`${site}|${kind}`] = value;
-  writeFallback(vaultDir, data);
+  const current = readFallback(vaultDir);
+  if (!current.ok) return { ok: false, backend: null, reason: 'vault-corrupt' };
+  current.data[`${site}|${kind}`] = value;
+  writeFallback(vaultDir, current.data);
   return { ok: true, backend: 'file-0600', reason: probe.reason ?? 'secret-tool-store-failed' };
 }
 
@@ -224,8 +261,11 @@ export function lookupLoginSecret({ site, kind = 'password', dir, env = process.
   if (osOnly || kind === 'wallet-key') {
     return { ok: false, value: null, backend: null, reason: probe.reason ?? 'not-found' };
   }
-  const data = readFallback(loginVaultDir({ dir, env }));
-  const value = data[`${site}|${kind}`];
+  const current = readFallback(loginVaultDir({ dir, env }));
+  if (!current.ok) {
+    return { ok: false, value: null, backend: null, reason: 'vault-corrupt' };
+  }
+  const value = current.data[`${site}|${kind}`];
   if (typeof value === 'string' && value) {
     return { ok: true, value, backend: 'file-0600', reason: null };
   }
@@ -237,9 +277,10 @@ export function clearLoginSecret({ site, kind = 'password', dir, env = process.e
   const probe = probeKeyStore({ env, runner });
   if (probe.available) secretTool({ action: 'clear', site, kind, env, runner });
   const vaultDir = loginVaultDir({ dir, env });
-  const data = readFallback(vaultDir);
-  delete data[`${site}|${kind}`];
-  if (fs.existsSync(fallbackFile(vaultDir))) writeFallback(vaultDir, data);
+  const current = readFallback(vaultDir);
+  if (!current.ok) return { ok: false, reason: 'vault-corrupt' };
+  delete current.data[`${site}|${kind}`];
+  if (fs.existsSync(fallbackFile(vaultDir))) writeFallback(vaultDir, current.data);
   return { ok: true, reason: null };
 }
 
@@ -265,6 +306,26 @@ export function createSitePassword({ site, dir, env = process.env, runner, retur
 // Boc ma xac minh tu mot thu. Chi nhan thu moi (mac dinh 15 phut), mien
 // gui khop trang (hoac mien con/cha), ma 4-8 ky tu gan tu khoa xac minh.
 // Khong nhan nam, so tien, so dien thoai dai.
+const MULTI_PART_SUFFIXES = new Set([
+  'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'me.uk', 'net.uk',
+  'com.vn', 'net.vn', 'org.vn', 'edu.vn', 'gov.vn', 'info.vn',
+  'com.au', 'net.au', 'org.au', 'edu.au', 'gov.au',
+  'co.jp', 'or.jp', 'ne.jp', 'ac.jp', 'go.jp',
+  'com.br', 'com.cn', 'com.tw', 'com.hk', 'com.sg', 'com.my',
+  'co.kr', 'co.in', 'com.mx', 'com.ar', 'co.za', 'com.tr',
+  'com.pl', 'co.nz', 'com.co', 'com.pe', 'com.ve', 'com.eg',
+  'com.ng', 'com.pk', 'com.bd', 'com.ph', 'co.id', 'co.th',
+  'com.ua', 'com.ro', 'com.gr', 'com.pt', 'com.es', 'co.il',
+]);
+export function registrableDomain(host) {
+  const labels = String(host ?? '').toLowerCase().replace(/^www\./, '')
+    .split('.').filter(Boolean);
+  if (labels.length <= 2) return labels.join('.');
+  const lastTwo = labels.slice(-2).join('.');
+  return MULTI_PART_SUFFIXES.has(lastTwo)
+    ? labels.slice(-3).join('.') : lastTwo;
+}
+
 export function extractEmailCode({
   subject = '', body = '', from = '', site = '',
   receivedAt = null, now = Date.now(), maxAgeMs = 15 * 60 * 1000,
@@ -279,8 +340,10 @@ export function extractEmailCode({
     const fromHost = normalizeText(from).match(/@([a-z0-9.-]+)/)?.[1] ?? '';
     const siteHost = normalizeText(site).replace(/^www\./, '');
     const bare = fromHost.replace(/^www\./, '');
-    const root = (h) => h.split('.').slice(-2).join('.');
-    if (!bare || root(bare) !== root(siteHost)) {
+    // WS1068: hau to cong cong nhieu phan (co.uk, com.vn...) thi
+    // mien dang ky la 3 nhan; lay 2 nhan cuoi lam evil.co.uk
+    // khop example.co.uk. So mien dang ky that, khong so duoi.
+    if (!bare || registrableDomain(bare) !== registrableDomain(siteHost)) {
       return { ok: false, code: null, reason: 'sender-mismatch' };
     }
   }
@@ -304,16 +367,32 @@ export function extractEmailCode({
 }
 
 // --------------------------------------------------------------------- so
-const SECRET_FIELDS = /pass|secret|private|key|code|otp|token|signature|seed|mnemonic/i;
+// WS1068: so chi ghi truong trong danh sach trang voi dang gia
+// tri kiem tra duoc. Dien tap thay truong la (note/detail long
+// nhau/reason chua mat khau) lot thang vao so; loc theo ten
+// truong la chua du. signatureHash chi nhan ma bam hex ngan.
+const LEDGER_FIELDS = {
+  site: (v) => (typeof v === 'string' && SITE_RE.test(v) ? v : null),
+  method: (v) => (LOGIN_METHODS.includes(v) ? v : null),
+  outcome: (v) => (/^[a-z][a-z-]{1,40}$/.test(String(v ?? '')) ? v : 'other'),
+  reason: (v) => (v == null ? null
+    : /^[a-z][a-z0-9-]{1,60}$/.test(String(v)) ? v : 'other'),
+  absent: (v) => v === true,
+  via: (v) => (/^[a-z][a-z-]{1,20}$/.test(String(v ?? '')) ? v : null),
+  address: (v) => (/^0x[0-9a-fA-F]{40}$/.test(String(v ?? '')) ? v : null),
+  chainId: (v) => (Number.isInteger(v) && v > 0 ? v : null),
+  signatureHash: (v) => (/^[0-9a-f]{8,32}$/.test(String(v ?? '')) ? v : null),
+};
 
 export function appendLoginLedger({ dir, env = process.env, entry = {} } = {}) {
   const vaultDir = loginVaultDir({ dir, env });
   fs.mkdirSync(vaultDir, { recursive: true, mode: 0o700 });
   const clean = { ts: new Date().toISOString() };
-  for (const [k, v] of Object.entries(entry)) {
-    if (SECRET_FIELDS.test(k)) continue;
-    if (typeof v === 'string' && v.length > 200) continue;
-    clean[k] = v;
+  for (const [k, check] of Object.entries(LEDGER_FIELDS)) {
+    if (!(k in entry)) continue;
+    const v = check(entry[k]);
+    if (v !== null && v !== undefined) clean[k] = v;
+    else if (k === 'reason' && entry[k] == null) clean[k] = null;
   }
   const file = path.join(vaultDir, 'login-ledger.jsonl');
   fs.appendFileSync(file, `${JSON.stringify(clean)}\n`, { mode: 0o600 });
@@ -751,11 +830,21 @@ export async function runAutoLoginAbsent({
           return { ok: false, action: 'stop', site: plan.site, method: plan.method, reason: 'activation-link-no-adapter', notice: 'Trang gửi link kích hoạt qua email — cần bạn tự bấm, CAI dừng tại đây.' };
         }
         result = await adapter.activationLink(mail.link);
+      } else if (mail?.reason && !mail?.body && !mail?.subject) {
+        // WS1068: hop thu WS1064 da ket luan ly do (chua cau hinh,
+        // sai mat khau, ma da dung...); giu nguyen, khong boc lai
+        // thanh sender-mismatch/no-code-found gay hieu lam.
+        ledger('stopped', mail.reason);
+        return { ok: false, action: 'stop', site: plan.site, method: plan.method,
+          reason: mail.reason,
+          notice: EMAIL_NOTICE[mail.reason] ?? EMAIL_NOTICE['no-code-found'] };
       } else {
         const extracted = extractEmailCode({ ...mail, site: plan.site, now });
         if (!extracted.ok) {
-          ledger('stopped', extracted.reason ?? mail?.reason ?? 'no-code-found');
-          return { ok: false, action: 'stop', site: plan.site, method: plan.method, reason: extracted.reason ?? mail?.reason ?? 'no-code-found', notice: 'Chưa lấy được mã xác minh trong email — dừng chờ bạn.' };
+          const reason = extracted.reason ?? 'no-code-found';
+          ledger('stopped', reason);
+          return { ok: false, action: 'stop', site: plan.site, method: plan.method, reason,
+            notice: EMAIL_NOTICE[reason] ?? EMAIL_NOTICE['no-code-found'] };
         }
         result = await adapter.emailCode(extracted.code);
       }
