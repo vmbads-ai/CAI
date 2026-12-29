@@ -46,7 +46,7 @@ test('WS836 ten nguoi dung khong chen duoc dong/khoa vao .desktop', () => {
   assert.equal(parsed.Exec, `xdg-open ${START_URL}`);
   assert.equal(parsed.Hidden, undefined);
   const auto = linuxAutostartEntry({ name: evil, nodePath: '/usr/bin/node', monitorPath: '/opt/cai/tools/cai-monitor/cai-monitor.mjs', rootPath: '/opt/cai' });
-  assert.equal(parseDesktopEntry(auto).Exec, '/usr/bin/node --jitless --expose-gc --max-old-space-size=64 --max-semi-space-size=2 /opt/cai/tools/cai-monitor/cai-monitor.mjs');
+  assert.equal(parseDesktopEntry(auto).Exec, '/usr/bin/node --jitless --expose-gc --max-old-space-size=64 --max-semi-space-size=2 --optimize-for-size /opt/cai/tools/cai-monitor/cai-monitor.mjs');
   assert.equal(parseDesktopEntry(auto)['X-GNOME-Autostart-enabled'], 'true');
 });
 
