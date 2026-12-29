@@ -10,6 +10,10 @@ services:
     image: cai:local
     container_name: cai
     restart: unless-stopped
+    environment:
+      # WS1066: ranh 2 gio thi monitor tu khoi dong lai cho nhe RAM;
+      # unless-stopped o tren dung lai that (ma thoat 75).
+      CAI_MONITOR_IDLE_RESTART_MS: "7200000"
     ports:
       - "127.0.0.1:49380:49380"
     volumes:
@@ -31,6 +35,10 @@ services:
     image: cai:opencode
     container_name: cai-opencode
     restart: unless-stopped
+    environment:
+      # WS1066: ranh 2 gio thi monitor tu khoi dong lai cho nhe RAM;
+      # unless-stopped o tren dung lai that (ma thoat 75).
+      CAI_MONITOR_IDLE_RESTART_MS: "7200000"
     ports:
       - "127.0.0.1:49380:49380"
     volumes:

@@ -2128,6 +2128,39 @@ export function monitorIdleTrimMs(env = process.env) {
   }
   return 300000;
 }
+
+// WS1066: monitor chinh chay lau RAM ranh van cao hon muc moi mo (do
+// that 29/12: PSS ~57MB sau 75 phut, cach ly moi mo ~39-41MB; don
+// cache WS1055-1058 khong go duoc module da nap/phan manh heap).
+// Chi noi co bo giam sat dung lai moi duoc bat: bo giam sat dat
+// CAI_MONITOR_IDLE_RESTART_MS, mac dinh tat (npm chay tay/Tauri khong
+// tu thoat). Thoat ma 75 (khac 0) de systemd Restart=on-failure va
+// Docker restart: unless-stopped deu dung lai that; ma 0 thi systemd
+// on-failure khong dung lai. Chan khi dang co yeu cau/job nhap
+// truyen/viec dang chay; uptime toi thieu mac dinh max(han ranh, 1
+// gio) chong vong lap khoi dong lai ke ca khi han ranh dat qua ngan.
+export const MONITOR_IDLE_RESTART_EXIT_CODE = 75;
+export function monitorIdleRestartMs(env = process.env) {
+  const raw = env.CAI_MONITOR_IDLE_RESTART_MS;
+  if (raw === undefined || raw === '') return 0;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 1000 ? Math.floor(n) : 0;
+}
+export function monitorIdleRestartMinUptimeMs(env = process.env, restartMs = 0) {
+  const raw = env.CAI_MONITOR_IDLE_RESTART_MIN_UPTIME_MS;
+  if (raw !== undefined && raw !== '') {
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 1000 ? Math.floor(n) : Math.max(restartMs, 3600000);
+  }
+  return Math.max(restartMs, 3600000);
+}
+export function idleRestartDue({ now, startedAt, lastRequestAt, restartMs,
+  minUptimeMs, activeRequests = 0, storyJobsRunning = 0, busy = false } = {}) {
+  if (!(restartMs > 0)) return false;
+  if (activeRequests > 0 || storyJobsRunning > 0 || busy) return false;
+  if (now - startedAt < minUptimeMs) return false;
+  return now - lastRequestAt >= restartMs;
+}
 export function staticPage(key, render) {
   if (!staticPageCache.has(key)) {
     const body = Buffer.from(render(), 'utf8');
@@ -2242,7 +2275,7 @@ export function parseJsonObject(body) {
 }
 const VIEW_ONLY_NOTICE = 'Bạn chưa bấm Đồng ý cấp quyền (hoặc đang ở chế độ chỉ xem) nên CAI chưa làm việc này. '
   + 'Việc và dữ liệu của bạn giữ nguyên. Muốn CAI làm giúp, bạn bấm Đồng ý ở mục cấp quyền phía trên.';
-export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 120000, linuxBetaRunner = null, sampleRunner = null, freeTaskRunner = null, historyDir = null, resilienceDir = null, personalityDir = null, voiceTools = null, desktopHome = null, prewarm = false, prewarmDelayMs = 1500, machinePrewarmDelayMs = 4000, probeCacheFile = undefined, scheduleToggleRunner = null, workDeps = null, idleTrimMs = null, gcImpl = undefined } = {}) {
+export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 120000, linuxBetaRunner = null, sampleRunner = null, freeTaskRunner = null, historyDir = null, resilienceDir = null, personalityDir = null, voiceTools = null, desktopHome = null, prewarm = false, prewarmDelayMs = 1500, machinePrewarmDelayMs = 4000, probeCacheFile = undefined, scheduleToggleRunner = null, workDeps = null, idleTrimMs = null, gcImpl = undefined, idleRestartMs = null, idleRestartMinUptimeMs = null, onIdleRestart = null } = {}) {
   const deskHome = desktopHome ?? process.env.HOME ?? process.env.USERPROFILE ?? (os.homedir() || root); // WS886: Windows khong co HOME
   let cache = null; let cacheAt = 0; let betaCache = null; let betaCacheAt = 0; let betaRefreshing = false; let drill = null; let sampleBusy = false; let freeBusy = false;
   // WS849: thu muc mac dinh resolve lazy cung module cua no, khong nap
@@ -2304,6 +2337,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
   // test tiem idleTrimMs). Kiem moi phut, ranh du han moi don mot lan
   // roi cho yeu cau moi tinh lai; timer unref khong giu tien trinh song.
   let lastRequestAt = Date.now(); let idleTrimmed = false;
+  let activeRequests = 0; // WS1066: yeu cau dang xu ly chan tu khoi dong lai
   const trimMs = idleTrimMs ?? (prewarm ? monitorIdleTrimMs() : 0);
   if (trimMs > 0) {
     const ivTrim = setInterval(() => {
@@ -2314,6 +2348,31 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       }
     }, Math.min(60000, trimMs));
     ivTrim.unref?.();
+  }
+  // WS1066: tu khoi dong lai khi ranh lau, chi khi bo giam sat bat
+  // bang CAI_MONITOR_IDLE_RESTART_MS (duong chay that prewarm) hoac
+  // test tiem idleRestartMs. Thoat ma 75 de bo giam sat dung lai.
+  const restartMs = idleRestartMs ?? (prewarm ? monitorIdleRestartMs() : 0);
+  if (restartMs > 0) {
+    const startedAt = Date.now();
+    const minUptimeMs = idleRestartMinUptimeMs
+      ?? monitorIdleRestartMinUptimeMs(process.env, restartMs);
+    let restartFired = false;
+    const ivRestart = setInterval(() => {
+      if (restartFired) return;
+      let storyJobsRunning = 0;
+      for (const job of storyImportJobs.values()) {
+        if (job && job.state === 'running') storyJobsRunning += 1;
+      }
+      if (!idleRestartDue({ now: Date.now(), startedAt, lastRequestAt,
+        restartMs, minUptimeMs, activeRequests, storyJobsRunning,
+        busy: sampleBusy || freeBusy })) return;
+      restartFired = true;
+      console.log('CAI Monitor ranh lau, tu khoi dong lai de nhe RAM (bo giam sat dung lai).');
+      if (onIdleRestart) { onIdleRestart(MONITOR_IDLE_RESTART_EXIT_CODE); return; }
+      process.exit(MONITOR_IDLE_RESTART_EXIT_CODE);
+    }, Math.min(60000, Math.max(250, Math.floor(restartMs / 2))));
+    ivRestart.unref?.();
   }
   const startBackgroundJobs = () => {
     if (!prewarm || backgroundStarted) return;
@@ -4168,6 +4227,15 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
   let resourceLogMod = null;
   loadResourceLog().then((m) => { resourceLogMod = m; }).catch(() => {});
   const server = http.createServer((req, res) => {
+    activeRequests += 1; // WS1066
+    let requestDone = false;
+    const requestFinished = () => {
+      if (requestDone) return; requestDone = true;
+      activeRequests = Math.max(0, activeRequests - 1);
+      lastRequestAt = Date.now(); // ranh tinh tu khi yeu cau xong
+    };
+    res.once('finish', requestFinished);
+    res.once('close', requestFinished);
     const item = req.method === 'POST'
       ? RESOURCE_ROUTE_ITEMS[String(req.url ?? '').split('?')[0]] : null;
     if (item && resourceLogMod) {
