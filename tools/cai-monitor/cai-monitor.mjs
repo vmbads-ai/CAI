@@ -2320,7 +2320,14 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       .then((st) => { cache = st; cacheAt = Date.now(); })
       .catch(() => {}).finally(() => { statusRefreshing = false; });
   };
-  if (prewarm) {
+  // WS1066b: khi bo giam sat bat tu khoi dong lai khi ranh, prewarm
+  // status ngay sau restart nap lai module nang + probe may that
+  // (do that: PSS 54,9MB truoc khi ai goi) lam mat ich cua restart.
+  // Hoan prewarm toi yeu cau that dau tien (startBackgroundJobs);
+  // khong bat idle-restart thi prewarm nhu cu.
+  const deferPrewarm = prewarm
+    && ((idleRestartMs ?? 0) > 0 || monitorIdleRestartMs() > 0);
+  if (prewarm && !deferPrewarm) {
     // WS849: hoan prewarm sau listen (truoc day probe spawn truoc khi
     // listen, tranh quota CPU voi boot). Status truoc, diagnose may sau
     // (cache ben /api/machine tra ngay trong luc cho, WS849); diagnose
@@ -2377,6 +2384,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
   const startBackgroundJobs = () => {
     if (!prewarm || backgroundStarted) return;
     backgroundStarted = true;
+    if (deferPrewarm) refreshStatus(); // WS1066b: prewarm hoan toi day
     {
       // WS890: config API free khong dang ky shipped + theo doi danh
       // muc 6 gio o nen; ton trong quyen mang/cap nhat + chi xem,
