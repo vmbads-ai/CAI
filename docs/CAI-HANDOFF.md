@@ -12,31 +12,33 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-29 17:03 +07 (Asia/Ho_Chi_Minh)
-- Master: `542d144d` (Merge pull request #64 from vmbads-ai/cai/ws1072-beta-freeze-noreply)
+- Ảnh chụp lúc: 2026-12-30 02:58 +07 (Asia/Ho_Chi_Minh)
+- Master: `244491a83` (Merge pull request #302 from vmbads-ai/cai/ws1076-expiry-check)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
-  - `cai/ws1071-public-suffix 7a75c62a`
-  - `cai/ws1070-monitor-pss 8a96fdd6`
-  - `cai/ws1069-handoff 6a5b4746`
-  - `cai/ws1068-quota-login-drill 3aa9f077`
-  - `cai/ws1067-handoff 4874b892`
-  - `cai/ws1065-trinh-duyet-dang-nhap 3394cdad`
-  - `cai/ws1062-mo-sach-nhanh 3fc073c5`
-  - `cai/ws1060-quy-trinh-kiem-thu b2a11e0b`
-  - `cai/ws1061-auto-login 72b3740f`
-  - `cai/ws1058-monitor-don-job 838d80fa`
-  - `cai/ws1057-monitor-nhe 1936990a`
-  - `cai/ws1056-handoff-cap-nhat dcd3faf0`
+  - `cai/ws1078-health-probe-idle 2ffeb689c`
+  - `cai/ws1076-expiry-check cd923a87f`
+  - `cai/ws1075-handoff-refresh aae442b41`
+  - `cai/ws1074-catalog-expiry 6cc2e7905`
+  - `cai/ws1073-psl-expiry 196b3463a`
+  - `cai/ws1072-beta-freeze-noreply c2cd275ef`
+  - `cai/ws1071-public-suffix ce570362f`
+  - `cai/ws1070-monitor-pss 1fd6f9869`
+  - `cai/ws1069-handoff d63a51781`
+  - `cai/ws1068-quota-login-drill d60ec3b04`
+  - `cai/ws1067-handoff 24f550af2`
+  - `cai/ws1066b-defer-prewarm a352069dc`
 <!-- CAI-HANDOFF-DYNAMIC:END -->
 
-## Trạng thái hiện tại (2026-12-29 17:03 +07; đo lại trước khi tin)
+## Trạng thái hiện tại (2026-12-30 02:56 +07; đo lại trước khi tin)
 
-- Master riêng tư `7e8b96822` (PR #299, WS1072) trước WS1073; master
-  công khai `542d144d` (PR #64). Đo 16:56: 0 PR mở cả hai kho, monitor chính cổng
-  49380 `/bat-dau` 200, cây đang chạy sạch đúng master riêng tư, không
-  phần việc CAI nào đang chạy. GitHub Actions hết hạn mức nên kiểm thay
-  thế trên máy Owner đúng head, không tuyên bố CI GitHub xanh.
-- WS1061–WS1072 đã gộp (WS1073 trong PR của phần việc này): tự đăng nhập khi Owner vắng mặt (WS1061):
+- Master riêng tư `244491a83` (PR #302, WS1075+WS1076); master
+  công khai `0e89fdf02` (PR #67). Đo 02:56 ngày 30/12: 0 PR mở cả hai kho,
+  monitor chính cổng 49380 `/bat-dau` 200 chạy từ 20:07 ngày 29/12,
+  cây đang chạy sạch đúng master riêng tư. Nhánh
+  `cai/ws1078-health-probe-idle` (WS1078 + bản bàn giao WS1079) chờ gom
+  PR. GitHub Actions hết hạn mức nên kiểm thay thế trên máy Owner đúng
+  head, không tuyên bố CI GitHub xanh.
+- WS1061–WS1074 đã gộp: tự đăng nhập khi Owner vắng mặt (WS1061):
   Google → email+mã (thư ≤15 phút, đúng miền) → mật khẩu đã lưu (24 ký tự
   riêng từng trang, kho khóa hệ điều hành) → ví SIWE chỉ trang Owner cho
   phép (mặc định trống), chặn chuyển tiền/duyệt/permit/gas/eth_sign, dừng
@@ -85,29 +87,52 @@
   thường xuyên, quá cũ xếp sai miền đăng ký), còn ≤14 ngày cảnh báo
   sớm `PSL_WARN`, quá hạn `PSL_STALE` mã thoát 1 kèm lệnh cập nhật,
   metadata thiếu/hỏng `PSL_META_INVALID` mã thoát 2 fail-closed
-  (chi tiết `docs/WS1073-EVIDENCE.md`).
-- Kiểm chứng gần nhất: WS1073 kiểm đích 5/5 + WS1071 7/7, cụm
-  WS1071/WS1072 (ws1020/ws888/ws995) qua cai-light-test, quét secret
-  sạch, census riêng 1179/công khai 1169 (số cuối trong evidence
-  WS1073). Kiểm thay thế toàn bộ gần nhất WS1068:
+  (chi tiết `docs/WS1073-EVIDENCE.md`); canh hạn catalog ký
+  (WS1074): `npm run cai:catalog-check` chỉ đọc không ký lại, còn
+  hạn `CATALOG_OK` mã 0, sắp hết ≤14 ngày mã 1, hỏng/không tải
+  được `CATALOG_INVALID`/`FETCH_FAIL` mã 2, quá hạn
+  `CATALOG_EXPIRED` mã 3 fail-closed, kiểm ngoại tuyến bằng
+  `--file`/`--now` (chi tiết `docs/WS1074-EVIDENCE.md`); bản bàn
+  giao làm mới (WS1075); một lệnh canh hạn gộp `npm run cai:expiry-check`
+  (WS1076): gộp canh PSL + catalog, mã xấu nhất thắng fail-closed,
+  không ghi file/ký lại (chi tiết `docs/WS1076-EVIDENCE.md`); bộ hẹn giờ
+  hằng ngày trên máy Owner chuyển sang lệnh gộp, bỏ ngưỡng cũ 3 ngày
+  (WS1077, vận hành máy, sao lưu unit `.bak-ws1077` để quay lui);
+  kiểm sức khỏe không reset đồng hồ rảnh monitor (WS1078, nhánh chờ
+  gom): GET/HEAD không phải trình duyệt hoặc header
+  `x-cai-health-check: 1` không tính là người dùng đang dùng, POST và
+  trình duyệt thật vẫn tính, để tự khởi động lại khi rảnh 2 giờ
+  (WS1066) thật sự kích hoạt (chi tiết `docs/WS1078-EVIDENCE.md`).
+- Kiểm chứng gần nhất: WS1078+WS1066+WS1055+WS1023 đạt 12/12 qua
+  cai-light-test (gồm server thật: mở trang trình duyệt rồi kiểm curl
+  mỗi 300ms vẫn báo khởi động lại mã 75), quét secret sạch, census
+  riêng 1184/công khai 1174 (WS1076). Catalog ký thật còn 43 ngày
+  `CATALOG_OK`, PSL tuổi 6/90 `PSL_OK`, `EXPIRY_OK` (đo 02:56 ngày
+  30/12). Chưa chạy test:mvp toàn bộ cho WS1076–WS1078 (trần thời
+  gian kiểm nhẹ). Kiểm thay thế toàn bộ gần nhất WS1068:
   riêng 2020 test/1901 đạt/0 lỗi/119 bỏ qua Node 22+26; công khai
   `test:mvp` 2019/1880 đạt/0 lỗi/139 bỏ qua Node 22+26.
   Node tối thiểu 22; workflow file còn ghi [18,26] chờ Owner cấp quyền
   `workflow` cho `gh` (`gh auth refresh -s workflow`).
-- Gói beta sạch mới nhất đóng từ master `7e8b96822`
-  (`~/cai-beta-20261229-7e8b96822`, 6.044.472 byte, SHA256
-  `964bfff5887aa027bef2be6409c42cafc403d1eaeea01e77f47fa6493f501264`,
-  kiểm giải nén HOME sạch 14/14, monitor tạm `/bat-dau` 200) thiếu
-  WS1073 nên đánh dấu KHÔNG-GỬI-GÓI-CŨ khi WS1073 vào master, đóng
-  lại từ master mới trước khi gửi theo quy trình WS1020. Chưa
+- Gói beta sạch mới nhất đóng từ master `244491a83`
+  (`~/cai-beta-20261229-244491a83`, 6.053.515 byte, SHA256
+  `47c3eecb09a607a615bfe0cf9352c9e5615901c527c92d5e07edfe8ada861ff8`,
+  tracked 1175 loại 9 riêng tư, SHA256SUMS OK 6/6, tar 1255 mục,
+  kiểm giải nén HOME sạch 14/14 qua cai-light-test; gói cũ 96dbc6bb0
+  đã đánh dấu KHÔNG-GỬI-GÓI-CŨ). Đóng lại từ master mới sau khi gom
+  WS1078/WS1079 và trước khi gửi theo quy trình WS1020. Chưa
   mời/gửi ai, chưa release. Beta chỉ gồm Muse + CAI trên máy người
   dùng; đóng lại khi gom thêm thay đổi hoặc trước khi gửi.
-- PSS monitor: rảnh chưa ai gọi 49.906 kB (đạt mục tiêu <50 MB), sau khi
-  dùng ~57.858 kB; rảnh đủ 2 giờ monitor tự khởi động lại về mức nhẹ
-  (WS1066/1066b). Sau dùng vẫn >50 MB là tồn đã biết, không tuyên bố đạt
-  mọi lúc.
+- PSS monitor: 46.209 kB sau 5 giờ 50 phút chạy (đo 01:56 ngày 30/12,
+  đạt mục tiêu <50 MB); rảnh đủ 2 giờ monitor tự khởi động lại về mức
+  nhẹ (WS1066/1066b) nhưng lượt kiểm theo giờ chạm `/bat-dau` từng
+  reset đồng hồ rảnh nên chưa kích hoạt — WS1078 sửa điểm này, sau
+  khi gom cần đo lại NRestarts sau 2 giờ chỉ kiểm sức khỏe. Sau dùng
+  vẫn có thể >50 MB, không tuyên bố đạt mọi lúc.
 - Catalog free-provider ký Ed25519, hết hạn 2027-02-10, ký lại trước
-  2027-02-07; client tự cập nhật khi mở + mỗi 6 giờ.
+  2027-02-07; client tự cập nhật khi mở + mỗi 6 giờ. Chạy định kỳ
+  `npm run cai:expiry-check` (WS1076 gộp cả hai, mã xấu nhất thắng);
+  mã 1/3 hoặc PSL_WARN/PSL_STALE thì xử lý trước hạn.
 - Owner chốt 2026-12-29: bỏ dùng CAI bằng điện thoại khỏi phạm vi bản
   này (không tối ưu/kiểm thử điện thoại/LAN/QR), tập trung máy tính
   Linux. Bản Rust viết lại toàn bộ chỉ là ứng viên song song khi còn
