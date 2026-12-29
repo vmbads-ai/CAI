@@ -13,6 +13,7 @@ thành phần bên thứ ba.
 | whisper.cpp + model ggml-base | v1.9.6 | MIT | Không kèm; cài user-local tùy chọn |
 | OpenCode (chạy CAI, model free mặc định) | bản chính thức ghim theo gói | MIT | Kèm tùy chọn trong gói gọn WS922 (giữ nguyên binary, nén xz, không strip/cắt); hoặc người dùng cài bản chính thức riêng |
 | Node.js (runtime) | >=18 | Theo giấy phép Node.js | Không kèm; người dùng cài riêng |
+| Mozilla Public Suffix List (dữ liệu hậu tố miền, publicsuffix.org) | bản 2026-12-23, commit fb7b2f6c | MPL-2.0 | Kèm dạng nén gọn trong `product-public-suffix-data.mjs` (WS1071) |
 | LiteLLM Proxy (chỉ còn `.env.example` mẫu) | — | Theo giấy phép LiteLLM | Không kèm; không có mã LiteLLM trong repo |
 | FreeLLMAPI (gateway tùy chọn trên máy người dùng) | — | Theo giấy phép FreeLLMAPI | Không kèm; chạy riêng ngoài repo |
 | agy / Antigravity CLI (cầu tùy chọn) | — | Theo điều khoản của nhà cung cấp | Không kèm; cài riêng nếu người dùng muốn |
@@ -46,3 +47,16 @@ thành phần bên thứ ba.
 - Thieu goi thi CAI dung mat chu cai dau, khong goi API DiceBear.
 - Bia sach tra tu Open Library (openlibrary.org) khi them sach, luu tren
   may; bia thuoc chu so huu cua chung, CAI chi hien trong thu vien ca nhan.
+
+## Mozilla Public Suffix List (WS1071)
+- Nguồn chính thức duy nhất: https://publicsuffix.org/list/public_suffix_list.dat
+  (Mozilla Public Suffix List), bản 2026-12-23_14-22-00_UTC, commit
+  fb7b2f6c14cfb03225337305b59adbc9a0fadc1e, SHA-256
+  1e517643606d13f3eff2f0b10e76e2617a257784f0737cd1e75e11134b6b52c7,
+  10.637 luật (gồm mục ICANN và PRIVATE).
+- Giấy phép: Mozilla Public License 2.0 (MPL-2.0). Dữ liệu được sinh
+  lại dạng nén gzip+base64 trong
+  `m0.5/project-control/product-public-suffix-data.mjs` bằng
+  `scripts/cai-update-public-suffix.mjs`; mã nguồn dữ liệu gốc lấy tại
+  publicsuffix.org. Khi phân phối lại phải giữ ghi công này và điều
+  khoản MPL-2.0 cho phần dữ liệu.

@@ -27,6 +27,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { probeKeyStore } from './product-key-store.mjs';
+import { registrableDomain } from './product-public-suffix.mjs';
+
+// WS1071: mien dang ky theo Public Suffix List day du (ngoai tuyen,
+// nap luoi) thay tap hau to pho bien WS1068; xuat lai de noi goi cu
+// khong doi. Host la hau to cong cong tran (co.uk, github.io) -> null.
+export { registrableDomain };
 
 export const AUTO_LOGIN_SERVICE = 'cai-login';
 export const LOGIN_METHODS = ['google', 'email-code', 'saved-password', 'wallet'];
@@ -306,25 +312,6 @@ export function createSitePassword({ site, dir, env = process.env, runner, retur
 // Boc ma xac minh tu mot thu. Chi nhan thu moi (mac dinh 15 phut), mien
 // gui khop trang (hoac mien con/cha), ma 4-8 ky tu gan tu khoa xac minh.
 // Khong nhan nam, so tien, so dien thoai dai.
-const MULTI_PART_SUFFIXES = new Set([
-  'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'me.uk', 'net.uk',
-  'com.vn', 'net.vn', 'org.vn', 'edu.vn', 'gov.vn', 'info.vn',
-  'com.au', 'net.au', 'org.au', 'edu.au', 'gov.au',
-  'co.jp', 'or.jp', 'ne.jp', 'ac.jp', 'go.jp',
-  'com.br', 'com.cn', 'com.tw', 'com.hk', 'com.sg', 'com.my',
-  'co.kr', 'co.in', 'com.mx', 'com.ar', 'co.za', 'com.tr',
-  'com.pl', 'co.nz', 'com.co', 'com.pe', 'com.ve', 'com.eg',
-  'com.ng', 'com.pk', 'com.bd', 'com.ph', 'co.id', 'co.th',
-  'com.ua', 'com.ro', 'com.gr', 'com.pt', 'com.es', 'co.il',
-]);
-export function registrableDomain(host) {
-  const labels = String(host ?? '').toLowerCase().replace(/^www\./, '')
-    .split('.').filter(Boolean);
-  if (labels.length <= 2) return labels.join('.');
-  const lastTwo = labels.slice(-2).join('.');
-  return MULTI_PART_SUFFIXES.has(lastTwo)
-    ? labels.slice(-3).join('.') : lastTwo;
-}
 
 export function extractEmailCode({
   subject = '', body = '', from = '', site = '',
@@ -340,10 +327,12 @@ export function extractEmailCode({
     const fromHost = normalizeText(from).match(/@([a-z0-9.-]+)/)?.[1] ?? '';
     const siteHost = normalizeText(site).replace(/^www\./, '');
     const bare = fromHost.replace(/^www\./, '');
-    // WS1068: hau to cong cong nhieu phan (co.uk, com.vn...) thi
-    // mien dang ky la 3 nhan; lay 2 nhan cuoi lam evil.co.uk
-    // khop example.co.uk. So mien dang ky that, khong so duoi.
-    if (!bare || registrableDomain(bare) !== registrableDomain(siteHost)) {
+    // WS1068/WS1071: so mien dang ky that theo PSL day du, khong so
+    // duoi (evil.co.uk, bar.github.io, login-example.com.evil.com deu
+    // khac mien dang ky). Nguoi gui/trang la hau to cong cong tran
+    // (registrableDomain null) thi fail-closed, khong coi null==null.
+    const senderDomain = registrableDomain(bare);
+    if (!bare || !senderDomain || senderDomain !== registrableDomain(siteHost)) {
       return { ok: false, code: null, reason: 'sender-mismatch' };
     }
   }
