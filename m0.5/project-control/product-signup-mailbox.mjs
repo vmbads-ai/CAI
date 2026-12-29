@@ -23,6 +23,7 @@ import tls from 'node:tls';
 import { spawnSync } from 'node:child_process';
 import { probeKeyStore } from './product-key-store.mjs';
 import { extractEmailCode, loginVaultDir, normalizeText } from './product-auto-login.mjs';
+import { registrableDomain, sameRegistrableDomain } from './product-public-suffix.mjs';
 
 export const SIGNUP_MAILBOX_SERVICE = 'cai-signup-mailbox';
 export const SIGNUP_MAIL_MAX_AGE_MS = 15 * 60 * 1000;
@@ -172,7 +173,11 @@ const hashOf = (value) => crypto.createHash('sha256').update(String(value)).dige
 // chuyen huong ra ngoai). Uu tien link co tu khoa kich hoat/xac minh.
 export function extractActivationLink({ body = '', site = '' } = {}) {
   const siteHost = normalizeText(site).replace(/^www\./, '');
-  if (!siteHost) return { ok: false, link: null, reason: 'invalid-site' };
+  // WS1071: trang la hau to cong cong tran (github.io, co.uk) thi
+  // khong phai mot trang that, khong nhan link nao (fail-closed).
+  if (!siteHost || !registrableDomain(siteHost)) {
+    return { ok: false, link: null, reason: 'invalid-site' };
+  }
   const text = String(body).replace(/&amp;/gi, '&');
   const urls = text.match(/https:\/\/[^\s<>"')\]]+/gi) ?? [];
   const clean = urls.map((u) => u.replace(/[.,;:]+$/, ''));
@@ -182,7 +187,10 @@ export function extractActivationLink({ body = '', site = '' } = {}) {
     let url;
     try { url = new URL(raw); } catch { continue; }
     const host = url.hostname.toLowerCase().replace(/^www\./, '');
-    if (host === siteHost || host.endsWith(`.${siteHost}`)) allowed.push(raw);
+    // WS1071: cung mien con cua trang VA cung mien dang ky PSL
+    // (bar.github.io khac foo.github.io; example.co.uk.evil.com la).
+    if ((host === siteHost || host.endsWith(`.${siteHost}`))
+      && sameRegistrableDomain(host, siteHost)) allowed.push(raw);
     else foreign += 1;
   }
   if (!allowed.length) {

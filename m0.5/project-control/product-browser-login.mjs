@@ -31,6 +31,7 @@ import {
   loginVaultDir, STOP_NOTICE,
 } from './product-auto-login.mjs';
 import { createEmailCodeProvider, mailboxStatus } from './product-signup-mailbox.mjs';
+import { normalizeHost, registrableDomain } from './product-public-suffix.mjs';
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -45,9 +46,12 @@ export function sameSiteHost(a, b) {
 // example.com) la cung trang cho link kich hoat/trang da vao;
 // dien mat khau van chi dung mien chinh xac (guardDomain).
 export function hostWithinSite(host, site) {
-  const bare = (h) => String(h ?? '').toLowerCase().replace(/^www\./, '');
+  // WS1071: chuan hoa IDN/punycode + trang phai la mien dang ky that
+  // theo PSL (foo.github.io khong nam trong "github.io" tran).
+  const bare = (h) => (normalizeHost(h) ?? '').replace(/^www\./, '');
   const h = bare(host); const s = bare(site);
-  return h !== '' && s !== '' && (h === s || h.endsWith(`.${s}`));
+  return h !== '' && s !== '' && registrableDomain(s) !== null
+    && (h === s || h.endsWith(`.${s}`));
 }
 
 export function validateLoginRequest({ url, account } = {}) {
@@ -60,6 +64,11 @@ export function validateLoginRequest({ url, account } = {}) {
   }
   const site = siteIdFromUrl(parsed.href);
   if (!site) return { ok: false, reason: 'invalid-url', notice: 'Địa chỉ trang chưa đúng dạng.' };
+  // WS1071: dia chi la hau to cong cong tran (github.io, co.uk) khong
+  // phai trang cua rieng ai, dung truoc khi dien bat cu bi mat nao.
+  if (!registrableDomain(parsed.hostname)) {
+    return { ok: false, reason: 'public-suffix-site', notice: 'Địa chỉ này là hậu tố miền dùng chung, chưa phải trang của riêng một nơi. Hãy nhập địa chỉ trang đầy đủ.' };
+  }
   const loopback = LOOPBACK.has(parsed.hostname.toLowerCase());
   if (parsed.protocol !== 'https:' && !(loopback && parsed.protocol === 'http:')) {
     return { ok: false, reason: 'https-required', notice: 'CAI chỉ tự đăng nhập trên trang https để mật khẩu không lộ trên đường truyền.' };
