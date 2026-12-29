@@ -2126,7 +2126,7 @@ export function monitorIdleTrimMs(env = process.env) {
     const n = Number(raw);
     return Number.isFinite(n) && n >= 1000 ? Math.floor(n) : 0;
   }
-  return 300000;
+  return 60000; // WS1070: don som hon (truoc 5 phut), trang render lai ~23ms do that
 }
 
 // WS1066: monitor chinh chay lau RAM ranh van cao hon muc moi mo (do
@@ -2353,7 +2353,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       if (Date.now() - lastRequestAt >= trimMs) {
         idleTrimmed = true; cache = null; betaCache = null; trimMonitorMemory(gcImpl); // WS1057
       }
-    }, Math.min(60000, trimMs));
+    }, Math.min(15000, trimMs)); // WS1070: kiem 15s de don dung han 60s ranh
     ivTrim.unref?.();
   }
   // WS1066: tu khoi dong lai khi ranh lau, chi khi bo giam sat bat

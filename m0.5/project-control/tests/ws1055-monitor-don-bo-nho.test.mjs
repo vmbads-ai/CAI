@@ -7,8 +7,8 @@ import path from 'node:path';
 import { createMonitorServer, monitorIdleTrimMs, staticPage, trimMonitorMemory }
   from '../../../tools/cai-monitor/cai-monitor.mjs';
 
-test('WS1055 han don mac dinh 5 phut, ghi de bang bien moi truong', () => {
-  assert.equal(monitorIdleTrimMs({}), 300000);
+test('WS1055 han don mac dinh 1 phut (WS1070), ghi de bang bien moi truong', () => {
+  assert.equal(monitorIdleTrimMs({}), 60000);
   assert.equal(monitorIdleTrimMs({ CAI_MONITOR_IDLE_TRIM_MS: '2000' }), 2000);
   assert.equal(monitorIdleTrimMs({ CAI_MONITOR_IDLE_TRIM_MS: '0' }), 0);
   assert.equal(monitorIdleTrimMs({ CAI_MONITOR_IDLE_TRIM_MS: 'abc' }), 0);
