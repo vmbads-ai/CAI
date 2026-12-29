@@ -2386,11 +2386,11 @@ export async function routeFreeProvider({ provider = 'tavily', query, messages,
 
 // WS896: chon provider tu dong theo xep hang hoc MEM. Thu tu
 // mac dinh = providers caller dua (mac dinh theo loai viec:
-// chat sambanova->zai->gonkabroker->coderouter->anubis->fpt
-// (fpt cuoi vi cham ~110s; coderouter promo het 2027-01-06;
-// tat ca edison_p0 can xac nhan khong nap tien/PAYG con han),
-// search tavily->exa, embed/rerank
-// cohere->jina). Loc CUNG truoc khi xep hang, khong mang:
+// chat sambanova->zai->gonkabroker->anubis->routeway->fpt->
+// coderouter (WS1068: FREE truoc TRIAL coderouter, promo het
+// 2027-01-06; fpt cham ~110s nen cuoi nhom FREE; tat ca
+// edison_p0 can xac nhan khong nap tien/PAYG con han),
+// search tavily->exa, embed/rerank jina(GIFTED)->cohere(TRIAL). Loc CUNG truoc khi xep hang, khong mang:
 // routable + allowlist model, chi phi FREE/GIFTED/TRIAL, du
 // lieu cong khai/da loc, con han kiem tra lai + dieu khoan
 // chua cu (edison_p0), dung muc dich cohere/jina, quota ledger
@@ -2404,7 +2404,9 @@ export async function routeFreeProvider({ provider = 'tavily', query, messages,
 // (key/xac nhan/quota/ledger/han) hoac het quota 429/tran free;
 // loi du lieu dau vao/secret/mang thi dung ngay, khong thu mu,
 // khong paid fallback. Trace ghi thu tu + ly do loi thuong.
-const AUTO_FALLBACK_RE = /(NO_KEY|PAYMENT_STATE|FREE_CAP_REACHED|RATE_LIMITED|LEDGER|RECHECK_EXPIRED|TERMS_REVIEW_STALE|ROUTE_DENIED|USE_DENIED|OPERATION_DENIED)/;
+// WS1068: phan hoi hong cua mot nguon (RESPONSE_INVALID) la loi
+// rieng nguon do -> chuyen nguon free ke, khong dung ca viec.
+const AUTO_FALLBACK_RE = /(NO_KEY|PAYMENT_STATE|FREE_CAP_REACHED|RATE_LIMITED|LEDGER|RECHECK_EXPIRED|TERMS_REVIEW_STALE|ROUTE_DENIED|USE_DENIED|OPERATION_DENIED|RESPONSE_INVALID)/;
 // WS975: loi mang/5xx cua MOT provider (may chu do, DNS rieng)
 // thi chuyen tuyen free ke, khong dung o nguon dau. Nhung 2 loi
 // mang lien tiep = nhieu kha nang mat mang tai may: dung ngay
@@ -2415,6 +2417,12 @@ export const QUOTA_EXHAUSTED_MESSAGE =
 export const NETWORK_DOWN_MESSAGE =
   'CAI chưa nối được mạng tới các dịch vụ miễn phí. '
   + 'Việc của bạn đã lưu nguyên; kiểm tra mạng rồi thử lại.';
+// WS1068: het quota lan loi mang/so hong thi van dung an toan va
+// noi loi thuong co duong thu lai, khong de trong user_message.
+export const FREE_UNAVAILABLE_MESSAGE =
+  'Các dịch vụ miễn phí chưa dùng được lúc này (hết lượt miễn phí '
+  + 'hoặc lỗi kết nối). Việc của bạn đã lưu nguyên, CAI không chuyển '
+  + 'sang dịch vụ trả phí; chờ một lúc rồi thử lại.';
 const isNetworkFail = (r) => /_NETWORK_ERROR$/.test(String(r?.reason || ''));
 const isServerFail = (r) => /_HTTP_ERROR$/.test(String(r?.reason || ''))
   && Number(r?.status) >= 500;
@@ -2426,9 +2434,9 @@ export async function routeFreeProviderAuto({ providers, query,
   now = Date.now(), dataClass = 'public',
   permissionDir = null } = {}) {
   const defaults = operation && ['embed', 'rerank'].includes(operation)
-    ? ['cohere', 'jina']
+    ? ['jina', 'cohere']
     : Array.isArray(messages)
-      ? ['sambanova', 'zai', 'gonkabroker', 'coderouter', 'anubis', 'routeway', 'fpt']
+      ? ['sambanova', 'zai', 'gonkabroker', 'anubis', 'routeway', 'fpt', 'coderouter']
       : ['tavily', 'exa'];
   const wanted = (Array.isArray(providers) && providers.length
     ? providers : defaults)
@@ -2532,7 +2540,9 @@ export async function routeFreeProviderAuto({ providers, query,
     return { ok: false, reason: 'NO_ELIGIBLE_FREE_PROVIDER',
       ...(allQuota ? { quota_exhausted: true,
         user_message: QUOTA_EXHAUSTED_MESSAGE,
-        notice: QUOTA_EXHAUSTED_MESSAGE } : {}),
+        notice: QUOTA_EXHAUSTED_MESSAGE }
+        : { user_message: FREE_UNAVAILABLE_MESSAGE,
+          notice: FREE_UNAVAILABLE_MESSAGE }),
       network_calls: 0, paid_fallback: false,
       learned_recorded: false,
       learned_reason: 'khong co goi mang (khong provider nao '
@@ -2573,13 +2583,25 @@ export async function routeFreeProviderAuto({ providers, query,
   routing.chosen_provider = null;
   const quotaOut = failures.length > 0 && failures.every(isQuotaFail);
   const networkDown = consecutiveNetwork >= 2;
+  // WS1068: het quota mot phan + loi mang/may chu phan con lai:
+  // van bao dung mau het quota khi moi loi deu la quota/mang/5xx
+  // va co it nhat mot loi quota (khong nguon free nao dung duoc).
+  const quotaMixed = !quotaOut && failures.some(isQuotaFail)
+    && failures.every((r) => isQuotaFail(r) || isNetworkFail(r)
+      || isServerFail(r));
   return { ...last, network_calls: totalNetwork, routing,
-    ...(quotaOut ? { quota_exhausted: true,
+    ...(quotaOut || quotaMixed ? { quota_exhausted: true,
       user_message: QUOTA_EXHAUSTED_MESSAGE,
       notice: QUOTA_EXHAUSTED_MESSAGE } : {}),
-    ...(networkDown ? { network_down: true,
+    ...(networkDown && !quotaMixed ? { network_down: true,
       user_message: NETWORK_DOWN_MESSAGE,
       notice: NETWORK_DOWN_MESSAGE } : {}),
+    ...(!quotaOut && !quotaMixed && !networkDown
+      && failures.length > 0
+      && failures.every((r) => isNetworkFail(r) || isServerFail(r)
+        || AUTO_FALLBACK_RE.test(String(r.reason || '')))
+      ? { user_message: FREE_UNAVAILABLE_MESSAGE,
+        notice: FREE_UNAVAILABLE_MESSAGE } : {}),
     routing_explanation: 'Da thu theo thu tu mem ('
       + ordering.ordered.map((r) => r.provider).join(' -> ')
       + ') nhung chua duoc; khong chuyen sang dich vu tra phi. '

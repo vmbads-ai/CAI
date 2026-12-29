@@ -161,6 +161,7 @@ export function learnedAttributes(state, provider, model,
 }
 
 const HARD_DENY_COST = new Set(['PAID', 'DENY', 'UNKNOWN']);
+const COST_TIER = { FREE: 0, GIFTED: 1, TRIAL: 2 };
 
 // Loc cung truoc, xep hang mem sau; giai thich bang loi thuong.
 // task: {kind, data_class}. candidates: providerAttributes().
@@ -226,8 +227,12 @@ export function rankProviders({ candidates, task = {},
       explanation: c.provider + '/' + c.model + ': '
         + reasons.join(', ') + '.' });
   }
+  // WS1068: hang chi phi FREE > GIFTED > TRIAL la cong cung;
+  // diem hoc chi xep trong cung hang.
   const eligible = rows.filter((r) => r.score !== null)
-    .sort((x, y) => y.score - x.score);
+    .sort((x, y) => ((COST_TIER[x.attributes.cost_class] ?? 3)
+      - (COST_TIER[y.attributes.cost_class] ?? 3))
+      || (y.score - x.score));
   if (eligible[0]) eligible[0].chosen = true;
   return Object.freeze({
     chosen: eligible[0] || null,
@@ -243,7 +248,10 @@ export function rankProviders({ candidates, task = {},
 // cung bang so lieu hoc, va tu kiem tra lai cong cung catalog
 // (chi phi DENY/PAID/UNKNOWN, qua han kiem tra lai, du lieu
 // khong cong khai/da loc) de so lieu hoc tot khong bao gio mo
-// cong. Thu tu mac dinh = thu tu candidates caller dua vao:
+// cong. WS1068: hang chi phi la cong cung thu tu FREE >
+// GIFTED > TRIAL (dien tap thay TRIAL dung truoc FREE vi thu
+// tu caller/diem hoc); so lieu hoc chi doi thu tu TRONG cung
+// hang chi phi, khong bao gio vuot hang. Trong cung hang:
 // it mau (< LEARNED_ROUTING_MIN_SAMPLES), suspect, hoac chua co
 // so lieu thi diem hoc = 0 nen thu tu mac dinh giu nguyen; du
 // mau thi trong so = confidence (tang theo mau, giam theo tuoi
@@ -317,6 +325,8 @@ export function orderProvidersByLearned({ candidates = [],
         : 'trong so hoc ' + Math.round(w * 100) + '%');
     }
     ordered.push(Object.freeze({ provider, model,
+      cost_class: cat.cost_class,
+      cost_tier: COST_TIER[cat.cost_class] ?? 3,
       default_index: index, score: Number(score.toFixed(2)),
       learned_used: learnedUsed,
       sample_count: l?.sample_count ?? 0,
@@ -324,9 +334,10 @@ export function orderProvidersByLearned({ candidates = [],
       explanation: provider + '/' + model + ': '
         + reasons.join(', ') + '.' }));
   });
-  // Diem hoc cao truoc; bang diem (gom diem 0 khi it mau) thi
-  // thu tu mac dinh thang, khong dao vi nhieu.
-  ordered.sort((x, y) => (y.score - x.score)
+  // WS1068: hang chi phi truoc (FREE > GIFTED > TRIAL), roi diem
+  // hoc trong cung hang; bang diem thi thu tu mac dinh thang.
+  ordered.sort((x, y) => (x.cost_tier - y.cost_tier)
+    || (y.score - x.score)
     || (x.default_index - y.default_index));
   return Object.freeze({ ordered: Object.freeze(ordered),
     excluded: Object.freeze(excluded),

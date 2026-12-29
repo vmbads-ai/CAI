@@ -142,8 +142,10 @@ test('ws896 cong cung thang so lieu hoc tot', async () => {
     { provider: 'steel', model: 'scrape-markdown' },
     { provider: 'tavily', model: 'search-basic' }],
     learned: {}, now: NOW });
+  // WS1068: hang chi phi FREE (tavily) truoc GIFTED (steel),
+  // du caller dua steel truoc.
   assert.deepEqual(ord.ordered.map((x) => x.provider),
-    ['steel', 'tavily']);
+    ['tavily', 'steel']);
   assert.equal(ord.excluded.length, 1);
   assert.match(ord.excluded[0].explanation, /allowlist/);
   // Provider ngoai duong routing free (steel scrape) bi auto loai.
