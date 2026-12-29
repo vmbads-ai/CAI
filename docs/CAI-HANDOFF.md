@@ -12,9 +12,10 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-29 15:20 +07 (Asia/Ho_Chi_Minh)
-- Master: `4a9f8592` (Merge pull request #62 from vmbads-ai/cai/ws1070-monitor-pss)
+- Ảnh chụp lúc: 2026-12-29 17:03 +07 (Asia/Ho_Chi_Minh)
+- Master: `542d144d` (Merge pull request #64 from vmbads-ai/cai/ws1072-beta-freeze-noreply)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
+  - `cai/ws1071-public-suffix 7a75c62a`
   - `cai/ws1070-monitor-pss 8a96fdd6`
   - `cai/ws1069-handoff 6a5b4746`
   - `cai/ws1068-quota-login-drill 3aa9f077`
@@ -26,17 +27,16 @@
   - `cai/ws1058-monitor-don-job 838d80fa`
   - `cai/ws1057-monitor-nhe 1936990a`
   - `cai/ws1056-handoff-cap-nhat dcd3faf0`
-  - `cai/ws1055-monitor-nhe d13fd4fc`
 <!-- CAI-HANDOFF-DYNAMIC:END -->
 
-## Trạng thái hiện tại (2026-12-29 15:16 +07; đo lại trước khi tin)
+## Trạng thái hiện tại (2026-12-29 17:03 +07; đo lại trước khi tin)
 
-- Master riêng tư `4737d0a9c` (PR #297, WS1070) trước WS1071; master
-  công khai `4a9f85920` (PR #62). Đo 15:06: 0 PR mở cả hai kho, monitor chính cổng
+- Master riêng tư `7e8b96822` (PR #299, WS1072) trước WS1073; master
+  công khai `542d144d` (PR #64). Đo 16:56: 0 PR mở cả hai kho, monitor chính cổng
   49380 `/bat-dau` 200, cây đang chạy sạch đúng master riêng tư, không
   phần việc CAI nào đang chạy. GitHub Actions hết hạn mức nên kiểm thay
   thế trên máy Owner đúng head, không tuyên bố CI GitHub xanh.
-- WS1061–WS1071 đã gộp (WS1071 trong PR của phần việc này): tự đăng nhập khi Owner vắng mặt (WS1061):
+- WS1061–WS1072 đã gộp (WS1073 trong PR của phần việc này): tự đăng nhập khi Owner vắng mặt (WS1061):
   Google → email+mã (thư ≤15 phút, đúng miền) → mật khẩu đã lưu (24 ký tự
   riêng từng trang, kho khóa hệ điều hành) → ví SIWE chỉ trang Owner cho
   phép (mặc định trống), chặn chuyển tiền/duyệt/permit/gas/eth_sign, dừng
@@ -76,20 +76,30 @@
   kích hoạt/miền con/validate đăng nhập, trang là hậu tố trần
   (github.io, co.uk) bị dừng fail-closed, cập nhật bằng
   `scripts/cai-update-public-suffix.mjs` (chi tiết
-  `docs/WS1071-EVIDENCE.md`).
-- Kiểm chứng gần nhất: WS1071 kiểm đích 7/7, cụm liên quan
-  WS1061/1064/1065/1068+WS1071 43/43 qua cai-light-test, quét secret
-  sạch, census riêng 1177. Kiểm thay thế toàn bộ gần nhất WS1068:
+  `docs/WS1071-EVIDENCE.md`); sửa đóng gói beta (WS1072): email hệ
+  thống noreply/no-reply/do-not-reply và miền mẫu example ở mọi vị
+  trí không còn bị quét riêng tư chặn nhầm, email cá nhân thật vẫn
+  bị chặn; canh hạn PSL (WS1073): mở rộng chính script cập nhật
+  PSL với `--check` không mạng (lệnh `npm run cai:psl-check`), tuổi
+  bản PSL tính từ ngày bản trong metadata, hạn 90 ngày (PSL đổi
+  thường xuyên, quá cũ xếp sai miền đăng ký), còn ≤14 ngày cảnh báo
+  sớm `PSL_WARN`, quá hạn `PSL_STALE` mã thoát 1 kèm lệnh cập nhật,
+  metadata thiếu/hỏng `PSL_META_INVALID` mã thoát 2 fail-closed
+  (chi tiết `docs/WS1073-EVIDENCE.md`).
+- Kiểm chứng gần nhất: WS1073 kiểm đích 5/5 + WS1071 7/7, cụm
+  WS1071/WS1072 (ws1020/ws888/ws995) qua cai-light-test, quét secret
+  sạch, census riêng 1179/công khai 1169 (số cuối trong evidence
+  WS1073). Kiểm thay thế toàn bộ gần nhất WS1068:
   riêng 2020 test/1901 đạt/0 lỗi/119 bỏ qua Node 22+26; công khai
   `test:mvp` 2019/1880 đạt/0 lỗi/139 bỏ qua Node 22+26.
   Node tối thiểu 22; workflow file còn ghi [18,26] chờ Owner cấp quyền
   `workflow` cho `gh` (`gh auth refresh -s workflow`).
-- Gói beta sạch mới nhất đóng từ master `4737d0a9c`
-  (`~/cai-beta-20261229-4737d0a9c`, 5.989.117 byte, SHA256
-  `ea05bbdcabcaf35ec5f665808d0c90d535ed960256b1e8534eaa1d2e39c9bbb6`,
-  kiểm giải nén HOME sạch 13/13) thiếu WS1071 nên đánh dấu KHÔNG-GỬI
-  khi WS1071 vào master, đóng lại trước khi gửi theo quy trình
-  WS1020. Chưa
+- Gói beta sạch mới nhất đóng từ master `7e8b96822`
+  (`~/cai-beta-20261229-7e8b96822`, 6.044.472 byte, SHA256
+  `964bfff5887aa027bef2be6409c42cafc403d1eaeea01e77f47fa6493f501264`,
+  kiểm giải nén HOME sạch 14/14, monitor tạm `/bat-dau` 200) thiếu
+  WS1073 nên đánh dấu KHÔNG-GỬI-GÓI-CŨ khi WS1073 vào master, đóng
+  lại từ master mới trước khi gửi theo quy trình WS1020. Chưa
   mời/gửi ai, chưa release. Beta chỉ gồm Muse + CAI trên máy người
   dùng; đóng lại khi gom thêm thay đổi hoặc trước khi gửi.
 - PSS monitor: rảnh chưa ai gọi 49.906 kB (đạt mục tiêu <50 MB), sau khi
@@ -107,8 +117,10 @@
 - Còn tồn thật: Owner tạo hộp thư đăng ký riêng + nhập mật khẩu vào kho
   khóa 1 lần (WS1064), mở trình duyệt CAI đăng nhập Google 1 lần nếu
   dùng Google (WS1065), chưa có mật khẩu trang thật/hộp thư đăng ký
-  thật trong kho Owner, phiên đồ họa thật chưa đo từ user hẹp, danh
-  PSL đóng băng bản 2026-12-23 cần chạy script cập nhật định kỳ,
+  thật trong kho Owner, phiên đồ họa thật chưa đo từ user hẹp, PSL
+  bản 2026-12-23 đã có canh hạn 90 ngày (WS1073) — chạy
+  `npm run cai:psl-check` định kỳ, thấy `PSL_STALE` thì chạy script
+  cập nhật PSL rồi kiểm lại,
   loa/micro/EPUB thật của Owner, người dùng beta thật, ký lại catalog
   trước 2027-02-07, quyền `workflow` của `gh`.
   Mục 7 là lịch sử/hàng đợi cũ, đối chiếu với mục này trước khi tin.
