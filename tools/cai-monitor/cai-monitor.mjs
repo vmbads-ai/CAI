@@ -2154,6 +2154,21 @@ export function monitorIdleRestartMinUptimeMs(env = process.env, restartMs = 0) 
   }
   return Math.max(restartMs, 3600000);
 }
+// WS1078: yeu cau kiem suc khoe tu dong (GET/HEAD khong phai trinh
+// duyet, hoac header x-cai-health-check: 1) khong tinh la nguoi dung
+// dang dung: cac luot kiem theo gio cham /bat-dau truoc day reset dong
+// ho ranh nen tu khoi dong lai khi ranh 2 gio khong bao gio kich hoat
+// (do that 2026-12-30: chay 5 gio 50, PSS 46.209kB, NRestarts=0).
+// POST va GET tu trinh duyet (User-Agent Mozilla) van tinh hoat dong.
+// Yeu cau kiem van dem activeRequests nen khong thoat giua chung.
+export function isMonitorHealthProbe(req) {
+  const method = String(req?.method ?? 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') return false;
+  const headers = req?.headers ?? {};
+  if (String(headers['x-cai-health-check'] ?? '') === '1') return true;
+  const ua = String(headers['user-agent'] ?? '');
+  return !/Mozilla\//.test(ua);
+}
 export function idleRestartDue({ now, startedAt, lastRequestAt, restartMs,
   minUptimeMs, activeRequests = 0, storyJobsRunning = 0, busy = false } = {}) {
   if (!(restartMs > 0)) return false;
@@ -2481,7 +2496,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
         notice: monitorGateNotice(req) }));
       return;
     }
-    lastRequestAt = Date.now(); idleTrimmed = false; // WS1055
+    if (!isMonitorHealthProbe(req)) { lastRequestAt = Date.now(); idleTrimmed = false; } // WS1055+WS1078
     startBackgroundJobs(); // WS1023
     // WS855 header an toan mot cho (writeHead sau van giu cac header nay).
     res.setHeader('x-content-type-options', 'nosniff');
@@ -4240,7 +4255,7 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
     const requestFinished = () => {
       if (requestDone) return; requestDone = true;
       activeRequests = Math.max(0, activeRequests - 1);
-      lastRequestAt = Date.now(); // ranh tinh tu khi yeu cau xong
+      if (!isMonitorHealthProbe(req)) lastRequestAt = Date.now(); // ranh tinh tu khi yeu cau xong (WS1078: kiem suc khoe khong reset)
     };
     res.once('finish', requestFinished);
     res.once('close', requestFinished);
