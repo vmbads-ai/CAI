@@ -104,6 +104,15 @@ test('WS1020 secret that: huy dong goi; canary gia va email gia khong chan', asy
   assert.equal(m.status, 'frozen-candidate-not-invited-not-sent');
 });
 
+test('WS1020 email he thong/mau WS1072 khong chan dong goi', async () => {
+  const repo = fixtureRepo({
+    'mau2.txt': 'noreply@mail.example.co.uk noreply@foo.github.io no-reply@evil.co.uk\n',
+  });
+  const { freezeBeta } = await loadFreeze(repo);
+  const m = freezeBeta(repo, path.join(repo, '..', `ws1020-noreply-${Date.now()}`), {});
+  assert.equal(m.status, 'frozen-candidate-not-invited-not-sent');
+});
+
 test('WS1020 cay that: phan chia se quet sach, loai dung file rieng tu neu co', async () => {
   const { scanShareableFiles } = await import(path.join(ROOT, 'scripts/cai-beta-freeze.mjs'));
   // Cay giai nen goi beta khong co .git: liet ke file tren dia thay git.

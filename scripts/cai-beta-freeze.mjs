@@ -32,6 +32,11 @@ function isFakeEmail(email) {
   if (domain.startsWith('example.') || domain.includes('.example.')) return true;
   if (['example.com', 'b.com', 'y.com'].includes(domain)) return true;
   if (['pass', 'pass123', 'a', 'x', 'p', 't', 'someone'].includes(local)) return true;
+  // Dia chi he thong khong tra loi (WS1072): nguoi gui tu dong, khong phai
+  // ca nhan; test hau to mien dung noreply@<mien mau> de kiem nguoi gui.
+  if (['noreply', 'no-reply', 'do-not-reply', 'donotreply'].includes(local)) return true;
+  // Nhan example o bat ky vi tri nao trong mien (example.co.uk, mail.example.*)
+  if (domain.split('.').includes('example')) return true;
   if (local.endsWith('pass')) return true; // mat khau mau trong URL test
   if (domain.endsWith('ingest.sentry.io') || domain.endsWith('ingest.us.sentry.io')) return true; // DSN beta cong khai, khong phai email
   if (domain === 'github.com' && (local === 'git' || local.endsWith('-git'))) return true; // ssh url
