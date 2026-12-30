@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { getHeapStatistics } from 'node:v8';
 import { firstRunSteps, consentScreen, COMMON_TASKS, evaluateVoiceCorpus } from '../../m0.5/project-control/product-onboarding.mjs';
 import { createWsolaStretcher } from '../../m0.5/project-control/product-time-stretch.mjs';
 // WS849: lazy-import module san pham nang. Do that: import tinh 16 module
@@ -2129,6 +2130,29 @@ export function monitorIdleTrimMs(env = process.env) {
   return 60000; // WS1070: don som hon (truoc 5 phut), trang render lai ~23ms do that
 }
 
+// WS1080: don khi ranh khong du khi dang dung that: trang mo lien tuc
+// tu goi lai (bang viec 1s, khoa 3s, trang thai 15s) nen dong ho ranh
+// khong bao gio du han, cache khong duoc don, heap tran 64MB day dan
+// roi sap OOM (do that 30/12/2026 10:28: heap 62,9/64,5MB sau 17 phut
+// dung, systemd dung lai NRestarts=1). Canh ap luc heap ngay ca khi
+// dang dung: day >=72% tran thi don cache + GC (cache dung lai duoc,
+// noi dung tra loi khong doi); da don ma van >=85% va khong co yeu
+// cau/viec dang chay thi thoat em ma 75 de bo giam sat dung lai truoc
+// khi sap OOM mat trang. Khong bo giam sat (restartMs=0) thi khong
+// tu thoat, chi don lap lai co han che tan suat.
+export function monitorHeapPressureAction({ heapUsedBytes, heapLimitBytes,
+  activeRequests = 0, busy = false, trimmedRecently = false } = {}) {
+  const used = Number(heapUsedBytes); const limit = Number(heapLimitBytes);
+  if (!Number.isFinite(used) || !Number.isFinite(limit) || used < 0 || limit <= 0) return 'none';
+  const ratio = used / limit;
+  if (ratio >= 0.85 && trimmedRecently && !(activeRequests > 0) && !busy) return 'restart';
+  if (ratio >= 0.72) return 'trim';
+  return 'none';
+}
+export function monitorHeapGuardEnabled(env = process.env) {
+  return String(env.CAI_MONITOR_HEAP_GUARD ?? '') !== '0';
+}
+
 // WS1066: monitor chinh chay lau RAM ranh van cao hon muc moi mo (do
 // that 29/12: PSS ~57MB sau 75 phut, cach ly moi mo ~39-41MB; don
 // cache WS1055-1058 khong go duoc module da nap/phan manh heap).
@@ -2290,7 +2314,9 @@ export function parseJsonObject(body) {
 }
 const VIEW_ONLY_NOTICE = 'Bạn chưa bấm Đồng ý cấp quyền (hoặc đang ở chế độ chỉ xem) nên CAI chưa làm việc này. '
   + 'Việc và dữ liệu của bạn giữ nguyên. Muốn CAI làm giúp, bạn bấm Đồng ý ở mục cấp quyền phía trên.';
-export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 120000, linuxBetaRunner = null, sampleRunner = null, freeTaskRunner = null, historyDir = null, resilienceDir = null, personalityDir = null, voiceTools = null, desktopHome = null, prewarm = false, prewarmDelayMs = 1500, machinePrewarmDelayMs = 4000, probeCacheFile = undefined, scheduleToggleRunner = null, workDeps = null, idleTrimMs = null, gcImpl = undefined, idleRestartMs = null, idleRestartMinUptimeMs = null, onIdleRestart = null } = {}) {
+export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 120000, linuxBetaRunner = null, sampleRunner = null, freeTaskRunner = null, historyDir = null, resilienceDir = null, personalityDir = null, voiceTools = null, desktopHome = null, prewarm = false, prewarmDelayMs = 1500, machinePrewarmDelayMs = 4000, probeCacheFile = undefined, scheduleToggleRunner = null, workDeps = null, idleTrimMs = null, gcImpl = undefined, idleRestartMs = null, idleRestartMinUptimeMs = null, onIdleRestart = null,
+  heapStatsImpl = null, heapCheckMs = null, heapTrimCooldownMs = null,
+  onHeapPressureRestart = null } = {}) {
   const deskHome = desktopHome ?? process.env.HOME ?? process.env.USERPROFILE ?? (os.homedir() || root); // WS886: Windows khong co HOME
   let cache = null; let cacheAt = 0; let betaCache = null; let betaCacheAt = 0; let betaRefreshing = false; let drill = null; let sampleBusy = false; let freeBusy = false;
   // WS849: thu muc mac dinh resolve lazy cung module cua no, khong nap
@@ -2395,6 +2421,42 @@ export function createMonitorServer(root, { cacheMs = 30000, linuxBetaCacheMs = 
       process.exit(MONITOR_IDLE_RESTART_EXIT_CODE);
     }, Math.min(60000, Math.max(250, Math.floor(restartMs / 2))));
     ivRestart.unref?.();
+  }
+  // WS1080: canh ap luc heap (chi duong chay that prewarm, hoac test
+  // tiem heapStatsImpl/heapCheckMs). Kiem 15s, don cache toi da 1
+  // lan/phut de khong quay GC lien tuc; thoat em ma 75 chi khi co bo
+  // giam sat (restartMs>0) hoac test tiem onHeapPressureRestart.
+  if ((prewarm || heapStatsImpl || heapCheckMs) && monitorHeapGuardEnabled()) {
+    const checkMs = Math.max(250, Math.floor(heapCheckMs ?? 15000));
+    const cooldownMs = Math.max(0, Math.floor(heapTrimCooldownMs ?? 60000));
+    const readHeap = heapStatsImpl ?? (() => {
+      const h = getHeapStatistics();
+      return { heapUsedBytes: h.used_heap_size, heapLimitBytes: h.heap_size_limit };
+    });
+    let lastHeapTrimAt = 0; let heapRestartFired = false;
+    const ivHeap = setInterval(() => {
+      if (heapRestartFired) return;
+      let stats; try { stats = readHeap(); } catch { return; }
+      let storyJobsRunning = 0;
+      for (const job of storyImportJobs.values()) {
+        if (job && job.state === 'running') storyJobsRunning += 1;
+      }
+      const now = Date.now();
+      const action = monitorHeapPressureAction({ ...stats, activeRequests,
+        busy: sampleBusy || freeBusy || storyJobsRunning > 0,
+        trimmedRecently: lastHeapTrimAt > 0 && now - lastHeapTrimAt <= cooldownMs + checkMs });
+      if (action === 'restart' && (restartMs > 0 || onHeapPressureRestart)) {
+        heapRestartFired = true;
+        console.log('CAI Monitor heap gan tran du da don cache, tu khoi dong lai em de tranh sap het bo nho (bo giam sat dung lai).');
+        if (onHeapPressureRestart) { onHeapPressureRestart(MONITOR_IDLE_RESTART_EXIT_CODE); return; }
+        process.exit(MONITOR_IDLE_RESTART_EXIT_CODE);
+      }
+      if (action !== 'none' && now - lastHeapTrimAt >= cooldownMs) {
+        lastHeapTrimAt = now; cache = null; betaCache = null;
+        trimMonitorMemory(gcImpl);
+      }
+    }, checkMs);
+    ivHeap.unref?.();
   }
   const startBackgroundJobs = () => {
     if (!prewarm || backgroundStarted) return;
