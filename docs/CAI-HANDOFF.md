@@ -12,10 +12,10 @@
 > Bản mới nhất luôn ở nhánh chờ gom mới nhất nếu chưa vào `master`.
 
 <!-- CAI-HANDOFF-DYNAMIC:START -->
-- Ảnh chụp lúc: 2026-12-30 02:58 +07 (Asia/Ho_Chi_Minh)
-- Master: `244491a83` (Merge pull request #302 from vmbads-ai/cai/ws1076-expiry-check)
+- Ảnh chụp lúc: 2026-12-30 11:58 +07 (Asia/Ho_Chi_Minh)
+- Master: `2743d499c` (Merge pull request #304 from vmbads-ai/cai/ws1080-monitor-heap-guard)
 - Nhánh `cai/*` trên origin (12 nhánh mới nhất):
-  - `cai/ws1078-health-probe-idle 2ffeb689c`
+  - `cai/ws1080-monitor-heap-guard edbcf97f5`
   - `cai/ws1076-expiry-check cd923a87f`
   - `cai/ws1075-handoff-refresh aae442b41`
   - `cai/ws1074-catalog-expiry 6cc2e7905`
@@ -29,15 +29,17 @@
   - `cai/ws1066b-defer-prewarm a352069dc`
 <!-- CAI-HANDOFF-DYNAMIC:END -->
 
-## Trạng thái hiện tại (2026-12-30 02:56 +07; đo lại trước khi tin)
+## Trạng thái hiện tại (2026-12-30 11:56 +07; đo lại trước khi tin)
 
-- Master riêng tư `244491a83` (PR #302, WS1075+WS1076); master
-  công khai `0e89fdf02` (PR #67). Đo 02:56 ngày 30/12: 0 PR mở cả hai kho,
-  monitor chính cổng 49380 `/bat-dau` 200 chạy từ 20:07 ngày 29/12,
-  cây đang chạy sạch đúng master riêng tư. Nhánh
-  `cai/ws1078-health-probe-idle` (WS1078 + bản bàn giao WS1079) chờ gom
-  PR. GitHub Actions hết hạn mức nên kiểm thay thế trên máy Owner đúng
-  head, không tuyên bố CI GitHub xanh.
+- Master riêng tư `2743d499c` (PR #304, WS1080); master công khai
+  `8ba5766d8` (PR #69). Đo 11:56 ngày 30/12: 0 PR mở kho riêng tư,
+  monitor chính cổng 49380 `/bat-dau` 200 chạy từ 11:17 ngày 30/12
+  (sau khi áp WS1080), NRestarts=0 sau 39 phút dùng thật, cây đang
+  chạy sạch đúng master riêng tư. Máy Owner khởi động lại 09:37
+  ngày 30/12 sau treo driver Wi-Fi Broadcom; Tailscale/SSH tự chạy
+  sau khởi động lại đã kiểm chứng thật. GitHub Actions hết hạn mức
+  nên kiểm thay thế trên máy Owner đúng head, không tuyên bố CI
+  GitHub xanh.
 - WS1061–WS1074 đã gộp: tự đăng nhập khi Owner vắng mặt (WS1061):
   Google → email+mã (thư ≤15 phút, đúng miền) → mật khẩu đã lưu (24 ký tự
   riêng từng trang, kho khóa hệ điều hành) → ví SIWE chỉ trang Owner cho
@@ -98,37 +100,42 @@
   không ghi file/ký lại (chi tiết `docs/WS1076-EVIDENCE.md`); bộ hẹn giờ
   hằng ngày trên máy Owner chuyển sang lệnh gộp, bỏ ngưỡng cũ 3 ngày
   (WS1077, vận hành máy, sao lưu unit `.bak-ws1077` để quay lui);
-  kiểm sức khỏe không reset đồng hồ rảnh monitor (WS1078, nhánh chờ
-  gom): GET/HEAD không phải trình duyệt hoặc header
-  `x-cai-health-check: 1` không tính là người dùng đang dùng, POST và
-  trình duyệt thật vẫn tính, để tự khởi động lại khi rảnh 2 giờ
-  (WS1066) thật sự kích hoạt (chi tiết `docs/WS1078-EVIDENCE.md`).
-- Kiểm chứng gần nhất: WS1078+WS1066+WS1055+WS1023 đạt 12/12 qua
-  cai-light-test (gồm server thật: mở trang trình duyệt rồi kiểm curl
-  mỗi 300ms vẫn báo khởi động lại mã 75), quét secret sạch, census
-  riêng 1184/công khai 1174 (WS1076). Catalog ký thật còn 43 ngày
-  `CATALOG_OK`, PSL tuổi 6/90 `PSL_OK`, `EXPIRY_OK` (đo 02:56 ngày
-  30/12). Chưa chạy test:mvp toàn bộ cho WS1076–WS1078 (trần thời
-  gian kiểm nhẹ). Kiểm thay thế toàn bộ gần nhất WS1068:
-  riêng 2020 test/1901 đạt/0 lỗi/119 bỏ qua Node 22+26; công khai
-  `test:mvp` 2019/1880 đạt/0 lỗi/139 bỏ qua Node 22+26.
+  kiểm sức khỏe không reset đồng hồ rảnh monitor (WS1078): GET/HEAD
+  không phải trình duyệt hoặc header `x-cai-health-check: 1` không
+  tính là người dùng đang dùng, POST và trình duyệt thật vẫn tính,
+  để tự khởi động lại khi rảnh 2 giờ (WS1066) thật sự kích hoạt
+  (chi tiết `docs/WS1078-EVIDENCE.md`); bản bàn giao làm mới + đóng
+  lại beta sạch (WS1079, PR #303/#68); canh áp lực heap monitor
+  (WS1080, PR #304/#69): monitor từng sập hết bộ nhớ heap 64 MB lúc
+  10:28 ngày 30/12 vì trang tự gọi lại liên tục không bao giờ rảnh
+  để dọn cache — nay heap ≥72% trần thì dọn cache+GC ngay cả khi
+  đang dùng (tối đa 1 lần/phút), đã dọn vẫn ≥85% và không có yêu
+  cầu/việc đang chạy thì thoát êm mã 75 cho bộ giám sát dựng lại,
+  tắt bằng `CAI_MONITOR_HEAP_GUARD=0` (chi tiết
+  `docs/WS1080-EVIDENCE.md`).
+- Kiểm chứng gần nhất: WS1080 cụm WS1055/1058/1066/1078/1080 đạt
+  14/14 riêng qua cai-light-test; full test:mvp qua cai-light-test
+  2045 test/1925 đạt/119 bỏ qua/1 lỗi chập chờn thời gian WS716
+  (chạy lại riêng 8 đạt/0 lỗi); census riêng 1188/công khai 1178.
+  Monitor sau WS1080 chạy 39 phút dùng thật NRestarts=0, bộ nhớ
+  hiện tại ~24,7 MB (đo 11:56 ngày 30/12). Catalog ký thật còn 42
+  ngày `CATALOG_OK`, PSL tuổi 7/90 `PSL_OK`, `EXPIRY_OK`.
   Node tối thiểu 22; workflow file còn ghi [18,26] chờ Owner cấp quyền
   `workflow` cho `gh` (`gh auth refresh -s workflow`).
-- Gói beta sạch mới nhất đóng từ master `244491a83`
-  (`~/cai-beta-20261229-244491a83`, 6.053.515 byte, SHA256
-  `47c3eecb09a607a615bfe0cf9352c9e5615901c527c92d5e07edfe8ada861ff8`,
-  tracked 1175 loại 9 riêng tư, SHA256SUMS OK 6/6, tar 1255 mục,
-  kiểm giải nén HOME sạch 14/14 qua cai-light-test; gói cũ 96dbc6bb0
-  đã đánh dấu KHÔNG-GỬI-GÓI-CŨ). Đóng lại từ master mới sau khi gom
-  WS1078/WS1079 và trước khi gửi theo quy trình WS1020. Chưa
-  mời/gửi ai, chưa release. Beta chỉ gồm Muse + CAI trên máy người
-  dùng; đóng lại khi gom thêm thay đổi hoặc trước khi gửi.
-- PSS monitor: 46.209 kB sau 5 giờ 50 phút chạy (đo 01:56 ngày 30/12,
-  đạt mục tiêu <50 MB); rảnh đủ 2 giờ monitor tự khởi động lại về mức
-  nhẹ (WS1066/1066b) nhưng lượt kiểm theo giờ chạm `/bat-dau` từng
-  reset đồng hồ rảnh nên chưa kích hoạt — WS1078 sửa điểm này, sau
-  khi gom cần đo lại NRestarts sau 2 giờ chỉ kiểm sức khỏe. Sau dùng
-  vẫn có thể >50 MB, không tuyên bố đạt mọi lúc.
+- Gói beta sạch mới nhất đóng từ master `2743d499c`
+  (`~/cai-beta-20261230-2743d499c`, 6.058.922 byte, SHA256
+  `830f6ca8bf355ccf30ae3129d762acf2cd1958cae13537fb102afebc8e353f19`,
+  tracked 1179 loại 9 riêng tư, SHA256SUMS OK 6/6, tar 1259 mục 0
+  file riêng tư/env thật/pem/key/keystore, kiểm giải nén HOME sạch
+  ws888+ws1020+ws995 đạt 14/14 qua cai-light-test; gói cũ 05e167815
+  đã đánh dấu KHÔNG-GỬI-GÓI-CŨ). Chưa mời/gửi ai, chưa release.
+  Beta chỉ gồm Muse + CAI trên máy người dùng; đóng lại khi gom
+  thêm thay đổi hoặc trước khi gửi theo quy trình WS1020.
+- PSS monitor: 45.899 kB đo 03:01 ngày 30/12 (đạt mục tiêu
+  <50 MB); rảnh đủ 2 giờ monitor tự khởi động lại về mức nhẹ
+  (WS1066/1066b) và kiểm sức khỏe không reset đồng hồ rảnh
+  (WS1078). Sau dùng vẫn có thể >50 MB, không tuyên bố đạt mọi lúc;
+  canh heap WS1080 chặn sập hết bộ nhớ khi dùng liên tục.
 - Catalog free-provider ký Ed25519, hết hạn 2027-02-10, ký lại trước
   2027-02-07; client tự cập nhật khi mở + mỗi 6 giờ. Chạy định kỳ
   `npm run cai:expiry-check` (WS1076 gộp cả hai, mã xấu nhất thắng);
